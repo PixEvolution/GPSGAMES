@@ -39,11 +39,15 @@ ul.obs{margin:6px 0;padding-left:18px}ul.obs li{margin:4px 0}
 #toast{position:fixed;top:54px;left:10px;right:10px;z-index:3000;pointer-events:none}
 #toast div{background:#2a2a2a;border:1px solid #555;border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:13.5px}
 .leaflet-container{background:#222}
+#mapbtns{position:fixed;top:54px;right:8px;z-index:700;display:flex;flex-direction:column;gap:8px}
+#mapbtns button{width:44px;height:44px;border-radius:10px;border:1px solid #444;background:#161616;color:#eee;font-size:20px;padding:0}
+#mapbtns button.on{border-color:#ff5a47;background:#3a1c18}
 </style>
 </head>
 <body>
 <div id="top"><div id="cash">$0</div><div id="status"></div></div>
 <div id="map"></div>
+<div id="mapbtns"><button id="bsat" onclick="G.sat()">🛰️</button><button id="bfol" onclick="G.follow()">🎯</button></div>
 <div id="float"></div>
 <div id="panel"></div>
 <div id="nav">
@@ -60,7 +64,7 @@ ul.obs{margin:6px 0;padding-left:18px}ul.obs li{margin:4px 0}
 <script src="cf-cars.js"></script>
 <script>
 /* CURB FLIP — Redline Digital. Engine file. Car table lives in cf-cars.js. */
-const CF_VERSION='0.1.0 (stage 1)';
+const CF_VERSION='0.1.1 (stage 1)';
 const SAVE_KEY='cf_save_v1';
 const MIN=60000, HOUR=3600000, MI=1609.34;
 const NOW_Y=new Date().getFullYear();
@@ -243,7 +247,7 @@ async function quoteRide(kind,id){if(busy||S.trip)return;const to=destPoint(kind
   $('qok').onclick=()=>{if(S.trip)return;if(!pay(fare,'Cabbit ride to '+destName(kind,id)))return;const t=Date.now();
     S.trip={mode:'ride',destKind:kind,destId:id,fare,legs:[{pts:a.pts,t0:t,t1:t+a.dur,pickup:1},{pts:b.pts,t0:t+a.dur,t1:t+a.dur+b.dur}]};
     if(kind==='listing'){const l=listingById(id);if(l)l.hold=t+a.dur+b.dur+60*MIN}
-    log('Cabbit booked to '+destName(kind,id)+'. '+fmt(fare)+'.');G.close();G.tab('map');save()}}
+    log('Cabbit booked to '+destName(kind,id)+'. '+fmt(fare)+'.');G.close();G.tab('map');followOn();save()}}
 async function quoteWalk(kind,id){if(busy||S.trip)return;const to=destPoint(kind,id);if(!to)return;busy=true;modal('<p>Working out the walk…</p>');const b=await route({lat:S.loc.lat,lng:S.loc.lng},to);busy=false;const dur=b.dist/1.34*1000;
   modal('<h2>Walk to '+esc(destName(kind,id))+'</h2><div class="card"><div class="row"><span>Cost</span><span class="price">Free</span></div><div class="row"><span>Distance</span><span>'+miTxt(b.dist)+'</span></div><div class="row"><span>Time on foot</span><span>'+durTxt(dur)+'</span></div></div><button class="b" id="qok">Start walking</button><button class="b g" onclick="G.close()">Cancel</button>');
   $('qok').onclick=()=>{if(S.trip)return;const t=Date.now();S.trip={mode:'walk',destKind:kind,destId:id,legs:[{pts:b.pts,t0:t,t1:t+dur}]};log('Walking to '+destName(kind,id)+'.');G.close();G.tab('map');save()}}
@@ -339,15 +343,20 @@ function closeSale(cid,yes){const c=carById(cid),b=c&&c.sale&&c.sale.buyer;if(!b
 function tick(full){if(!S||!S.garage)return;const now=Date.now();tickTrip(now);if(full){tickTows(now);tickMarket(now);tickCars(now);if(!S.towns)fetchTowns();save()}drawMoving(now);drawStatus(now)}
 
 /* ---------- UI ---------- */
-const ui={tab:'map',listing:null,sort:'new',picking:null};
-let map,layer,tripLayer,meMarker,vehMarker,pickMarker;
+const ui={tab:'map',listing:null,sort:'new',picking:null,follow:false};
+let map,layer,tripLayer,meMarker,vehMarker,pickMarker,streetTiles,satTiles;
 function toast(m){const d=document.createElement('div');d.textContent=m;$('toast').appendChild(d);setTimeout(()=>d.remove(),4200)}
 function modal(html){$('mbox').innerHTML=html;$('modal').style.display='flex'}
 const icon=(html)=>L.divIcon({html,className:'',iconSize:[0,0]});
 function initMap(){map=L.map('map',{zoomControl:false,attributionControl:true}).setView([39.5,-98.35],4);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+  streetTiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'});
+  satTiles=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery &copy; Esri'});
+  setTiles();map.on('dragstart',()=>{if(ui.follow){ui.follow=false;drawBtns()}});
   layer=L.layerGroup().addTo(map);tripLayer=L.layerGroup().addTo(map);
   map.on('click',e=>{if(S.garage)return;ui.picking={lat:+e.latlng.lat.toFixed(5),lng:+e.latlng.lng.toFixed(5)};if(pickMarker)pickMarker.remove();pickMarker=L.marker(e.latlng,{icon:icon('<span class="emo">🏠</span>')}).addTo(map);renderFloat()})}
+function setTiles(){const sat=!!S.sat;map.removeLayer(sat?streetTiles:satTiles);(sat?satTiles:streetTiles).addTo(map);drawBtns()}
+function drawBtns(){$('bsat').classList.toggle('on',!!S.sat);$('bfol').classList.toggle('on',!!ui.follow)}
+function followOn(){if(!S.garage||!S.loc)return;ui.follow=true;drawBtns();const p=playerPos(Date.now()),q=p.veh||p.me;map.setView([q.lat,q.lng],Math.max(map.getZoom(),15))}
 function drawStatus(now){$('cash').textContent=fmt(S.cash);let t='';
   if(!S.garage)t='Pick where your garage is';
   else if(S.trip){const st=tripNow(now),tr=S.trip;if(st&&!st.done){const L0=tr.legs[st.leg];
@@ -362,10 +371,11 @@ function drawStatus(now){$('cash').textContent=fmt(S.cash);let t='';
   $('status').textContent=t}
 function playerPos(now){if(S.trip){const st=tripNow(now);if(st&&!st.done){const L0=S.trip.legs[st.leg];if(L0.pickup)return{me:S.loc,veh:st.pos};return{me:st.pos,veh:st.pos,riding:1}}}return{me:S.loc}}
 function drawMoving(now){if(!map||!S.garage||!S.loc)return;const p=playerPos(now);
-  if(!meMarker)meMarker=L.marker([p.me.lat,p.me.lng],{icon:icon('<span class="pin me">🧍</span>'),zIndexOffset:900}).addTo(map);
+  if(!meMarker)meMarker=L.marker([p.me.lat,p.me.lng],{icon:icon('<span class="pin me">🧍</span>'),zIndexOffset:900}).addTo(map).on('click',followOn);
   meMarker.setLatLng([p.me.lat,p.me.lng]);meMarker.setOpacity(p.riding?0:1);
-  if(p.veh){const e=S.trip.mode==='walk'?'🚶':S.trip.mode==='tow'?'🚛':S.trip.mode==='drive'?'🚗':'🚕';if(!vehMarker)vehMarker=L.marker([p.veh.lat,p.veh.lng],{zIndexOffset:1000}).addTo(map);vehMarker.setIcon(icon('<span class="emo">'+e+'</span>'));vehMarker.setLatLng([p.veh.lat,p.veh.lng])}
-  else if(vehMarker){vehMarker.remove();vehMarker=null}}
+  if(p.veh){const e=S.trip.mode==='walk'?'🚶':S.trip.mode==='tow'?'🚛':S.trip.mode==='drive'?'🚗':'🚕';if(!vehMarker)vehMarker=L.marker([p.veh.lat,p.veh.lng],{zIndexOffset:1000}).addTo(map).on('click',followOn);vehMarker.setIcon(icon('<span class="emo">'+e+'</span>'));vehMarker.setLatLng([p.veh.lat,p.veh.lng])}
+  else if(vehMarker){vehMarker.remove();vehMarker=null}
+  if(ui.follow&&ui.tab==='map'){const q=p.veh||p.me;map.panTo([q.lat,q.lng],{animate:true,duration:.8})}}
 function drawMap(){if(!map||!S.garage)return;layer.clearLayers();tripLayer.clearLayers();
   L.marker([S.garage.lat,S.garage.lng],{icon:icon('<span class="emo">🏠</span>')}).addTo(layer);
   for(const l of S.listings)L.marker([l.lat,l.lng],{icon:icon('<span class="pin">'+fmt(l.ask)+'</span>')}).addTo(layer).on('click',()=>G.open(l.id));
@@ -460,6 +470,8 @@ const G={
   sort(v){ui.sort=v;render()},
   show(id){const l=listingById(id);ui.tab='map';render();if(l)map.setView([l.lat,l.lng],13)},
   close(){$('modal').style.display='none'},
+  sat(){S.sat=S.sat?0:1;setTiles();save()},
+  follow(){if(ui.follow){ui.follow=false;drawBtns()}else followOn()},
   help(){modal(HELP)},
   ride(k,id){if(S.trip){toast('You are already on a trip.');return}quoteRide(k,id)},
   walk(k,id){if(S.trip){toast('You are already on a trip.');return}quoteWalk(k,id)},
