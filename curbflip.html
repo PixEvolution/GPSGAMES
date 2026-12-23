@@ -40,6 +40,9 @@ ul.obs{margin:6px 0;padding-left:18px}ul.obs li{margin:4px 0}
 #toast{position:fixed;top:54px;left:10px;right:10px;z-index:3000;pointer-events:none}
 #toast div{background:#2a2a2a;border:1px solid #555;border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:13.5px}
 .leaflet-container{background:#222}
+.lc{display:flex;gap:10px;align-items:center}.thumb{width:52px;height:52px;border-radius:10px;background:#262626;display:flex;align-items:center;justify-content:center;font-size:28px;flex:none}
+.chip{background:#222;border:1px solid #444;color:#ccc;border-radius:16px;padding:7px 12px;font-size:13px;margin-right:6px}.chip.on{background:#3a1c18;border-color:#ff5a47;color:#fff}
+.card{transition:background .15s}.card[onclick]:active{background:#262626}
 #mapbtns{position:fixed;top:54px;right:8px;z-index:700;display:flex;flex-direction:column;gap:8px}
 #mapbtns button{width:44px;height:44px;border-radius:10px;border:1px solid #444;background:#161616;color:#eee;font-size:20px;padding:0}
 #mapbtns button.on{border-color:#ff5a47;background:#3a1c18}
@@ -66,7 +69,7 @@ ul.obs{margin:6px 0;padding-left:18px}ul.obs li{margin:4px 0}
 
 <script>
 /* CURB FLIP — Redline Digital. Engine file. Car table lives in cf-cars.js. */
-const CF_VERSION='0.3.0 (testing)';
+const CF_VERSION='0.4.0 (testing)';
 const MIN=60000, HOUR=3600000, DAY=86400000, MI=1609.34;
 const NOW_Y=new Date().getFullYear();
 const START_CASH=3000, GAS_PRICE=3.30, TAX=0.06, TITLE_FEE=15, GARAGE_SPOTS=2;
@@ -135,11 +138,30 @@ const trueValue=car=>valueAt(car,car.hp,car.dead);
 const runs=car=>!car.dead;
 const milesBetweenFailures=hp=>16.9*Math.exp(0.0711*hp);   // about 5,000 miles at health 80, about 100 miles at health 25
 const wearDown=(hp,mi)=>Math.max(Math.min(hp,WEAR_FLOOR),hp-mi/WEAR_MILES);
-function simulateDrive(car,mi){let hp=car.hp,left=mi,done=0,fails=0,lost=0;
-  for(let n=0;n<60;n++){const x=-Math.log(1-Math.random())*milesBetweenFailures(hp);if(x>=left)break;
-    done+=x;left-=x;const loss=R(5,30);hp=Math.max(1,hp-loss);fails++;lost+=loss;
-    if(Math.random()<(loss>15?.7:.45))return{hp:wearDown(hp,done),miles:done,frac:clamp(done/mi,.02,.98),strand:1,fails,lost}}
-  return{hp:wearDown(hp,mi),miles:mi,frac:1,strand:0,fails,lost}}
+/* ---------- things that happen on the road ----------
+   Mechanical trouble depends on the car's health. The rest are real-world odds per mile and are the same for any car:
+   a crash about once per 300,000 miles, a deer about once per 1,500,000 (more at night and in the fall),
+   a flat about once per 60,000, a speeding ticket about once per 80,000. Each save has its own hidden luck. */
+const MINOR=['It started running hot. You pulled over and let it cool down.','The battery light came on. You stopped and cleaned the terminals.','A belt started squealing. You stopped to look at it.','It stalled at a light and took a while to restart.','A warning light came on. You pulled over to check it.','It started shaking at speed. You stopped and found a loose lug nut.'];
+function planDrive(car,mi,t0,baseMs){let hp=car.hp,done=0;const ev=[],month=new Date(t0).getMonth();
+  for(let n=0;n<300;n++){const left=mi-done,mbf=milesBetweenFailures(hp);
+    const hr=new Date(t0+baseMs*(done/mi)).getHours(),night=hr>=18||hr<6;
+    const r={major:1/mbf,minor:2.5/mbf,crash:S.risk/300000,deer:(night?3:1)*(month>=9?2:1)/1500000,flat:(hp<40?2:1)/60000,ticket:S.risk/80000};
+    const tot=r.major+r.minor+r.crash+r.deer+r.flat+r.ticket;const x=-Math.log(1-Math.random())/tot;if(x>=left)break;
+    done+=x;let k=Math.random()*tot,type='ticket';for(const t in r){k-=r[t];if(k<=0){type=t;break}}
+    const e={f:done/mi,type,ms:0,loss:0,cost:0,strand:0};
+    if(type==='minor'){e.label=pick(MINOR);e.ms=R(8,40)*MIN;e.loss=R(0,2)}
+    else if(type==='major'){e.loss=R(5,30);e.strand=Math.random()<(e.loss>15?.7:.45)?1:0;e.ms=R(20,60)*MIN;e.label=e.strand?'Something failed and it will not restart.':'Something failed on the road. You got it going again.'}
+    else if(type==='crash'){const s=Math.random();if(s<.6){e.loss=R(5,15);e.ms=R(30,90)*MIN;e.label='A fender bender. Nobody was hurt and it still drives.'}else if(s<.9){e.loss=R(15,40);e.capLoss=R(5,15);e.strand=1;e.label='A crash. Nobody was hurt, but it cannot be driven.'}else{e.wreck=1;e.strand=1;e.label='A bad crash. You walked away. The car is wrecked.'}}
+    else if(type==='deer'){e.loss=R(5,30);e.capLoss=R(0,8);e.strand=Math.random()<.4?1:0;e.ms=R(20,60)*MIN;e.label='A deer ran out and you hit it.'+(e.strand?' It cannot be driven.':' It still drives.')}
+    else if(type==='flat'){e.ms=R(20,45)*MIN;e.cost=Math.round(R(25,180));e.label='Flat tire. You put the spare on and got the tire fixed.'}
+    else{e.ms=15*MIN;e.cost=Math.round(R(120,260));e.label='Pulled over for speeding. You got a ticket.'}
+    hp=e.wreck?3:Math.max(1,hp-e.loss);ev.push(e);if(e.strand)break}
+  return ev}
+function applyEvent(car,e){if(e.wreck){car.hp=+R(1,5).toFixed(1);car.cap=Math.max(car.hp,car.cap*R(.2,.45))}else{car.hp=Math.max(1,+(car.hp-e.loss).toFixed(1));if(e.capLoss)car.cap=Math.max(car.hp,car.cap-e.capLoss)}
+  if(e.cost){money(-e.cost,e.type==='ticket'?'Speeding ticket':'Tire repair, '+carName(car.spec));car.spent=(car.spent||0)+e.cost}
+  if(e.strand)car.dead=1;
+  log(carName(car.spec)+': '+e.label+(e.loss>=1?' It lost about '+Math.round(e.loss)+' health.':'')+(e.cost?' '+fmt(e.cost)+'.':''))}
 /* what you can tell about a car: a range that gets tighter with skill and with each check you do */
 function hpEstimate(o,checks){const e=Math.max(0,32-4*S.skill)*(1-0.15*Math.min(3,checks||0));if(e<1)return{exact:Math.round(o.hp)};const c=o.hp+(o.eoff||0)*e*0.6;const lo=Math.max(1,Math.round(c-e)),hi=Math.min(100,Math.round(c+e));return{lo,hi,mid:(lo+hi)/2}}
 function capEstimate(o){if(o.capKnown)return{exact:Math.round(o.cap)};if(S.skill<2)return null;const e=Math.max(0,40-5*S.skill);if(e<1)return{exact:Math.round(o.cap)};const c=o.cap+(o.eoff2||0)*e*0.6;return{lo:Math.max(15,Math.round(c-e)),hi:Math.min(97,Math.round(c+e))}}
@@ -148,13 +170,14 @@ const seenHp=est=>est.exact!=null?est.exact:est.mid;
 
 /* ---------- state ---------- */
 let S=null;
-function freshState(){const t=Date.now();return{v:1,name:'Save '+SLOT,cash:START_CASH,garage:null,towns:null,townsTry:0,farTowns:null,farR:0,farTry:0,radiusMi:LOCAL_MI,loc:null,trip:null,tows:[],listings:[],cars:[],nextId:1,mkT:t,skill:0,xp:0,ledger:[],log:[],stats:{bought:0,sold:0,profit:0},seenHelp:0,sat:0}}
+const rollRisk=()=>+clamp(Math.exp((Math.random()+Math.random()+Math.random()-1.5)*1.3),.25,5).toFixed(2);
+function freshState(){const t=Date.now();return{v:1,name:'Save '+SLOT,risk:rollRisk(),cash:START_CASH,garage:null,towns:null,townsTry:0,farTowns:null,farR:0,farTry:0,radiusMi:LOCAL_MI,loc:null,trip:null,tows:[],listings:[],cars:[],nextId:1,mkT:t,skill:0,xp:0,ledger:[],log:[],stats:{bought:0,sold:0,profit:0},seenHelp:0,sat:0}}
 function migrate(s){if(s.skills){s.skill=Math.min(8,Math.max(0,...Object.values(s.skills)));s.xp=30*s.skill*s.skill;delete s.skills}
   if(s.skill==null)s.skill=0;if(s.xp==null||typeof s.xp!=='number')s.xp=30*s.skill*s.skill;
-  if(!s.name)s.name='Save '+SLOT;if(!s.radiusMi)s.radiusMi=LOCAL_MI;if(s.farTowns===undefined){s.farTowns=null;s.farR=0;s.farTry=0}
+  if(!s.risk)s.risk=rollRisk();if(!s.name)s.name='Save '+SLOT;if(!s.radiusMi)s.radiusMi=LOCAL_MI;if(s.farTowns===undefined){s.farTowns=null;s.farR=0;s.farTry=0}
   const fix=o=>{if(o.hp==null){const wasDead=(o.problems||[]).some(p=>/seized|battery|starter/.test(p.id))||o.dead;const h=rollHealth(o.spec,o.miles,1);o.hp=h.hp;o.cap=h.cap;o.dead=wasDead?1:0}if(o.eoff==null){o.eoff=R(-1,1);o.eoff2=R(-1,1)}delete o.problems};
   s.listings.forEach(l=>{fix(l);fixListing(l)});
-  s.cars.forEach(c=>{fix(c);if(c.chk==null)c.chk=3;if(!c.rustT)c.rustT=Date.now();if(c.job===undefined)c.job=null;if(c.sale&&c.sale.claim==null){c.sale.claim=bandOf(c.hp);delete c.sale.tell}});
+  s.cars.forEach(c=>{fix(c);if(c.chk==null)c.chk=3;if(c.spent==null)c.spent=c.basis||0;if(!c.rustT)c.rustT=Date.now();if(c.job===undefined)c.job=null;if(c.sale&&c.sale.claim==null){c.sale.claim=bandOf(c.hp);delete c.sale.tell}});
   return s}
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(S))}catch(e){}}
 function load(){try{const j=JSON.parse(localStorage.getItem(SAVE_KEY));if(j&&j.v===1)return migrate(j)}catch(e){}return null}
@@ -166,8 +189,11 @@ function addXp(n){if(S.skill>=MAX_SKILL)return;S.xp+=n;while(S.skill<MAX_SKILL&&
 const carById=id=>S.cars.find(c=>c.id===id);
 const listingById=id=>S.listings.find(l=>l.id===id);
 const atGarage=()=>!S.trip&&S.loc&&S.loc.place==='garage';
+const nearMe=c=>!S.trip&&!!S.loc&&(c.at==='garage'?S.loc.place==='garage':c.at!=='shop'&&hav(c.loc,S.loc)<80);
+const canDrive=c=>nearMe(c)&&!c.dead&&!c.job&&!c.lookT1&&!(c.sale&&c.sale.buyer);
 
 /* ---------- towns (real places) ---------- */
+const CITIES='New York,40.71,-74.01;Los Angeles,34.05,-118.24;Chicago,41.88,-87.63;Houston,29.76,-95.37;Phoenix,33.45,-112.07;Philadelphia,39.95,-75.17;San Antonio,29.42,-98.49;San Diego,32.72,-117.16;Dallas,32.78,-96.8;Austin,30.27,-97.74;Jacksonville,30.33,-81.66;Columbus,39.96,-83;Indianapolis,39.77,-86.16;Charlotte,35.23,-80.84;Seattle,47.61,-122.33;Denver,39.74,-104.99;Washington,38.91,-77.04;Boston,42.36,-71.06;Nashville,36.16,-86.78;Detroit,42.33,-83.05;Oklahoma City,35.47,-97.52;Portland,45.52,-122.68;Las Vegas,36.17,-115.14;Memphis,35.15,-90.05;Louisville,38.25,-85.76;Baltimore,39.29,-76.61;Milwaukee,43.04,-87.91;Albuquerque,35.08,-106.65;Tucson,32.22,-110.97;Fresno,36.74,-119.79;Sacramento,38.58,-121.49;Kansas City,39.1,-94.58;Atlanta,33.75,-84.39;Omaha,41.26,-95.94;Raleigh,35.78,-78.64;Miami,25.77,-80.2;Minneapolis,44.98,-93.27;Tulsa,36.15,-95.99;Cleveland,41.5,-81.69;New Orleans,29.95,-90.07;Tampa,27.95,-82.46;Pittsburgh,40.44,-80;Cincinnati,39.1,-84.51;St. Louis,38.63,-90.2;Orlando,28.54,-81.38;Salt Lake City,40.76,-111.89;Boise,43.62,-116.2;Spokane,47.66,-117.43;Billings,45.78,-108.5;Fargo,46.88,-96.79;Sioux Falls,43.55,-96.73;Des Moines,41.59,-93.62;Little Rock,34.75,-92.29;Birmingham,33.52,-86.8;Richmond,37.54,-77.44;Buffalo,42.89,-78.88;Grand Rapids,42.96,-85.67;Green Bay,44.51,-88.01;El Paso,31.76,-106.49;Anchorage,61.22,-149.9;Toronto,43.65,-79.38;Montreal,45.5,-73.57;Vancouver,49.28,-123.12;Calgary,51.05,-114.07;Winnipeg,49.9,-97.14;Mexico City,19.43,-99.13;Monterrey,25.69,-100.32;Guadalajara,20.66,-103.35;London,51.51,-0.13;Paris,48.86,2.35;Berlin,52.52,13.4;Madrid,40.42,-3.7;Rome,41.9,12.5;Warsaw,52.23,21.01;Stockholm,59.33,18.07;Istanbul,41.01,28.98;Moscow,55.76,37.62;Cairo,30.04,31.24;Lagos,6.52,3.38;Johannesburg,-26.2,28.05;Nairobi,-1.29,36.82;Dubai,25.2,55.27;Delhi,28.61,77.21;Mumbai,19.08,72.88;Bangkok,13.76,100.5;Beijing,39.9,116.41;Shanghai,31.23,121.47;Tokyo,35.68,139.69;Seoul,37.57,126.98;Jakarta,-6.21,106.85;Sydney,-33.87,151.21;Melbourne,-37.81,144.96;Perth,-31.95,115.86;Auckland,-36.85,174.76;Sao Paulo,-23.55,-46.63;Buenos Aires,-34.6,-58.38;Lima,-12.05,-77.04;Bogota,4.71,-74.07;Santiago,-33.45,-70.67'.split(';').map(x=>{const a=x.split(',');return{n:a[0],lat:+a[1],lng:+a[2],w:8,big:1}});
 async function overpass(q,ms){const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),ms);try{const r=await fetch('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(q),{signal:ctl.signal});return await r.json()}finally{clearTimeout(tm)}}
 const townList=j=>j.elements.filter(e=>e.tags&&e.tags.name).map(e=>({n:e.tags.name,lat:+e.lat.toFixed(4),lng:+e.lon.toFixed(4),w:e.tags.place==='city'?8:e.tags.place==='town'?4:1}));
 async function fetchTowns(){if(!S.garage||S.towns||Date.now()-S.townsTry<5*MIN)return;S.townsTry=Date.now();
@@ -179,14 +205,14 @@ async function fetchFarTowns(){const r=S.radiusMi;if(!S.garage||r<=LOCAL_MI||(S.
   try{const j=await overpass('[out:json][timeout:60];node(around:'+Math.round(Math.min(r,6000)*MI)+','+S.garage.lat+','+S.garage.lng+')[place~"^('+kinds+')$"];out 1500;',65000);
     let t=townList(j).filter(x=>hav(S.garage,x)>LOCAL_MI*MI);if(t.length>400)t=t.sort(()=>Math.random()-.5).slice(0,400);
     if(t.length&&S.radiusMi===r){S.farTowns=t;S.farR=r;S.listings.forEach(l=>{if(!l.town)l.town=nearTown(l)});save();render()}}catch(e){}}
-function nearTown(p){let b=null,bd=1e12;for(const list of [S.towns,S.farTowns]){if(!list)continue;for(const t of list){const d=hav(p,t);if(d<bd){bd=d;b=t}}}return b&&bd<60000?(bd<4000?b.n:'near '+b.n):''}
+function nearTown(p){let b=null,bd=1e12;for(const list of [S.towns,S.farTowns,CITIES]){if(!list)continue;for(const t of list){const d=hav(p,t);if(d<bd){bd=d;b=t}}}return b&&bd<60000?(bd<4000?b.n:'near '+b.n):''}
 function weightedTown(list,wf){let tot=0;const ws=list.map(t=>{const w=wf(t);tot+=w;return w});if(tot<=0)return null;let x=Math.random()*tot;for(let i=0;i<ws.length;i++){x-=ws[i];if(x<=0)return list[i]}return list[list.length-1]}
 function sellerSpot(far){const g=S.garage,rM=S.radiusMi*MI,localM=Math.min(S.radiusMi,LOCAL_MI)*MI;
   if(!far){const list=(S.towns||[]).filter(t=>hav(g,t)<=localM);if(list.length&&Math.random()<0.85){const t=weightedTown(list,t=>t.w/(1+hav(g,t)/25000));if(t)return offset(t,R(200,t.w>1?3500:1500),R(0,360))}
     return offset(g,R(Math.min(3000,localM*.3),localM*0.95),R(0,360))}
-  const list=(S.farR===S.radiusMi&&S.farTowns?S.farTowns:[]).filter(t=>{const d=hav(g,t);return d>localM&&d<=rM});
-  if(list.length){const t=weightedTown(list,t=>t.w);if(t)return offset(t,R(300,6000),R(0,360))}
-  return offset(g,localM+Math.sqrt(Math.random())*(rM-localM),R(0,360))}
+  const inRing=t=>{const d=hav(g,t);return d>localM&&d<=rM};
+  let list=(S.farR===S.radiusMi&&S.farTowns?S.farTowns:[]).filter(inRing);if(!list.length)list=CITIES.filter(inRing);
+  if(!list.length)return null;const t=weightedTown(list,t=>t.w);return offset(t,t.big?R(2000,45000):R(300,6000),R(0,360))}
 const farMax=()=>S.radiusMi>LOCAL_MI?Math.round(clamp((S.radiusMi-LOCAL_MI)/8,6,80)):0;
 const localMax=()=>Math.round(clamp(LOCAL_MAX*Math.min(1,S.radiusMi/LOCAL_MI),8,LOCAL_MAX));
 
@@ -215,18 +241,19 @@ function makeListing(created,life,far){
   const floor=Math.round(ask*(urgent?R(.8,.95):R(.72,.93)));
   const runTxt=h.dead?(type==='shady'?'Ran when parked.':type==='clueless'?'It will not start right now.':'Does not run. You will need a trailer or tow.'):pick(['Runs and drives.','Runs and drives.','Starts right up.','Daily driver.','Runs good.']);
   const desc=carName(spec)+'. '+num(mi)+' miles. '+(spec.trans==='M'?'Manual.':'Automatic.')+' '+runTxt+(claim!=null?' '+bandName(claim).charAt(0).toUpperCase()+bandName(claim).slice(1)+' condition.':'')+' '+TITLES[title].n+'. '+reason+(urgent?' Need it gone this week.':'')+(type==='shady'&&Math.random()<.5?' No lowballers, I know what I have.':'')+(type==='clueless'?' Not sure what it is worth, make an offer.':'');
-  const pos=sellerSpot(far);
+  const pos=sellerSpot(far);if(!pos)return null;
   return fixListing({id:S.nextId++,spec,miles:mi,title,hp:h.hp,cap:h.cap,dead:h.dead,eoff:R(-1,1),eoff2:R(-1,1),claim,ask,floor,seller:{name:personName(),type,honesty,urgent,reason},desc:desc.replace(/\s+/g,' ').trim(),lat:+pos.lat.toFixed(5),lng:+pos.lng.toFixed(5),town:nearTown(pos),far:far?1:0,fuelMi:RI(15,220),t:created,exp:created+life,hold:0,did:{},rounds:0,done:0})}
 function fixListing(l){if(!l.msgs)l.msgs=[];if(!l.pend)l.pend=[];if(!l.unread)l.unread=0;if(!l.addr)l.addr=0;if(l.claim===undefined)l.claim=bandOf(l.hp);const s=l.seller;if(!s.reason)s.reason=pick(REASONS);if(!s.speed){const k=Math.random();s.speed=k<.3?'fast':k<.7?'normal':k<.92?'slow':'ghost';s.deliver=Math.random()<.65?1:0;s.trailer=Math.random()<.3?1:0}return l}
 function listingLife(){return 3*HOUR-Math.log(1-Math.random())*30*HOUR}
 const engaged=l=>l.hold>Date.now()||l.deliv||(l.msgs&&l.msgs.length)||(S.loc&&S.loc.place==='listing'&&S.loc.id===l.id)||(S.trip&&S.trip.destKind==='listing'&&S.trip.destId===l.id);
 function seedMarket(){const now=Date.now();S.listings=[];fillMarket(now,localMax()*0.62,farMax()*0.6);S.mkT=now}
-function fillMarket(now,nLocal,nFar){for(let i=0;i<nLocal;i++){const age=R(0,20*HOUR);S.listings.push(makeListing(now-age,age+R(3*HOUR,60*HOUR),false))}for(let i=0;i<nFar;i++){const age=R(0,20*HOUR);S.listings.push(makeListing(now-age,age+R(3*HOUR,60*HOUR),true))}}
+function addListing(c,life,far){const l=makeListing(c,life,far);if(l)S.listings.push(l)}
+function fillMarket(now,nLocal,nFar){for(let i=0;i<nLocal;i++){const age=R(0,20*HOUR);addListing(now-age,age+R(3*HOUR,60*HOUR),false)}for(let i=0;i<nFar;i++){const age=R(0,20*HOUR);addListing(now-age,age+R(3*HOUR,60*HOUR),true)}}
 function tickMarket(now){if(!S.garage)return;
   S.listings=S.listings.filter(l=>{const keep=l.exp>now||l.hold>now||l.deliv||(S.loc&&S.loc.place==='listing'&&S.loc.id===l.id)||(S.trip&&S.trip.destKind==='listing'&&S.trip.destId===l.id);if(!keep&&l.msgs&&l.msgs.length)log('The '+carName(l.spec)+' you messaged about is no longer listed.');return keep});
   const dt=now-S.mkT;if(dt<MIN)return;const lm=localMax(),fm=farMax(),cap=lm+fm;
   const n=Math.min(120,poisson(dt/(MARKET_NEW_EVERY*LOCAL_MAX/cap)));
-  for(let i=0;i<n;i++){const far=Math.random()<fm/cap;const have=S.listings.filter(l=>!!l.far===far).length;if(have>=(far?fm:lm))continue;const c=S.mkT+Math.random()*dt,life=listingLife();if(c+life>now)S.listings.push(makeListing(c,life,far))}
+  for(let i=0;i<n;i++){const far=Math.random()<fm/cap;const have=S.listings.filter(l=>!!l.far===far).length;if(have>=(far?fm:lm))continue;const c=S.mkT+Math.random()*dt,life=listingLife();if(c+life>now)addListing(c,life,far)}
   S.mkT=now}
 function setRadius(){const v=Math.round(+$('rad').value);if(!(v>0)){toast('Type a number of miles.');return}S.radiusMi=clamp(v,5,12000);const rM=S.radiusMi*MI,now=Date.now();
   S.listings=S.listings.filter(l=>engaged(l)||hav(S.garage,l)<=rM);
@@ -237,11 +264,13 @@ function setRadius(){const v=Math.round(+$('rad').value);if(!(v>0)){toast('Type 
 
 /* ---------- messaging sellers ---------- */
 const QUESTIONS={avail:'Is this still available?',runs:'Does it run and drive?',wrong:'What kind of shape is it in?',title:'Do you have the title in hand?',why:'Why are you selling it?',lowest:"What's the lowest you'd take?",offer:'Would you take $X?',come:'Can I come look at it today?',deliver:'Would you bring it to me for $X?'};
-function replyDelay(l){const sp=l.seller.speed;if(sp==='ghost'||Math.random()<.07)return null;let d=sp==='fast'?R(5000,2*MIN):sp==='normal'?R(2*MIN,45*MIN):R(45*MIN,8*HOUR);if(Math.random()<.08)d+=R(2,10)*HOUR;let t=Date.now()+d;const hr=new Date(t).getHours();if((hr>=23||hr<7)&&Math.random()<.85){const x=new Date(t);if(hr>=23)x.setDate(x.getDate()+1);x.setHours(7,0,0,0);t=x.getTime()+R(0,90)*MIN}return t}
+function nextOpen(t){const d=new Date(t),hr=d.getHours();if(hr>=8&&hr<21)return t;if(hr>=21)d.setDate(d.getDate()+1);d.setHours(8,0,0,0);return d.getTime()+R(0,60)*MIN}
+function replyDelay(l){const sp=l.seller.speed;let d=sp==='fast'?R(5000,2*MIN):sp==='normal'?R(2*MIN,45*MIN):R(45*MIN,8*HOUR);if(Math.random()<.08)d+=R(2,10)*HOUR;let t=Date.now()+d;const hr=new Date(t).getHours();if((hr>=23||hr<7)&&Math.random()<.85){const x=new Date(t);if(hr>=23)x.setDate(x.getDate()+1);x.setHours(7,0,0,0);t=x.getTime()+R(0,90)*MIN}return t}
 function sendMsg(id){const l=listingById(id);if(!l||l.done)return;const q=$('mq').value;let arg=0,txt=QUESTIONS[q];if(!txt)return;
   if(q==='offer'||q==='deliver'){arg=Math.round(+$('marg').value);if(!(arg>0)){toast('Type a dollar amount first.');return}txt=txt.replace('$X',fmt(arg))}
   if(l.pend.length>=3){toast('Wait for an answer before sending more.');return}
-  l.msgs.push({t:Date.now(),me:1,x:txt});const t=replyDelay(l);if(t)l.pend.push({t,q,arg});ui.marg='';save();render()}
+  const m={t:Date.now(),me:1,x:txt,seenT:0};if(l.seller.speed!=='ghost'){const t=replyDelay(l);if(Math.random()<.07)m.seenT=m.t+R(1,120)*MIN;else{m.seenT=m.t+(t-m.t)*R(.3,.9);l.pend.push({t,q,arg})}}
+  l.msgs.push(m);ui.marg='';save();render()}
 function replyTo(l,p){const s=l.seller,ty=s.type,ns=!!l.dead,now=Date.now(),q=p.q;
   if(q==='avail'){if(Math.random()<.15){l.exp=Math.min(l.exp,now+R(1,4)*HOUR);return'Yes, but I have someone coming to look at it later today. First one with cash gets it.'}return pick(['Yes it is.','Yep, still have it.','Still available.'])}
   if(q==='runs'){if(!ns)return pick(['Yes, runs and drives.','Yep. Drove it this week.','It runs.']);if(ty==='shady')return pick(['Ran when parked.','It ran fine last time. Probably just needs a battery.']);if(ty==='clueless')return"It won't start right now. Not sure why.";return'No, it does not start. You will need to tow it.'}
@@ -257,13 +286,13 @@ function replyTo(l,p){const s=l.seller,ty=s.type,ns=!!l.dead,now=Date.now(),q=p.
   if(q==='come'){if(l.deliv)return"I'm already bringing it to you.";if(l.addr){l.hold=Math.max(l.hold,now+3*HOUR);return"Yes, same place. I'll be around until about "+clock(l.hold)+'.'}
     if(!l.asked&&Math.random()<.12){l.asked=1;l.busyUntil=now+R(5,16)*HOUR;return'Not today. Message me tomorrow.'}
     if(l.busyUntil&&now<l.busyUntil)return'Still busy. Try me later.';
-    l.addr=1;l.hold=Math.max(l.hold,now+(l.far?72:4)*HOUR);const town=(l.town||'').replace(/^near /,'');
-    if(!ns&&Math.random()<.2){const m=offset(l,R(600,3500),R(0,360));l.meet={lat:+m.lat.toFixed(5),lng:+m.lng.toFixed(5),label:pick(['the gas station','the grocery store parking lot','the hardware store lot','the park and ride','the church parking lot'])+(town?' in '+town:'')};return'Sure. Meet me at '+l.meet.label+". I'll bring it there. I can hold it until about "+clock(l.hold)+'.'}
-    l.meet={lat:l.lat,lng:l.lng,label:"the seller's place"+(town?' in '+town:'')};return"Sure, come by. It's at my place"+(town?' in '+town:'')+". Sending you the address. I can hold it until about "+clock(l.hold)+'.'}
+    l.addr=1;const from=nextOpen(now),late=from>now+10*MIN;if(late)l.meetFrom=from;l.hold=Math.max(l.hold,(late?from:now)+(l.far?72:4)*HOUR);const town=(l.town||'').replace(/^near /,'');
+    if(!ns&&Math.random()<.2){const m=offset(l,R(600,3500),R(0,360));l.meet={lat:+m.lat.toFixed(5),lng:+m.lng.toFixed(5),label:pick(['the gas station','the grocery store parking lot','the hardware store lot','the park and ride','the church parking lot'])+(town?' in '+town:'')};return(late?'Not tonight. After '+clock(from)+', meet me at ':'Sure. Meet me at ')+l.meet.label+". I'll bring it there. I can hold it until about "+clock(l.hold)+'.'}
+    l.meet={lat:l.lat,lng:l.lng,label:"the seller's place"+(town?' in '+town:'')};return(late?'Not tonight. Come by after '+clock(from)+". It's at my place":"Sure, come by. It's at my place")+(town?' in '+town:'')+". Sending you the address. I can hold it until about "+clock(l.hold)+'.'}
   if(q==='deliver'){if(l.deliv)return'Already on my way.';const mi=miles(hav(S.garage,l)*1.3);
     if(ns&&!s.trailer)return"It doesn't run and I don't have a trailer. You'll have to come get it.";if(!s.deliver||mi>400)return"No, you'll have to come get it.";
     const need=Math.round((ns?40+2.5*mi:20+1.5*mi)/5)*5;if(p.arg<need)return"Too far for that. I'd bring it for "+fmt(need)+'.';
-    const arrive=now+R(30,180)*MIN+mi*MI/17.9*1000;l.deliv={fee:p.arg,arrive,here:0,paid:0};l.hold=Math.max(l.hold,arrive+3*HOUR);if(!ns){l.miles+=Math.round(mi);l.hp=wearDown(l.hp,mi)}
+    const arrive=nextOpen(now+R(30,180)*MIN+mi*MI/17.9*1000);l.deliv={fee:p.arg,arrive,here:0,paid:0};l.hold=Math.max(l.hold,arrive+3*HOUR);if(!ns){l.miles+=Math.round(mi);l.hp=wearDown(l.hp,mi)}
     return'Okay. '+(ns?"I'll load it on my trailer.":"I'll drive it over.")+' I can be there around '+clock(arrive)+'. '+fmt(p.arg)+' cash when I get there.'}
   return null}
 function meetStart(l){if(!l||l.done||l.deal)return;if(l.agreed){l.deal=l.agreed;l.say='"'+fmt(l.agreed)+', like we said."'}else if(l.quoted&&!l.counter){l.counter=l.quoted;l.say='"Like I said, I could do '+fmt(l.quoted)+'."'}}
@@ -294,8 +323,8 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* ---------- travel ---------- */
 let busy=false;
-function destPoint(kind,id){if(kind==='garage')return S.garage;if(kind==='listing'){const l=listingById(id);return l?(l.meet?{lat:l.meet.lat,lng:l.meet.lng}:{lat:l.lat,lng:l.lng}):null}const c=carById(id);return c?c.loc:null}
-function destName(kind,id){if(kind==='garage')return'your garage';if(kind==='listing'){const l=listingById(id);return l?'the '+carName(l.spec)+' seller':'the seller'}const c=carById(id);return c?'your '+carName(c.spec):'your car'}
+function destPoint(kind,id){if(kind==='garage')return S.garage;if(kind==='point')return id;if(kind==='listing'){const l=listingById(id);return l?(l.meet?{lat:l.meet.lat,lng:l.meet.lng}:{lat:l.lat,lng:l.lng}):null}const c=carById(id);return c?c.loc:null}
+function destName(kind,id){if(kind==='garage')return'your garage';if(kind==='point')return'the spot you picked';if(kind==='listing'){const l=listingById(id);return l?'the '+carName(l.spec)+' seller':'the seller'}const c=carById(id);return c?'your '+carName(c.spec):'your car'}
 const notReal='<p class="dim">The road service did not answer, so this trip uses a straight-line estimate.</p>';
 async function quoteRide(kind,id){if(busy||S.trip)return;const to=destPoint(kind,id);if(!to)return;busy=true;modal('<h2>Cabbit</h2><p>Finding a driver…</p>');
   const from={lat:S.loc.lat,lng:S.loc.lng};const drv=offset(from,R(1.2,6)*MI,R(0,360));
@@ -303,47 +332,56 @@ async function quoteRide(kind,id){if(busy||S.trip)return;const to=destPoint(kind
   const fare=Math.max(9,Math.round(3+1.15*miles(b.dist)+0.22*b.dur/MIN));
   modal('<h2>Cabbit ride to '+esc(destName(kind,id))+'</h2><div class="card"><div class="row"><span>Fare</span><span class="price">'+fmt(fare)+'</span></div><div class="row"><span>Driver arrives in</span><span>'+durTxt(a.dur)+'</span></div><div class="row"><span>Trip</span><span>'+miTxt(b.dist)+' · '+durTxt(b.dur)+'</span></div><div class="row"><span>You get there around</span><span>'+clock(Date.now()+a.dur+b.dur)+'</span></div></div>'+(b.real?'':notReal)+'<p class="dim">The trip takes real time. You can close the game and come back.</p><button class="b" id="qok">Book it</button><button class="b g" onclick="G.close()">Cancel</button>');
   $('qok').onclick=()=>{if(S.trip)return;if(!pay(fare,'Cabbit ride to '+destName(kind,id)))return;const t=Date.now();
-    S.trip={mode:'ride',destKind:kind,destId:id,legs:[{pts:a.pts,t0:t,t1:t+a.dur,pickup:1},{pts:b.pts,t0:t+a.dur,t1:t+a.dur+b.dur}]};
+    S.trip={mode:'ride',destKind:kind,destId:id,fare,legs:[{pts:a.pts,t0:t,t1:t+a.dur,pickup:1,mi:miles(a.dist)},{pts:b.pts,t0:t+a.dur,t1:t+a.dur+b.dur,mi:miles(b.dist)}]};ui.pt=null;
     holdFor(kind,id,t+a.dur+b.dur);log('Cabbit booked to '+destName(kind,id)+'. '+fmt(fare)+'.');G.close();G.tab('map');followOn();save()}}
 function holdFor(kind,id,arrive){if(kind==='listing'){const l=listingById(id);if(l)l.hold=Math.max(l.hold,arrive+60*MIN)}}
-async function quoteBus(kind,id){if(busy||S.trip)return;const to=destPoint(kind,id);if(!to)return;busy=true;modal('<h2>Longhaul Bus</h2><p>Checking the schedule…</p>');
-  const from={lat:S.loc.lat,lng:S.loc.lng};const b=await route(from,to);busy=false;const mi=miles(b.dist);
-  if(mi<50){modal('<h2>Longhaul Bus</h2><p>The bus only runs trips of 50 miles or more. This one is '+miTxt(b.dist)+'.</p><button class="b" onclick="G.close()">OK</button>');return}
-  const fare=Math.round(20+0.12*mi),waitMs=R(20,90)*MIN,dur=b.dur*1.6;
-  modal('<h2>Longhaul Bus to '+esc(destName(kind,id))+'</h2><div class="card"><div class="row"><span>Ticket</span><span class="price">'+fmt(fare)+'</span></div><div class="row"><span>Next bus leaves in</span><span>'+durTxt(waitMs)+'</span></div><div class="row"><span>Trip</span><span>'+miTxt(b.dist)+' · '+durTxt(dur)+'</span></div><div class="row"><span>You get there around</span><span>'+clock(Date.now()+waitMs+dur)+'</span></div></div>'+(b.real?'':notReal)+'<p class="dim">Cheaper than a Cabbit on long trips, but slower. It takes real time.</p><button class="b" id="qok">Buy the ticket</button><button class="b g" onclick="G.close()">Cancel</button>');
-  $('qok').onclick=()=>{if(S.trip)return;if(!pay(fare,'Bus ticket to '+destName(kind,id)))return;const t=Date.now();
-    S.trip={mode:'bus',destKind:kind,destId:id,legs:[{pts:[[from.lat,from.lng],[from.lat,from.lng]],t0:t,t1:t+waitMs,pickup:1},{pts:b.pts,t0:t+waitMs,t1:t+waitMs+dur}]};
-    holdFor(kind,id,t+waitMs+dur);log('Bus ticket bought to '+destName(kind,id)+'. '+fmt(fare)+'.');G.close();G.tab('map');followOn();save()}}
 async function quoteWalk(kind,id){if(busy||S.trip)return;const to=destPoint(kind,id);if(!to)return;busy=true;modal('<p>Working out the walk…</p>');const b=await route({lat:S.loc.lat,lng:S.loc.lng},to);busy=false;const dur=b.dist/1.34*1000;
   modal('<h2>Walk to '+esc(destName(kind,id))+'</h2><div class="card"><div class="row"><span>Cost</span><span class="price">Free</span></div><div class="row"><span>Distance</span><span>'+miTxt(b.dist)+'</span></div><div class="row"><span>Time on foot</span><span>'+durTxt(dur)+'</span></div></div><button class="b" id="qok">Start walking</button><button class="b g" onclick="G.close()">Cancel</button>');
-  $('qok').onclick=()=>{if(S.trip)return;const t=Date.now();S.trip={mode:'walk',destKind:kind,destId:id,legs:[{pts:b.pts,t0:t,t1:t+dur}]};holdFor(kind,id,t+dur);log('Walking to '+destName(kind,id)+'.');G.close();G.tab('map');followOn();save()}}
-async function quoteDrive(carId){if(busy||S.trip)return;const car=carById(carId);if(!car||!runs(car))return;busy=true;modal('<p>Working out the drive home…</p>');const b=await route(car.loc,S.garage);busy=false;
+  $('qok').onclick=()=>{if(S.trip)return;const t=Date.now();S.trip={mode:'walk',destKind:kind,destId:id,legs:[{pts:b.pts,t0:t,t1:t+dur,mi:miles(b.dist)}]};ui.pt=null;holdFor(kind,id,t+dur);log('Walking to '+destName(kind,id)+'.');G.close();G.tab('map');followOn();save()}}
+async function quoteDrive(carId,kind,id){kind=kind||'garage';if(busy||S.trip)return;const car=carById(carId);if(!car||!runs(car)||!nearMe(car))return;
+  if(car.job||car.lookT1){toast('Finish the work on it first.');return}if(car.sale&&car.sale.buyer){toast('A buyer is on the way for this car.');return}
+  const to=destPoint(kind,id);if(!to)return;const home=kind==='garage';busy=true;modal('<p>Working out the drive…</p>');const b=await route(car.loc,to);busy=false;
   const mi=miles(b.dist),gasMi=Math.max(0,mi-car.fuelMi),gas=Math.ceil(gasMi/Math.max(8,car.spec.mpg)*GAS_PRICE);
-  modal('<h2>Drive the '+esc(carName(car.spec))+' home</h2><div class="card"><div class="row"><span>Distance</span><span>'+miTxt(b.dist)+' · '+durTxt(b.dur)+'</span></div><div class="row"><span>Fuel in the tank</span><span>about '+car.fuelMi+' miles worth</span></div><div class="row"><span>Gas to buy on the way</span><span class="price">'+(gas?fmt(gas):'None')+'</span></div></div>'+(b.real?'':notReal)+'<p class="dim">The lower a car\'s health, the more likely something fails on the way. If it stops, it needs a tow from wherever it is.</p><button class="b" id="qok">Drive home</button><button class="b g" onclick="G.close()">Cancel</button>');
-  $('qok').onclick=()=>{if(S.trip)return;if(gas&&!pay(gas,'Gas for the '+carName(car.spec)))return;const t=Date.now();
-    const sim=simulateDrive(car,mi);let pts=b.pts,dur=b.dur;if(sim.strand){pts=cutPts(pts,sim.frac);dur*=sim.frac}
-    car.fuelMi=Math.max(5,Math.round(car.fuelMi-sim.miles+(gas?gasMi+10:0)));
-    S.trip={mode:'drive',destKind:'garage',carId,sim:{hp:+sim.hp.toFixed(1),miles:Math.round(sim.miles),strand:sim.strand,fails:sim.fails,lost:Math.round(sim.lost)},legs:[{pts,t0:t,t1:t+dur}]};log('Driving the '+carName(car.spec)+' home.');G.close();G.tab('map');followOn();save()}}
+  modal('<h2>Drive the '+esc(carName(car.spec))+' to '+esc(destName(kind,id))+'</h2><div class="card"><div class="row"><span>Distance</span><span>'+miTxt(b.dist)+' · '+durTxt(b.dur)+'</span></div><div class="row"><span>You get there around</span><span>'+clock(Date.now()+b.dur)+'</span></div><div class="row"><span>Fuel in the tank</span><span>about '+car.fuelMi+' miles worth</span></div><div class="row"><span>Gas to buy on the way</span><span class="price">'+(gas?fmt(gas):'None')+'</span></div></div>'+(b.real?'':notReal)+'<p class="dim">The lower a car\'s health, the more likely something fails on the way. If it stops, it needs a tow from wherever it is.'+(home?'':' If you buy a car there you will have two cars and one driver. The other one waits there until you come back for it or tow it.')+'</p><button class="b" id="qok">Start driving</button><button class="b g" onclick="G.close()">Cancel</button>');
+  $('qok').onclick=()=>{if(S.trip)return;if(gas&&!pay(gas,'Gas for the '+carName(car.spec)))return;const t=Date.now();if(gas)car.spent=(car.spent||0)+gas;
+    const ev=planDrive(car,mi,t,b.dur),last=ev[ev.length-1],endF=last&&last.strand?last.f:1;let acc=0;const stops=[];
+    ev.forEach(e=>{e.at=t+e.f*b.dur+acc;if(e.ms&&!e.strand){stops.push({f:e.f/endF,ms:e.ms,label:e.label});acc+=e.ms}});
+    const pts=endF<1?cutPts(b.pts,endF):b.pts,base=b.dur*endF;if(car.at==='garage')car.at='seller';
+    S.trip={mode:'drive',destKind:kind,destId:id,carId,mi,endF,strand:endF<1?1:0,ev,evi:0,fuel0:car.fuelMi,bought:gas?gasMi+10:0,legs:[{pts,t0:t,t1:t+base+acc,drive:base,stops,mi:mi*endF}]};ui.pt=null;
+    holdFor(kind,id,t+b.dur+acc);log('Driving the '+carName(car.spec)+' to '+destName(kind,id)+'.');G.close();G.tab('map');followOn();save()}}
+function finishDrive(tr,f){const car=carById(tr.carId),done=tr.mi*tr.endF*f;car.miles+=Math.round(done);car.hp=+wearDown(car.hp,done).toFixed(1);car.cap=Math.max(car.hp,car.cap-done/CEILING_MILES);car.fuelMi=Math.max(5,Math.round(tr.fuel0+tr.bought-done));addXp(Math.min(20,2+done/50));return car}
+function runEvents(tr,now){if(!tr.ev)return;const car=carById(tr.carId);while(tr.evi<tr.ev.length&&tr.ev[tr.evi].at<=now)applyEvent(car,tr.ev[tr.evi++])}
+function stopTrip(){const tr=S.trip;if(!tr||tr.mode==='tow')return;const now=Date.now(),st=tripNow(now);if(!st||st.done)return;const L0=tr.legs[st.leg],pos={lat:+st.pos.lat.toFixed(5),lng:+st.pos.lng.toFixed(5)};
+  if(tr.mode==='ride'){if(L0.pickup){money(Math.max(0,tr.fare-5),'Cabbit cancelled, refund less $5');S.trip=null;log('You cancelled the Cabbit. It cost you $5.')}else{S.trip=null;S.loc={lat:pos.lat,lng:pos.lng,place:'road'};log('You got out of the Cabbit early. No refund.')}}
+  else if(tr.mode==='walk'){S.trip=null;S.loc={lat:pos.lat,lng:pos.lng,place:'road'};log('You stopped walking.')}
+  else{runEvents(tr,now);const car=finishDrive(tr,st.f);S.trip=null;car.at='seller';car.loc={lat:pos.lat,lng:pos.lng};S.loc={lat:pos.lat,lng:pos.lng,place:'car',id:car.id};log('You pulled over in the '+carName(car.spec)+'.')}
+  save();render()}
+function driveBtns(kind,id){return S.cars.filter(c=>canDrive(c)&&!(kind==='car'&&c.id===id)).map(c=>'<button class="b g" onclick="'+(kind==='point'?'G.go('+c.id+')':'G.drive('+c.id+',\''+kind+'\','+(id==null?'null':id)+')')+'">Drive '+(kind==='garage'?'home':'there')+' in your '+esc(carName(c.spec))+'</button>').join('')}
 async function quoteTow(carId){if(busy||(S.trip&&S.trip.carId===carId))return;const car=carById(carId);if(!car||car.at==='garage'||car.at==='shop'||S.tows.some(x=>x.carId===carId))return;
-  const withMe=!S.trip&&S.loc.place==='car'&&S.loc.id===carId;busy=true;modal('<h2>Hook &amp; Haul Towing</h2><p>Getting a quote…</p>');
+  const withMe=nearMe(car);busy=true;modal('<h2>Hook &amp; Haul Towing</h2><p>Getting a quote…</p>');
   const truck=offset(car.loc,R(3,14)*MI,R(0,360));const a=await route(truck,car.loc);await wait(1100);const b=await route(car.loc,S.garage);busy=false;
   const cost=Math.round(95+4*miles(b.dist));const aDur=a.dur+R(8,25)*MIN,bDur=b.dur*1.15+10*MIN;
   modal('<h2>Tow the '+esc(carName(car.spec))+' home</h2><div class="card"><div class="row"><span>Hook-up fee + '+miTxt(b.dist)+' at $4 a mile</span><span class="price">'+fmt(cost)+'</span></div><div class="row"><span>Truck arrives in</span><span>'+durTxt(aDur)+'</span></div><div class="row"><span>Haul</span><span>'+durTxt(bDur)+'</span></div><div class="row"><span>Car is home around</span><span>'+clock(Date.now()+aDur+bDur)+'</span></div></div><p class="dim">'+(withMe?'You ride home in the truck.':'You are not with the car, so the truck brings it home without you.')+' A towed car takes no wear.</p><button class="b" id="qok">Order the tow</button><button class="b g" onclick="G.close()">Cancel</button>');
   $('qok').onclick=()=>{if(!pay(cost,'Tow for the '+carName(car.spec)))return;const t=Date.now();
+    car.spent=(car.spent||0)+cost;
     if(withMe&&!S.trip)S.trip={mode:'tow',destKind:'garage',carId,legs:[{pts:a.pts,t0:t,t1:t+aDur,pickup:1},{pts:b.pts,t0:t+aDur,t1:t+aDur+bDur}]};
     else S.tows.push({carId,t1:t+aDur+bDur});
     log('Tow ordered for the '+carName(car.spec)+'. '+fmt(cost)+'.');G.close();save();render()}}
-function tripNow(now){const tr=S.trip;if(!tr)return null;const last=tr.legs[tr.legs.length-1];if(now>=last.t1)return{done:true};for(let i=0;i<tr.legs.length;i++){const L=tr.legs[i];if(now<L.t1){const p=legPos(L.pts,(now-L.t0)/(L.t1-L.t0));return{leg:i,pos:p,left:L.t1-now,total:last.t1-now}}}return{done:true}}
+function legState(L,now){const base=L.drive||(L.t1-L.t0);let t=now-L.t0,acc=0;if(L.stops)for(const s of L.stops){const reach=s.f*base+acc;if(t<reach)break;if(t<reach+s.ms)return{f:clamp(s.f,0,1),stop:s};acc+=s.ms}return{f:clamp((t-acc)/base,0,1)}}
+function tripNow(now){const tr=S.trip;if(!tr)return null;const last=tr.legs[tr.legs.length-1];if(now>=last.t1)return{done:true};for(let i=0;i<tr.legs.length;i++){const L=tr.legs[i];if(now<L.t1){const ls=legState(L,now);return{leg:i,pos:legPos(L.pts,ls.f),f:ls.f,stop:ls.stop,left:L.t1-now,total:last.t1-now}}}return{done:true}}
 const homeLoc=()=>({lat:S.garage.lat,lng:S.garage.lng,place:'garage'});
-function tickTrip(now){const tr=S.trip;if(!tr)return;const st=tripNow(now);if(!st.done)return;
+function tickTrip(now){const tr=S.trip;if(!tr)return;runEvents(tr,now);const st=tripNow(now);if(!st.done)return;
   const last=tr.legs[tr.legs.length-1],end=last.pts[last.pts.length-1];S.trip=null;
-  if(tr.mode==='drive'){const car=carById(tr.carId),sm=tr.sim;car.hp=sm.hp;car.miles+=sm.miles;car.cap=Math.max(car.hp,car.cap-sm.miles/CEILING_MILES);addXp(Math.min(20,2+sm.miles/50));
-    if(sm.strand){car.dead=1;car.at='road';car.loc={lat:end[0],lng:end[1]};S.loc={lat:end[0],lng:end[1],place:'car',id:car.id};unlist(car);log('The '+carName(car.spec)+' broke down '+num(sm.miles)+' miles into the drive and will not restart. It lost about '+sm.lost+' health. It needs a tow from here.')}
-    else{car.at='garage';car.loc={lat:S.garage.lat,lng:S.garage.lng};S.loc=homeLoc();log('You made it home in the '+carName(car.spec)+'.'+(sm.fails?' Something went wrong on the way but it kept going. It lost about '+sm.lost+' health.':''))}}
+  if(tr.mode==='drive'){const car=finishDrive(tr,1);
+    if(tr.strand){car.dead=1;car.at='road';car.loc={lat:end[0],lng:end[1]};S.loc={lat:end[0],lng:end[1],place:'car',id:car.id};unlist(car);log('The '+carName(car.spec)+' is stuck '+num(tr.mi*tr.endF)+' miles into the drive. It needs a tow from here.')}
+    else if(tr.destKind==='garage'){car.at='garage';car.loc={lat:S.garage.lat,lng:S.garage.lng};S.loc=homeLoc();log('You made it home in the '+carName(car.spec)+'.')}
+    else{const to=destPoint(tr.destKind,tr.destId),pt=to||{lat:end[0],lng:end[1]};car.at='seller';car.loc={lat:pt.lat,lng:pt.lng};
+      if(!to||tr.destKind==='point'||(tr.destKind==='listing'&&!listingById(tr.destId))){S.loc={lat:pt.lat,lng:pt.lng,place:'car',id:car.id};log(tr.destKind==='listing'?'You arrived, but the seller already sold the car.':'You arrived in the '+carName(car.spec)+'.')}
+      else{S.loc={lat:to.lat,lng:to.lng,place:tr.destKind,id:tr.destId};log('You drove to '+destName(tr.destKind,tr.destId)+' in the '+carName(car.spec)+'.');if(tr.destKind==='listing'){ui.tab='market';ui.listing=tr.destId;meetStart(listingById(tr.destId))}}}}
   else if(tr.mode==='tow'){const car=carById(tr.carId);car.at='garage';car.loc={lat:S.garage.lat,lng:S.garage.lng};S.loc=homeLoc();log('The tow truck dropped you and the '+carName(car.spec)+' at your garage.')}
   else{const to=destPoint(tr.destKind,tr.destId);
     if(tr.destKind==='listing'&&!listingById(tr.destId)){S.loc={lat:end[0],lng:end[1],place:'road'};log('You arrived, but the seller already sold the car.')}
-    else if(!to){S.loc={lat:end[0],lng:end[1],place:'road'};log('You arrived.')}
+    else if(!to||tr.destKind==='point'){S.loc={lat:end[0],lng:end[1],place:'road'};log('You arrived.')}
     else{S.loc={lat:to.lat,lng:to.lng,place:tr.destKind,id:tr.destId};log('You arrived at '+destName(tr.destKind,tr.destId)+'.');if(tr.destKind==='listing'){ui.tab='market';ui.listing=tr.destId;meetStart(listingById(tr.destId))}}}
   save();render()}
 function tickTows(now){for(const tw of S.tows.slice()){if(now>=tw.t1){S.tows.splice(S.tows.indexOf(tw),1);const car=carById(tw.carId);if(car){car.at='garage';car.loc={lat:S.garage.lat,lng:S.garage.lng};if(S.loc&&S.loc.place==='car'&&S.loc.id===car.id)S.loc.place='road';log('The tow truck dropped the '+carName(car.spec)+' at your garage.')}}}}
@@ -366,7 +404,7 @@ function buy(id,price){const l=listingById(id);if(!l||l.done)return;if(S.cars.le
   const tot=buyTotal(price);if(S.cash<tot){toast('You need '+fmt(tot)+' with tax and title.');return}
   money(-price,'Bought '+carName(l.spec)+' from '+l.seller.name);money(-(tot-price),'Sales tax and title fee, '+carName(l.spec));
   const home=!!(l.deliv&&l.deliv.paid),mp=l.meet||l;
-  const car={id:S.nextId++,spec:l.spec,miles:l.miles,title:l.title,hp:l.hp,cap:l.cap,dead:l.dead?1:0,eoff:l.eoff,eoff2:l.eoff2,chk:checksDone(l),capKnown:0,paid:price,basis:tot,fuelMi:l.fuelMi,loc:home?{lat:S.garage.lat,lng:S.garage.lng}:{lat:mp.lat,lng:mp.lng},at:home?'garage':'seller',from:l.seller.name,t:Date.now(),rustT:Date.now(),looked:0,lookT1:0,sale:null,job:null};
+  const car={id:S.nextId++,spec:l.spec,miles:l.miles,title:l.title,hp:l.hp,cap:l.cap,dead:l.dead?1:0,eoff:l.eoff,eoff2:l.eoff2,chk:checksDone(l),capKnown:0,paid:price,basis:tot,spent:tot+(home?l.deliv.fee:0),fuelMi:l.fuelMi,loc:home?{lat:S.garage.lat,lng:S.garage.lng}:{lat:mp.lat,lng:mp.lng},at:home?'garage':'seller',from:l.seller.name,t:Date.now(),rustT:Date.now(),looked:0,lookT1:0,sale:null,job:null};
   S.cars.push(car);S.listings=S.listings.filter(x=>x.id!==id);S.loc=home?homeLoc():{lat:car.loc.lat,lng:car.loc.lng,place:'car',id:car.id};S.stats.bought++;
   log('You bought the '+carName(car.spec)+' for '+fmt(price)+' ('+fmt(tot)+' with tax and title).');ui.tab='garage';ui.listing=null;save();render()}
 
@@ -383,7 +421,7 @@ function askRepair(id,kind){const c=carById(id);if(!c||c.at!=='garage'||c.job||c
   const target=Math.round(+$('tgt'+id).value);if(!(target>0)){toast('Type the health you want to reach.');return}
   const p=repairPlan(c,kind,target);if(p.pts<0.5&&!p.fixDead){toast(kind==='diy'?'You cannot get it any higher than it is with your skill. A shop might.':'It will not go any higher. That is this car\'s limit.');if(kind==='shop'){c.capKnown=1;save();render()}return}
   modal('<h2>'+(kind==='diy'?'Work on it yourself':'Send it to a shop')+'</h2><div class="card"><div class="row"><span>'+esc(carName(c.spec))+'</span></div><div class="row"><span>'+(kind==='diy'?'Parts':'Shop bill, with pickup and drop-off')+'</span><span class="price">'+fmt(p.cost)+'</span></div><div class="row"><span>Time</span><span>'+durTxt(p.ms)+'</span></div><div class="row"><span>Health when done</span><span>about '+Math.round(p.to)+'</span></div>'+(p.fixDead?'<div class="row"><span>Includes getting it running</span><span></span></div>':'')+'</div><p class="dim">'+(p.to<target-0.5?'It will not reach '+target+'. '+(kind==='diy'&&p.to<c.cap-0.5?'That is as far as your skill goes right now.':'That is as far as this car can be brought back.')+' ':'')+(kind==='diy'?'Your work only moves forward while you are at the garage.':'The car is gone until the shop is done.')+'</p><button class="b" id="qok">Start</button><button class="b g" onclick="G.close()">Cancel</button>');
-  $('qok').onclick=()=>{if(c.job)return;if(!pay(p.cost,(kind==='diy'?'Parts for the ':'Shop work on the ')+carName(c.spec)))return;const t=Date.now();
+  $('qok').onclick=()=>{if(c.job)return;if(!pay(p.cost,(kind==='diy'?'Parts for the ':'Shop work on the ')+carName(c.spec)))return;const t=Date.now();c.spent=(c.spent||0)+p.cost;
     c.job={kind,to:p.to,pts:p.pts,fixDead:p.fixDead,left:p.ms,lastT:t,t1:t+p.ms,atCap:p.to>=c.cap-0.5?1:0};if(kind==='shop')c.at='shop';
     log(kind==='diy'?'You started working on the '+carName(c.spec)+'.':'The shop picked up the '+carName(c.spec)+'. Back around '+clock(c.job.t1)+'.');G.close();save();render()}}
 function finishJob(c){const j=c.job;c.job=null;const gained=Math.max(0,j.to-c.hp);c.hp=Math.max(c.hp,+j.to.toFixed(1));if(j.fixDead)c.dead=0;if(j.atCap)c.capKnown=1;c.looked=1;
@@ -405,7 +443,7 @@ function listCar(id){const c=carById(id);if(!c)return;const ask=Math.round(+$('a
   const claim=clamp(+$('claim'+id).value,0,4);c.sale={ask,claim,t:Date.now(),lastT:Date.now(),offers:c.sale?c.sale.offers:[],buyer:null};log('Listed the '+carName(c.spec)+' on SwapLot for '+fmt(ask)+'.');save();render()}
 function unlist(c){if(c.sale)c.sale=null}
 function acceptOffer(cid,oid){const c=carById(cid);if(!c||!c.sale||c.sale.buyer)return;if(!atGarage()||c.at!=='garage'||c.job){toast(c.job?'Finish the work on it first.':'You and the car both need to be at the garage to meet a buyer.');return}const o=c.sale.offers.find(x=>x.id===oid);if(!o)return;
-  c.sale.offers=c.sale.offers.filter(x=>x.id!==oid);c.sale.buyer={name:o.name,amt:o.amt,arrive:Date.now()+R(20,75)*MIN,stage:0};log(o.name+' is coming to see the '+carName(c.spec)+'. Arriving around '+clock(c.sale.buyer.arrive)+'.');save();render()}
+  c.sale.offers=c.sale.offers.filter(x=>x.id!==oid);c.sale.buyer={name:o.name,amt:o.amt,arrive:nextOpen(Date.now()+R(20,75)*MIN),stage:0};log(o.name+' is coming to see the '+carName(c.spec)+'. Arriving around '+clock(c.sale.buyer.arrive)+'.');save();render()}
 function buyerVisit(cid){const c=carById(cid),b=c&&c.sale&&c.sale.buyer;if(!b||Date.now()<b.arrive||!atGarage())return;
   if(b.stage===0){const seen=clamp(c.hp+R(-6,6),1,100),real=valueAt(c,seen,c.dead),said=valueAt(c,Math.min(c.cap,bandMid(c.sale.claim)),c.dead);
     if(real>=said*0.92){b.stage=2;b.final=b.amt;b.msg=b.name+' looked the car over and it matched the listing. "I\'ll take it for '+fmt(b.amt)+'."'}
@@ -416,16 +454,16 @@ function buyerVisit(cid){const c=carById(cid),b=c&&c.sale&&c.sale.buyer;if(!b||D
   render()}
 function closeSale(cid,yes){const c=carById(cid),b=c&&c.sale&&c.sale.buyer;if(!b)return;
   if(b.stage===3||!yes){if(b.stage!==3)log('You turned down '+b.name+'. The '+carName(c.spec)+' is still listed.');else log(b.msg);c.sale.buyer=null;c.sale.lastT=Date.now();save();render();return}
-  money(b.final,'Sold '+carName(c.spec)+' to '+b.name);const profit=b.final-c.basis;S.stats.sold++;S.stats.profit+=profit;S.cars=S.cars.filter(x=>x.id!==cid);
-  log('Sold the '+carName(c.spec)+' for '+fmt(b.final)+'. You paid '+fmt(c.basis)+' for it with tax and title.');save();render()}
+  money(b.final,'Sold '+carName(c.spec)+' to '+b.name);const profit=b.final-(c.spent||c.basis);S.stats.sold++;S.stats.profit+=profit;S.cars=S.cars.filter(x=>x.id!==cid);
+  log('Sold the '+carName(c.spec)+' for '+fmt(b.final)+'. You had '+fmt(c.spent||c.basis)+' into it. '+(profit>=0?'Profit ':'Loss ')+fmt(Math.abs(profit))+'.');save();render()}
 
 /* ---------- main tick ---------- */
 function tick(full){if(!S||!S.garage)return;const now=Date.now();tickTrip(now);tickMsgs(now);if(full){tickTows(now);tickMarket(now);tickCars(now);if(!S.towns)fetchTowns();fetchFarTowns();save()}drawMoving(now);drawStatus(now)}
 
 /* ---------- UI ---------- */
-const ui={tab:'map',listing:null,sort:'new',picking:null,follow:false,mq:'avail',marg:''};
+const ui={tab:'map',listing:null,sort:'new',picking:null,follow:false,mq:'avail',marg:'',pt:null,f:{max:0,runs:false,type:'',saved:false}};
 let map,layer,tripLayer,meMarker,vehMarker,pickMarker,streetTiles,satTiles;
-function toast(m){const d=document.createElement('div');d.textContent=m;$('toast').appendChild(d);setTimeout(()=>d.remove(),4200)}
+function toast(m){const box=$('toast'),d=document.createElement('div');d.textContent=m;box.appendChild(d);while(box.children&&box.children.length>2)box.children[0].remove();setTimeout(()=>d.remove(),4200)}
 function modal(html){$('mbox').innerHTML=html;$('modal').style.display='flex'}
 const icon=(html)=>L.divIcon({html,className:'',iconSize:[0,0]});
 function initMap(){map=L.map('map',{zoomControl:false,attributionControl:true}).setView([39.5,-98.35],4);
@@ -433,7 +471,7 @@ function initMap(){map=L.map('map',{zoomControl:false,attributionControl:true}).
   satTiles=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery &copy; Esri'});
   setTiles();map.on('dragstart',()=>{if(ui.follow){ui.follow=false;drawBtns()}});
   layer=L.layerGroup().addTo(map);tripLayer=L.layerGroup().addTo(map);
-  map.on('click',e=>{if(S.garage)return;ui.picking={lat:+e.latlng.lat.toFixed(5),lng:+e.latlng.lng.toFixed(5)};if(pickMarker)pickMarker.remove();pickMarker=L.marker(e.latlng,{icon:icon('<span class="emo">🏠</span>')}).addTo(map);renderFloat()})}
+  map.on('click',e=>{if(S.garage){if(S.trip)return;ui.pt={lat:+e.latlng.lat.toFixed(5),lng:+e.latlng.lng.toFixed(5)};render();return}ui.picking={lat:+e.latlng.lat.toFixed(5),lng:+e.latlng.lng.toFixed(5)};if(pickMarker)pickMarker.remove();pickMarker=L.marker(e.latlng,{icon:icon('<span class="emo">🏠</span>')}).addTo(map);renderFloat()})}
 function setTiles(){const sat=!!S.sat;map.removeLayer(sat?streetTiles:satTiles);(sat?satTiles:streetTiles).addTo(map);drawBtns()}
 function drawBtns(){$('bsat').classList.toggle('on',!!S.sat);$('bfol').classList.toggle('on',!!ui.follow)}
 function followOn(){if(!S.garage||!S.loc)return;ui.follow=true;drawBtns();const p=playerPos(Date.now()),q=p.veh||p.me;map.setView([q.lat,q.lng],Math.max(map.getZoom(),15))}
@@ -441,43 +479,58 @@ function drawStatus(now){$('cash').textContent=fmt(S.cash);let t='';
   if(!S.garage)t='Pick where your garage is';
   else if(S.trip){const st=tripNow(now),tr=S.trip;if(st&&!st.done){const L0=tr.legs[st.leg];
     if(tr.mode==='ride')t=L0.pickup?'Cabbit driver arrives in '+durTxt(st.left):'Riding to '+destName(tr.destKind,tr.destId)+' · '+durTxt(st.left)+' left';
-    else if(tr.mode==='bus')t=L0.pickup?'Bus leaves in '+durTxt(st.left):'On the bus to '+destName(tr.destKind,tr.destId)+' · '+durTxt(st.left)+' left';
     else if(tr.mode==='tow')t=L0.pickup?'Tow truck arrives in '+durTxt(st.left):'Riding home in the tow truck · '+durTxt(st.left)+' left';
-    else if(tr.mode==='drive')t='Driving home · '+durTxt(st.left)+' left';
+    else if(tr.mode==='drive')t=st.stop?'Stopped on the roadside · '+durTxt(st.left)+' left':'Driving to '+destName(tr.destKind,tr.destId)+' · '+durTxt(st.left)+' left';
     else t='Walking · '+durTxt(st.left)+' left'}}
   else if(S.loc.place==='garage')t='At your garage';
   else if(S.loc.place==='listing'){const l=listingById(S.loc.id);t=l?'At the seller\'s · '+carName(l.spec):'On the roadside'}
   else if(S.loc.place==='car'){const c=carById(S.loc.id);t=c?'With your '+carName(c.spec):'On the roadside'}
   else t='On the roadside';
-  $('status').textContent=t}
-function playerPos(now){if(S.trip){const st=tripNow(now);if(st&&!st.done){const L0=S.trip.legs[st.leg];if(L0.pickup)return{me:S.loc,veh:S.trip.mode==='bus'?null:st.pos};return{me:st.pos,veh:st.pos,riding:1}}}return{me:S.loc}}
+  $('status').textContent=t;drawHud(now)}
+function playerPos(now){if(S.trip){const st=tripNow(now);if(st&&!st.done){const L0=S.trip.legs[st.leg];if(L0.pickup)return{me:S.loc,veh:st.pos};return{me:st.pos,veh:st.pos,riding:1}}}return{me:S.loc}}
 function drawMoving(now){if(!map||!S.garage||!S.loc)return;const p=playerPos(now);
   if(!meMarker)meMarker=L.marker([p.me.lat,p.me.lng],{icon:icon('<span class="pin me">🧍</span>'),zIndexOffset:900}).addTo(map).on('click',followOn);
   meMarker.setLatLng([p.me.lat,p.me.lng]);meMarker.setOpacity(p.riding?0:1);
-  if(p.veh){const m=S.trip.mode,e=m==='walk'?'🚶':m==='tow'?'🚛':m==='drive'?'🚗':m==='bus'?'🚌':'🚕';if(!vehMarker)vehMarker=L.marker([p.veh.lat,p.veh.lng],{zIndexOffset:1000}).addTo(map).on('click',followOn);vehMarker.setIcon(icon('<span class="emo">'+e+'</span>'));vehMarker.setLatLng([p.veh.lat,p.veh.lng])}
+  if(p.veh){const m=S.trip.mode,e=m==='walk'?'🚶':m==='tow'?'🚛':m==='drive'?'🚗':'🚕';if(!vehMarker)vehMarker=L.marker([p.veh.lat,p.veh.lng],{zIndexOffset:1000}).addTo(map).on('click',followOn);vehMarker.setIcon(icon('<span class="emo">'+e+'</span>'));vehMarker.setLatLng([p.veh.lat,p.veh.lng])}
   else if(vehMarker){vehMarker.remove();vehMarker=null}
   if(ui.follow&&ui.tab==='map'){const q=p.veh||p.me;map.panTo([q.lat,q.lng],{animate:true,duration:.8})}}
 function drawMap(){if(!map||!S.garage)return;layer.clearLayers();tripLayer.clearLayers();
   L.marker([S.garage.lat,S.garage.lng],{icon:icon('<span class="emo">🏠</span>')}).addTo(layer);
   for(const l of S.listings)if(l.addr&&l.meet&&!l.deliv)L.marker([l.meet.lat,l.meet.lng],{icon:icon('<span class="pin">📍 '+esc(l.seller.name)+'</span>')}).addTo(layer).on('click',()=>G.open(l.id));
   for(const c of S.cars)if(c.at==='seller'||c.at==='road')L.marker([c.loc.lat,c.loc.lng],{icon:icon('<span class="pin car">'+carIcon(c.spec)+' yours</span>')}).addTo(layer).on('click',()=>G.tab('garage'));
+  if(ui.pt&&!S.trip)L.marker([ui.pt.lat,ui.pt.lng],{icon:icon('<span class="emo">📌</span>')}).addTo(layer);
   if(S.trip)S.trip.legs.forEach(L0=>L.polyline(L0.pts,{color:L0.pickup?'#888':'#ff5a47',weight:4,opacity:.8,dashArray:L0.pickup?'6 8':null}).addTo(tripLayer))}
-function renderFloat(){const f=$('float');if(S.garage||ui.tab!=='map'){f.style.display='none';return}f.style.display='block';
-  f.innerHTML='<div class="card"><div class="t">Where is your garage?</div><div class="dim">Tap the map to place it anywhere in the world. This is where you start and where your cars are kept. It cannot be moved later.</div>'+(ui.picking?'<button class="b" onclick="G.setGarage()">Put my garage here</button>':'')+'<button class="b g" onclick="G.locate()">Find my location</button></div>'}
+function renderFloat(){const f=$('float');if(ui.tab!=='map'){f.style.display='none';return}
+  if(!S.garage){f.style.display='block';f.innerHTML='<div class="card"><div class="t">Where is your garage?</div><div class="dim">Tap the map to place it anywhere in the world. This is where you start and where your cars are kept. It cannot be moved later.</div>'+(ui.picking?'<button class="b" onclick="G.setGarage()">Put my garage here</button>':'')+'<button class="b g" onclick="G.locate()">Find my location</button></div>';return}
+  if(S.trip){const tr=S.trip;f.style.display='block';const lbl=tr.mode==='drive'?'Pull over here':tr.mode==='walk'?'Stop here':'Get out here';
+    f.innerHTML='<div class="card"><div class="t" id="hudT"></div><div class="dim" id="hudA"></div><div id="hudB"></div>'+(tr.mode!=='tow'?'<button class="b g" id="hudBtn" onclick="G.stop()">'+lbl+'</button>':'')+'</div>';drawHud(Date.now());return}
+  if(ui.pt){f.style.display='block';f.innerHTML='<div class="card"><div class="t">Go to this spot?</div><div class="dim">'+miTxt(hav(S.loc,ui.pt))+' from you in a straight line.</div><button class="b" onclick="G.go(\'ride\')">Cabbit ride</button><button class="b g" onclick="G.go(\'walk\')">Walk</button>'+driveBtns('point',0)+'<button class="b g" onclick="G.unpin()">Cancel</button></div>';return}
+  f.style.display='none'}
+function drawHud(now){const tr=S.trip,t=$('hudT');if(!tr||!t||ui.tab!=='map')return;const st=tripNow(now);if(!st||st.done)return;const L0=tr.legs[st.leg];
+  t.textContent=$('status').textContent;
+  $('hudA').textContent=(L0.mi?miTxt(L0.mi*MI*(1-st.f))+' to go · ':'')+'arrives around '+clock(tr.legs[tr.legs.length-1].t1);
+  let b='';if(st.stop)b+='<div class="bad">'+esc(st.stop.label)+'</div>';
+  if(tr.mode==='drive'){const car=carById(tr.carId),done=tr.mi*tr.endF*st.f,est=knownHp(car);b+='<div class="dim">Fuel: about '+num(Math.max(0,tr.fuel0+tr.bought-done))+' miles · Health: '+(est.exact!=null?est.exact:est.lo+' to '+est.hi)+'</div>'}
+  if($('hudB').innerHTML!==b)$('hudB').innerHTML=b;const btn=$('hudBtn');if(btn&&tr.mode==='ride'){const x=L0.pickup?'Cancel the ride':'Get out here';if(btn.textContent!==x)btn.textContent=x}}
 function render(){if(!S)return;const now=Date.now();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===ui.tab));
   const p=$('panel');if(ui.tab==='map'||!S.garage){p.style.display='none';if(S.garage||ui.tab!=='me')ui.tab=S.garage?ui.tab:'map'}
   if(ui.tab==='map'){p.style.display='none'}else{p.style.display='block';p.innerHTML=ui.tab==='market'?(ui.listing&&listingById(ui.listing)?vListing(listingById(ui.listing)):vMarket()):ui.tab==='garage'?vGarage(now):ui.tab==='log'?vLog(now):vMe()}
-  const un=unreadCount();$('pbadge').textContent=un?'Phone ('+un+')':'Phone';
+  const un=needs().filter(x=>x.hot).length;$('pbadge').textContent=un?'Phone ('+un+')':'Phone';
   renderFloat();drawMap();drawMoving(now);drawStatus(now)}
 function distFromMe(p){return S.loc?hav(S.loc,p):0}
 const approxMi=l=>{const m=miles(hav(S.garage,l));return m<100?Math.max(5,Math.round(m/5)*5):Math.round(m/25)*25};
-function vMarket(){let ls=S.listings.slice();if(ui.sort==='new')ls.sort((a,b)=>b.t-a.t);else if(ui.sort==='price')ls.sort((a,b)=>a.ask-b.ask);else ls.sort((a,b)=>hav(S.garage,a)-hav(S.garage,b));
-  let h='<h2>SwapLot Marketplace</h2><div class="dim">You only see the seller\'s town. Message them to find out where the car is. New listings show up over time, and cars sell to other people.</div><div class="card" style="margin-top:8px"><div>Show cars within <input id="rad" type="number" inputmode="numeric" value="'+S.radiusMi+'" style="width:95px"> miles <button class="b g" onclick="G.radius()">Set</button></div><div class="dim">Type any distance. A bigger distance adds faraway cars, and you still have to get there and back.</div></div><div style="margin:8px 0"><select onchange="G.sort(this.value)"><option value="new"'+(ui.sort==='new'?' selected':'')+'>Newest first</option><option value="price"'+(ui.sort==='price'?' selected':'')+'>Lowest price</option><option value="near"'+(ui.sort==='near'?' selected':'')+'>Closest to garage</option></select> <span class="dim">'+ls.length+' cars</span></div>';
-  if(!ls.length)h+='<div class="card dim">No listings right now. Check back later.</div>';
-  for(const l of ls)h+='<div class="card" onclick="G.open('+l.id+')"><div class="row"><span class="t">'+carIcon(l.spec)+' '+esc(carName(l.spec))+'</span><span class="price">'+fmt(l.ask)+'</span></div><div class="dim">'+num(l.miles)+' miles · '+esc(l.town||'rural area')+' · about '+num(approxMi(l))+' mi away · listed '+ago(l.t)+(l.unread?' · <span class="bad">new message</span>':l.msgs.length?' · messaged':'')+'</div></div>';
+function typeOf(s){const i=carIcon(s);return i==='🛻'?'truck':i==='🚙'?'suv':i==='🚐'?'van':'car'}
+function vMarket(){const F=ui.f;let ls=S.listings.filter(l=>(!F.max||l.ask<=F.max)&&(!F.runs||!l.dead)&&(!F.type||typeOf(l.spec)===F.type)&&(!F.saved||l.star));
+  if(ui.sort==='new')ls.sort((a,b)=>b.t-a.t);else if(ui.sort==='price')ls.sort((a,b)=>a.ask-b.ask);else ls.sort((a,b)=>hav(S.garage,a)-hav(S.garage,b));
+  const opt=(v,t,cur)=>'<option value="'+v+'"'+(cur===v?' selected':'')+'>'+t+'</option>';
+  let h='<h2>SwapLot Marketplace</h2><div class="dim">You only see the seller\'s town. Message them to find out where the car is. New listings show up over time, and cars sell to other people.</div><div class="card" style="margin-top:8px"><div>Within <input id="rad" type="number" inputmode="numeric" value="'+S.radiusMi+'" style="width:90px"> miles <button class="b g" onclick="G.radius()">Set</button></div>';
+  h+='<div style="margin-top:8px"><select onchange="G.sort(this.value)">'+opt('new','Newest',ui.sort)+opt('price','Lowest price',ui.sort)+opt('near','Closest',ui.sort)+'</select> <select onchange="G.filt(\'type\',this.value)">'+opt('','Any type',F.type)+opt('car','Cars',F.type)+opt('truck','Trucks',F.type)+opt('suv','SUVs',F.type)+opt('van','Vans',F.type)+'</select></div>';
+  h+='<div style="margin-top:8px">Up to $<input type="number" inputmode="numeric" value="'+(F.max||'')+'" placeholder="any" style="width:95px" onchange="G.filt(\'max\',this.value)"> <button class="chip'+(F.runs?' on':'')+'" onclick="G.filt(\'runs\')">Runs</button><button class="chip'+(F.saved?' on':'')+'" onclick="G.filt(\'saved\')">★ Saved</button></div></div><div class="dim" style="margin:6px 2px">'+ls.length+' of '+S.listings.length+' cars</div>';
+  if(!ls.length)h+='<div class="card dim">Nothing matches. Change the filters or check back later.</div>';
+  for(const l of ls)h+='<div class="card lc" onclick="G.open('+l.id+')"><div class="thumb">'+carIcon(l.spec)+'</div><div style="flex:1;min-width:0"><div class="row"><span class="t">'+(l.star?'★ ':'')+esc(carName(l.spec))+'</span><span class="price">'+fmt(l.ask)+'</span></div><div class="dim">'+num(l.miles)+' miles · '+(l.dead?'<span class="bad">not running</span>':'runs')+' · '+esc(l.town||'rural area')+' · about '+num(approxMi(l))+' mi</div><div class="dim">listed '+ago(l.t)+(l.unread?' · <span class="bad">new message</span>':l.msgs.length?' · messaged':'')+'</div></div></div>';
   return h}
 function vThread(l){let h='<h3>Messages</h3><div class="card">';if(!l.msgs.length)h+='<div class="dim">No messages yet.</div>';
-  l.msgs.forEach(m=>h+='<div class="msg '+(m.me?'me':'')+'"><div>'+esc(m.x)+'</div><div class="dim">'+(m.me?'You':esc(l.seller.name))+' · '+ago(m.t)+'</div></div>');
+  const nowT=Date.now(),lastI=l.msgs.length-1;l.msgs.forEach((m,i)=>h+='<div class="msg '+(m.me?'me':'')+'"><div>'+esc(m.x)+'</div><div class="dim">'+(m.me?'You':esc(l.seller.name))+' · '+ago(m.t)+(m.me&&i===lastI?' · '+(m.seenT&&nowT>=m.seenT?'Seen':'Delivered'):'')+'</div></div>');
   if(l.done)h+='<div class="dim">This seller stopped answering you.</div>';
   else h+='<select id="mq" onchange="ui.mq=this.value" style="width:100%;margin-top:8px">'+Object.keys(QUESTIONS).map(k=>'<option value="'+k+'"'+(ui.mq===k?' selected':'')+'>'+esc(QUESTIONS[k].replace('$X','$___'))+'</option>').join('')+'</select><div style="margin-top:6px"><input id="marg" type="number" inputmode="numeric" placeholder="$ amount" style="width:120px" value="'+esc(ui.marg||'')+'" oninput="ui.marg=this.value"> <button class="b" onclick="G.send('+l.id+')">Send</button></div><div class="dim" style="margin-top:6px">The dollar amount is only for the two money questions. Sellers answer in real time. Some answer right away, some take all day, some never do.</div>';
   return h+'</div>'}
@@ -485,14 +538,16 @@ function healthLines(o,n){let h='';const est=hpEstimate(o,n),ce=capEstimate(o);
   h+='<li>From what you can tell, its health is '+hpText(est)+'.</li>';
   h+='<li>'+(ce?'With work it could be brought back to '+(ce.exact!=null?'about <b>'+ce.exact+'</b>':'somewhere between <b>'+ce.lo+'</b> and <b>'+ce.hi+'</b>')+'.':'<span class="dim">You cannot tell yet how far it could be brought back. The miles and the year are your best clue.</span>')+'</li>';return h}
 function vListing(l){const delivered=!!(l.deliv&&l.deliv.paid&&atGarage());const here=delivered||(!S.trip&&S.loc.place==='listing'&&S.loc.id===l.id);const heading=S.trip&&S.trip.destKind==='listing'&&S.trip.destId===l.id;
-  let h='<button class="b g" onclick="G.back()">‹ Back to listings</button><h2>'+carIcon(l.spec)+' '+esc(carName(l.spec))+'</h2><div class="card"><div class="row"><span class="price" style="font-size:20px">'+fmt(l.ask)+'</span><span class="dim">listed '+ago(l.t)+'</span></div><div>'+num(l.miles)+' miles</div><div class="dim">'+esc(specLine(l.spec))+'</div><div class="dim">'+esc(l.spec.cls)+' · '+TITLES[l.title].n+'</div><div class="say">'+esc(l.desc)+'</div><div class="dim">Seller: '+esc(l.seller.name)+' · '+esc(l.town||'rural area')+' · about '+num(approxMi(l))+' mi from your garage</div></div>';
+  let h='<button class="b g" onclick="G.back()">‹ Back to listings</button><button class="b g" onclick="G.star('+l.id+')">'+(l.star?'★ Saved':'☆ Save')+'</button><h2>'+carIcon(l.spec)+' '+esc(carName(l.spec))+'</h2><div class="card"><div class="row"><span class="price" style="font-size:20px">'+fmt(l.ask)+'</span><span class="dim">listed '+ago(l.t)+'</span></div><div>'+num(l.miles)+' miles</div><div class="dim">'+esc(specLine(l.spec))+'</div><div class="dim">'+esc(l.spec.cls)+' · '+TITLES[l.title].n+'</div><div class="say">'+esc(l.desc)+'</div><div class="dim">Seller: '+esc(l.seller.name)+' · '+esc(l.town||'rural area')+' · about '+num(approxMi(l))+' mi from your garage</div></div>';
   if(heading)return h+'<div class="card">You are on your way here.</div>'+vThread(l);
   if(!here){h+=vThread(l);const d=l.deliv;
     if(d&&d.here&&!d.paid)h+='<div class="card">'+esc(l.seller.name)+' is at your garage with the car. You agreed to '+fmt(d.fee)+' for bringing it.'+(atGarage()?'<br><button class="b" onclick="G.payDeliv('+l.id+')">Pay '+fmt(d.fee)+' and look at the car</button><button class="b g" onclick="G.sendHome('+l.id+')">Send them home</button>':'<div class="dim">You are not at your garage. They wait 45 minutes, then leave.</div>')+'</div>';
     else if(d)h+='<div class="card">'+esc(l.seller.name)+' is bringing the car to your garage. Arriving around '+clock(d.arrive)+'. Be there, with '+fmt(d.fee)+' for the trip.</div>';
-    else if(l.addr&&l.meet)h+='<div class="card"><div>Meeting at <b>'+esc(l.meet.label)+'</b>, '+miTxt(distFromMe(l.meet))+' from you in a straight line.</div>'+(S.trip?'<div class="dim">You are already on a trip.</div>':'<button class="b" onclick="G.ride(\'listing\','+l.id+')">Cabbit ride there</button><button class="b g" onclick="G.bus(\'listing\','+l.id+')">Bus there</button><button class="b g" onclick="G.walk(\'listing\','+l.id+')">Walk there</button>')+'<button class="b g" onclick="G.show('+l.id+')">Show on map</button></div>';
+    else if(l.addr&&l.meet)h+='<div class="card"><div>Meeting at <b>'+esc(l.meet.label)+'</b>, '+miTxt(distFromMe(l.meet))+' from you in a straight line.</div>'+(S.trip?'<div class="dim">You are already on a trip.</div>':'<button class="b" onclick="G.ride(\'listing\','+l.id+')">Cabbit ride there</button>'+driveBtns('listing',l.id)+'<button class="b g" onclick="G.walk(\'listing\','+l.id+')">Walk there</button>')+'<button class="b g" onclick="G.show('+l.id+')">Show on map</button></div>';
     else h+='<div class="card dim">You do not know where this car is yet. Ask the seller if you can come look at it, or offer money to have it brought to you.</div>';
     return h}
+  const leave='<h3>Leave</h3><div class="card"><button class="b g" onclick="G.ride(\'garage\')">Cabbit ride home</button><button class="b g" onclick="G.walk(\'garage\')">Walk home</button>'+driveBtns('garage',null)+'</div>';
+  if(!delivered&&l.meetFrom&&Date.now()<l.meetFrom)return h+'<div class="card">Nobody is here yet. '+esc(l.seller.name)+' said to come after '+clock(l.meetFrom)+'. You can wait here or leave.</div>'+vThread(l)+leave;
   // with the car
   const n=checksDone(l),band=bandOf(seenHp(hpEstimate(l,n))),st=l.seller.type;
   h+='<h3>You are with the car</h3><div class="card">';
@@ -514,21 +569,21 @@ function vListing(l){const delivered=!!(l.deliv&&l.deliv.paid&&atGarage());const
       if(!price&&!l.counter)h+='<button class="b g" onclick="G.buy('+l.id+','+l.ask+')">Pay asking price ('+fmt(buyTotal(l.ask))+' total)</button>'}}
   h+='<div class="dim" style="margin-top:6px">You have '+fmt(S.cash)+'. '+(delivered?'The car is already at your garage.':'Keep enough to get it home: gas if it drives, a tow if it does not. A tow is $95 plus $4 a mile.')+'</div></div>';
   if(delivered)h+='<h3>Not buying</h3><div class="card"><button class="b g" onclick="G.sendHome('+l.id+')">Send the seller home</button></div>';
-  else h+='<h3>Leave</h3><div class="card"><button class="b g" onclick="G.ride(\'garage\')">Cabbit ride home</button><button class="b g" onclick="G.bus(\'garage\')">Bus home</button><button class="b g" onclick="G.walk(\'garage\')">Walk home</button></div>';
+  else h+=leave;
   return h}
 function healthBar(est){const v=seenHp(est);return'<div class="bar" style="height:9px"><i style="width:'+clamp(v,1,100)+'%;background:'+(v<30?'#ff5a47':v<60?'#ffb347':'#5fd38d')+'"></i></div>'}
 function vGarage(now){let h='<h2>Garage</h2><div class="dim">Your garage and driveway hold '+GARAGE_SPOTS+' cars. You have '+S.cars.length+'.</div>';
-  if(!S.trip&&S.loc.place!=='garage')h+='<div class="card">You are not at your garage.<br><button class="b g" onclick="G.ride(\'garage\')">Cabbit ride home</button><button class="b g" onclick="G.bus(\'garage\')">Bus home</button><button class="b g" onclick="G.walk(\'garage\')">Walk home</button></div>';
+  if(!S.trip&&S.loc.place!=='garage')h+='<div class="card">You are not at your garage.<br><button class="b g" onclick="G.ride(\'garage\')">Cabbit ride home</button><button class="b g" onclick="G.walk(\'garage\')">Walk home</button></div>';
   if(!S.cars.length)h+='<div class="card dim">No cars yet. Find one on SwapLot.</div>';
-  for(const c of S.cars){const withMe=!S.trip&&S.loc.place==='car'&&S.loc.id===c.id,towing=S.tows.find(x=>x.carId===c.id),inTrip=S.trip&&S.trip.carId===c.id,est=knownHp(c),ce=capEstimate(c);
-    h+='<div class="card"><div class="row"><span class="t">'+carIcon(c.spec)+' '+esc(carName(c.spec))+'</span><span class="dim">paid '+fmt(c.paid)+'</span></div><div class="dim">'+num(c.miles)+' miles · '+esc(specLine(c.spec))+' · '+TITLES[c.title].n+'</div><div>'+(runs(c)?'<span class="good">Runs and drives</span>':'<span class="bad">Does not run</span>')+' · '+fmt(c.basis)+' into it with tax and title</div>';
+  for(const c of S.cars){const withMe=nearMe(c),towing=S.tows.find(x=>x.carId===c.id),inTrip=S.trip&&S.trip.carId===c.id,est=knownHp(c),ce=capEstimate(c);
+    h+='<div class="card"><div class="row"><span class="t">'+carIcon(c.spec)+' '+esc(carName(c.spec))+'</span><span class="dim">paid '+fmt(c.paid)+'</span></div><div class="dim">'+num(c.miles)+' miles · '+esc(specLine(c.spec))+' · '+TITLES[c.title].n+'</div><div>'+(runs(c)?'<span class="good">Runs and drives</span>':'<span class="bad">Does not run</span>')+' · '+fmt(c.spent||c.basis)+' into it so far</div>';
     h+='<div style="margin-top:6px">Health: '+hpText(est)+'</div>'+healthBar(est)+'<div class="dim" style="margin-top:3px">'+(ce?'Can be brought back to '+(ce.exact!=null?'about '+ce.exact:'somewhere between '+ce.lo+' and '+ce.hi)+'.':'You cannot tell yet how far it can be brought back.')+'</div>';
-    if(inTrip)h+='<div class="dim">On the way home now.</div>';
+    if(inTrip)h+='<div class="dim">On the road now.</div>';
     else if(towing)h+='<div class="dim">On a tow truck. Home around '+clock(towing.t1)+'.</div>';
     else if(c.at==='shop')h+='<div class="say">At the shop. Back around '+clock(c.job.t1)+'.</div>';
-    else if(c.at!=='garage'){h+='<div class="dim">'+(c.at==='road'?'Broken down on the roadside':'Still where you bought it')+', '+miTxt(hav(c.loc,S.garage))+' from the garage.</div>';
+    else if(c.at!=='garage'){h+='<div class="dim">'+(c.at==='road'?'Broken down on the roadside':'Parked away from the garage')+', '+miTxt(hav(c.loc,S.garage))+' from the garage.</div>';
       if(withMe){if(runs(c))h+='<button class="b" onclick="G.drive('+c.id+')">Drive it home</button>';h+='<button class="b g" onclick="G.tow('+c.id+')">Tow it home</button>'}
-      else if(!S.trip){h+='<button class="b g" onclick="G.tow('+c.id+')">Send a tow truck</button><button class="b g" onclick="G.ride(\'car\','+c.id+')">Cabbit ride to it</button><button class="b g" onclick="G.bus(\'car\','+c.id+')">Bus to it</button>'}}
+      else if(!S.trip){h+='<button class="b g" onclick="G.tow('+c.id+')">Send a tow truck</button><button class="b g" onclick="G.ride(\'car\','+c.id+')">Cabbit ride to it</button>'+driveBtns('car',c.id)+''}}
     else{ // at the garage
       if(c.lookT1)h+='<div class="dim">Looking it over. Done around '+clock(c.lookT1)+'.</div>';
       else if(!c.looked&&!c.job)h+='<button class="b g" onclick="G.look('+c.id+')">Look it over (15 min, free)</button>';
@@ -557,7 +612,14 @@ function vSale(c,now){let h='<h3>Sell it</h3>';const s=c.sale;
   if(s){if(!s.offers.length)h+='<div class="dim" style="margin-top:6px">No offers yet.</div>';
     s.offers.forEach(o=>h+='<div class="say"><b>'+esc(o.name)+':</b> "'+(o.low?'Would you take '+fmt(o.amt)+' cash today?':o.amt>=s.ask?'I\'ll pay your price, '+fmt(o.amt)+'. When can I come see it?':'I can do '+fmt(o.amt)+'.')+'" <span class="dim">Good until '+clock(o.exp)+'</span><br><button class="b" onclick="G.accept('+c.id+','+o.id+')">Accept, come see it</button></div>')}
   return h}
-function vLog(now){let h='<h2>Phone</h2>';
+function needs(){const now=Date.now(),a=[];
+  for(const c of S.cars){const b=c.sale&&c.sale.buyer;
+    if(b)a.push({t:(now>=b.arrive?b.name+' is at your garage to see the ':b.name+' arrives around '+clock(b.arrive)+' to see the ')+carName(c.spec)+'.',go:"G.tab('garage')",hot:now>=b.arrive});
+    else if(c.sale&&c.sale.offers.length)a.push({t:c.sale.offers.length+' offer'+(c.sale.offers.length>1?'s':'')+' on your '+carName(c.spec)+'.',go:"G.tab('garage')",hot:1});
+    if(c.at==='road'&&!S.tows.some(x=>x.carId===c.id))a.push({t:'Your '+carName(c.spec)+' is stuck on the roadside.',go:"G.tab('garage')",hot:1})}
+  for(const l of S.listings){if(l.deliv)a.push({t:l.deliv.here?l.seller.name+' is at your garage with the '+carName(l.spec)+'.':l.seller.name+' is bringing the '+carName(l.spec)+' around '+clock(l.deliv.arrive)+'.',go:'G.open('+l.id+')',hot:l.deliv.here});else if(l.unread)a.push({t:'New message from '+l.seller.name+' about the '+carName(l.spec)+'.',go:'G.open('+l.id+')',hot:1})}
+  return a}
+function vLog(now){let h='<h2>Phone</h2><h3>Waiting on you</h3>';const nd=needs();if(!nd.length)h+='<div class="card dim">Nothing is waiting on you.</div>';nd.forEach(x=>h+='<div class="card" onclick="'+x.go+'">'+(x.hot?'<span class="bad">●</span> ':'')+esc(x.t)+'</div>');
   if(S.trip){const st=tripNow(now);if(st&&!st.done){const last=S.trip.legs[S.trip.legs.length-1];h+='<div class="card"><div class="t">Current trip</div><div>'+esc($('status').textContent)+'</div><div class="dim">Arriving around '+clock(last.t1)+'</div><button class="b g" onclick="G.tab(\'map\')">Watch on the map</button></div>'}}
   const th=S.listings.filter(l=>l.msgs.length).sort((a,b)=>b.msgs[b.msgs.length-1].t-a.msgs[a.msgs.length-1].t);
   h+='<h3>Messages</h3>';if(!th.length)h+='<div class="card dim">No messages. Open a listing on SwapLot to message the seller.</div>';
@@ -578,11 +640,15 @@ function vMe(){const lv=S.skill,need=30*Math.pow(lv+1,2),prev=30*lv*lv;
   if(!S.ledger.length)h+='<div class="card dim">Nothing yet.</div>';
   S.ledger.slice(0,50).forEach(e=>h+='<div class="card"><div class="row"><span>'+esc(e.w)+'</span><span class="'+(e.a<0?'bad':'good')+'">'+fmt(e.a)+'</span></div><div class="dim">'+ago(e.t)+' · balance '+fmt(e.b)+'</div></div>');
   h+='<h3>Game</h3><div class="card"><button class="b g" onclick="G.help()">How to play</button><button class="b g" onclick="G.exportSave()">Copy save</button><button class="b g" onclick="G.importSave()">Load save</button><button class="b g" onclick="G.reset()">Start this save over</button><div class="dim" style="margin-top:8px">CURB FLIP '+CF_VERSION+' · Redline Digital · Car data: U.S. EPA fueleconomy.gov · Map and roads: OpenStreetMap contributors · Prices, sellers and car condition are simulated.</div></div>';return h}
-const HELP='<h2>CURB FLIP</h2><p>You have '+fmt(START_CASH)+', no car, and a garage. The goal is to get rich buying, fixing and selling used cars.</p><ul class="obs"><li>Find a car on <b>SwapLot</b>. The cars are real models. Sellers, prices and condition are simulated.</li><li>Listings only show the seller\'s town. <b>Message the seller</b> to ask questions, talk price, and find out where to meet. Sellers answer in real time.</li><li>Go to the meeting spot by Cabbit, bus or on foot, or pay the seller to bring the car to you. Trips drive the real roads in real time. You can close the game and come back.</li><li>Every car has one <b>health</b> number from 1 to 100. You only get a rough read on it until your skill grows.</li><li>Driving wears a car very slowly. What really hurts it is something failing, and that is far more likely when health is low.</li><li>Fix cars yourself with parts and time, or pay a shop. No car can be brought all the way back to 100.</li><li>List it and wait for buyers. Money only comes from selling cars.</li></ul><button class="b" onclick="G.close()">OK</button>';
+const HELP='<h2>CURB FLIP</h2><p>You have '+fmt(START_CASH)+', no car, and a garage. The goal is to get rich buying, fixing and selling used cars.</p><ul class="obs"><li>Find a car on <b>SwapLot</b>. The cars are real models. Sellers, prices and condition are simulated.</li><li>Listings only show the seller\'s town. <b>Message the seller</b> to ask questions, talk price, and find out where to meet. Sellers answer in real time.</li><li>Go to the meeting spot by Cabbit, on foot, or in a car you own, or pay the seller to bring the car to you. A Cabbit charges by the mile, so far trips cost a lot. Trips drive the real roads in real time. You can close the game and come back.</li><li>Every car has one <b>health</b> number from 1 to 100. You only get a rough read on it until your skill grows.</li><li>Driving wears a car very slowly. What really hurts it is something failing, and that is far more likely when health is low. A rough car has trouble all the time. A good one mostly does not.</li><li>Tap the map to go anywhere. Flats, tickets, deer and crashes can happen on any drive. They are rare, like in real life.</li><li>Fix cars yourself with parts and time, or pay a shop. No car can be brought all the way back to 100.</li><li>List it and wait for buyers. Money only comes from selling cars.</li></ul><button class="b" onclick="G.close()">OK</button>';
 const G={
   tab(t){ui.tab=t;if(t!=='market')ui.listing=null;render()},
   open(id){const l=listingById(id);if(l)l.unread=0;ui.tab='market';ui.listing=id;render();$('panel').scrollTop=0},
-  send:sendMsg,payDeliv,sendHome,
+  send:sendMsg,payDeliv,sendHome,stop:stopTrip,
+  unpin(){ui.pt=null;render()},
+  go(how){const pt=ui.pt;if(!pt||S.trip)return;if(how==='ride')quoteRide('point',pt);else if(how==='walk')quoteWalk('point',pt);else quoteDrive(how,'point',pt)},
+  filt(k,v){if(k==='max')ui.f.max=Math.max(0,Math.round(+v)||0);else if(k==='type')ui.f.type=v;else ui.f[k]=!ui.f[k];render()},
+  star(id){const l=listingById(id);if(l){l.star=l.star?0:1;save();render()}},
   back(){ui.listing=null;render()},
   sort(v){ui.sort=v;render()},
   radius:setRadius,
@@ -592,9 +658,8 @@ const G={
   follow(){if(ui.follow){ui.follow=false;drawBtns()}else followOn()},
   help(){modal(HELP)},
   ride(k,id){if(S.trip){toast('You are already on a trip.');return}quoteRide(k,id)},
-  bus(k,id){if(S.trip){toast('You are already on a trip.');return}quoteBus(k,id)},
   walk(k,id){if(S.trip){toast('You are already on a trip.');return}quoteWalk(k,id)},
-  drive(id){quoteDrive(id)},tow(id){quoteTow(id)},
+  drive(id,k,did){quoteDrive(id,k,did)},tow(id){quoteTow(id)},
   inspect,offer,buy,look:startLook,repair:askRepair,list:listCar,accept:acceptOffer,visit:buyerVisit,closeSale,
   unlist(id){const c=carById(id);if(c&&c.sale&&c.sale.buyer){toast('A buyer is on the way.');return}if(c){unlist(c);save();render()}},
   locate(){if(!navigator.geolocation){toast('Location is not available on this device.');return}navigator.geolocation.getCurrentPosition(p=>map.setView([p.coords.latitude,p.coords.longitude],13),()=>toast('Could not get your location. Tap the map instead.'),{timeout:10000})},
