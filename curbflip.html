@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>CURB FLIP — Redline Digital</title>
+<meta name="description" content="A used car flipping game on the real map. Buy cars from a simulated marketplace, get them home on real roads, and sell them.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#111;color:#eee;font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#top{position:fixed;top:0;left:0;right:0;z-index:1000;background:#161616;border-bottom:1px solid #333;padding:calc(6px + env(safe-area-inset-top)) 10px 6px;display:flex;gap:10px;align-items:center}
+#cash{font-weight:700;color:#5fd38d;font-size:17px;white-space:nowrap}
+#status{flex:1;font-size:12.5px;color:#bbb;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#map{position:fixed;top:44px;bottom:58px;left:0;right:0;background:#222}
+#nav{position:fixed;bottom:0;left:0;right:0;z-index:1000;background:#161616;border-top:1px solid #333;display:flex;padding-bottom:env(safe-area-inset-bottom)}
+#nav button{flex:1;background:none;border:0;color:#999;padding:8px 0 9px;font-size:11px}
+#nav button b{display:block;font-size:19px;font-weight:400}
+#nav button.on{color:#ff5a47}
+#panel{position:fixed;top:44px;bottom:58px;left:0;right:0;z-index:900;background:#111;overflow-y:auto;padding:10px 10px 30px;display:none;-webkit-overflow-scrolling:touch}
+h2{margin:4px 0 8px;font-size:18px}h3{margin:14px 0 6px;font-size:14px;color:#ff5a47;text-transform:uppercase;letter-spacing:.5px}
+.card{background:#1c1c1c;border:1px solid #2e2e2e;border-radius:10px;padding:10px;margin:0 0 8px}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.t{font-weight:700}.price{color:#5fd38d;font-weight:700}.dim{color:#999;font-size:12.5px}.bad{color:#ff7a6b}.good{color:#5fd38d}
+button.b{background:#ff5a47;color:#fff;border:0;border-radius:8px;padding:10px 12px;font-size:14px;font-weight:600;margin:4px 4px 0 0}
+button.b.g{background:#333;color:#eee}button.b:disabled{opacity:.4}
+input,select{background:#222;border:1px solid #444;color:#eee;border-radius:8px;padding:9px;font-size:15px;max-width:100%}
+ul.obs{margin:6px 0;padding-left:18px}ul.obs li{margin:4px 0}
+.say{background:#232a33;border-radius:8px;padding:8px;margin:6px 0;font-size:14px}
+#modal{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;padding:14px}
+#modal .box{background:#1c1c1c;border:1px solid #444;border-radius:12px;padding:14px;max-width:440px;width:100%;max-height:86vh;overflow-y:auto}
+#float{position:fixed;left:8px;right:8px;bottom:66px;z-index:800;display:none}
+#float .card{margin:0;box-shadow:0 2px 12px #000}
+.pin{background:#161616;color:#5fd38d;border:1px solid #5fd38d;border-radius:6px;padding:1px 5px;font-weight:700;font-size:12px;white-space:nowrap;transform:translate(-50%,-50%);display:inline-block}
+.pin.me{border-color:#fff;color:#fff;font-size:17px;padding:0 4px}
+.pin.car{border-color:#ffb347;color:#ffb347}
+.emo{font-size:24px;transform:translate(-50%,-50%);display:inline-block}
+.bar{height:6px;background:#333;border-radius:3px;overflow:hidden;margin-top:3px}.bar i{display:block;height:100%;background:#ff5a47}
+#toast{position:fixed;top:54px;left:10px;right:10px;z-index:3000;pointer-events:none}
+#toast div{background:#2a2a2a;border:1px solid #555;border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:13.5px}
+.leaflet-container{background:#222}
+</style>
+</head>
+<body>
+<div id="top"><div id="cash">$0</div><div id="status"></div></div>
+<div id="map"></div>
+<div id="float"></div>
+<div id="panel"></div>
+<div id="nav">
+  <button data-tab="map"><b>🗺️</b>Map</button>
+  <button data-tab="market"><b>🛒</b>SwapLot</button>
+  <button data-tab="garage"><b>🏠</b>Garage</button>
+  <button data-tab="log"><b>📱</b>Phone</button>
+  <button data-tab="me"><b>🧰</b>Me</button>
+</div>
+<div id="modal"><div class="box" id="mbox"></div></div>
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="cf-cars.js"></script>
+<script>
+/* CURB FLIP — Redline Digital. Engine file. Car table lives in cf-cars.js. */
+const CF_VERSION='0.1.0 (stage 1)';
+const SAVE_KEY='cf_save_v1';
+const MIN=60000, HOUR=3600000, MI=1609.34;
+const NOW_Y=new Date().getFullYear();
+const START_CASH=3000, GAS_PRICE=3.30, TAX=0.06, TITLE_FEE=15, GARAGE_SPOTS=2;
+const MARKET_RADIUS_M=70000, MARKET_MAX=45, MARKET_NEW_EVERY=25*MIN;
+
+/* ---------- small helpers ---------- */
+const $=id=>document.getElementById(id);
+const fmt=n=>(n<0?'-':'')+'$'+Math.abs(Math.round(n)).toLocaleString('en-US');
+const R=(a,b)=>a+Math.random()*(b-a);
+const RI=(a,b)=>Math.floor(R(a,b+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const r50=n=>Math.max(50,Math.round(n/50)*50);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function poisson(l){if(l<=0)return 0;if(l>30)return Math.round(l);const L=Math.exp(-l);let k=0,p=1;do{k++;p*=Math.random()}while(p>L);return k-1}
+function hav(a,b){const q=Math.PI/180,dl=(b.lat-a.lat)*q,dg=(b.lng-a.lng)*q,x=Math.sin(dl/2)**2+Math.cos(a.lat*q)*Math.cos(b.lat*q)*Math.sin(dg/2)**2;return 12742000*Math.asin(Math.sqrt(x))}
+function offset(p,dist,brg){const q=Math.PI/180,d=dist/6371000,la=p.lat*q,lo=p.lng*q,b=brg*q;const la2=Math.asin(Math.sin(la)*Math.cos(d)+Math.cos(la)*Math.sin(d)*Math.cos(b));const lo2=lo+Math.atan2(Math.sin(b)*Math.sin(d)*Math.cos(la),Math.cos(d)-Math.sin(la)*Math.sin(la2));return{lat:la2/q,lng:lo2/q}}
+const miles=m=>(m/MI);
+const miTxt=m=>{const x=miles(m);return (x<10?x.toFixed(1):Math.round(x))+' mi'};
+function durTxt(ms){const m=Math.max(0,Math.round(ms/MIN));if(m<60)return m+' min';const h=Math.floor(m/60);return h+' hr '+(m%60)+' min'}
+function clock(t){return new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}
+function ago(t){const d=Date.now()-t;if(d<HOUR)return Math.max(1,Math.round(d/MIN))+' min ago';if(d<48*HOUR)return Math.round(d/HOUR)+' hr ago';return Math.round(d/(24*HOUR))+' days ago'}
+
+/* ---------- car table ---------- */
+function specAt(i){const p=CF_CARS[i].split('|');return{y:1984+ +p[0],make:CF_MAKES[+p[1]],model:p[2],cyl:+p[3],L:+p[4],trans:p[5][0],drive:p[5][1],fuel:p[5][2],flags:p[5].slice(3),cls:CF_CLASSES[+p[6]],mpg:+p[7]}}
+const COMMON=['Ford','Chevrolet','Toyota','Honda','Nissan','Dodge','GMC','Jeep','Hyundai','Kia','Subaru','Mazda','Volkswagen','Buick','Chrysler','Pontiac','Saturn','Mercury','Ram','Mitsubishi','Oldsmobile','Plymouth'];
+const PREMIUM={'BMW':1.7,'Mercedes-Benz':1.8,'Audi':1.6,'Lexus':1.5,'Acura':1.3,'Infiniti':1.3,'Cadillac':1.5,'Lincoln':1.4,'Volvo':1.3,'Saab':1.2,'Land Rover':1.9,'Jaguar':1.8,'Porsche':2.8,'MINI':1.1,'Genesis':1.4,'Hummer':1.5};
+const UNCOMMON=['Scion','Suzuki','Isuzu','Geo','Eagle','smart','Fiat','Daewoo','Alfa Romeo','Daihatsu','Merkur','Sterling','Peugeot','Renault','Yugo','American Motors Corporation'];
+const BUDGET={'Kia':.9,'Hyundai':.9,'Geo':.75,'Daewoo':.7,'Yugo':.5,'Suzuki':.8,'Saturn':.85,'Daihatsu':.75,'smart':.8};
+const HOLDS={'Toyota':1.25,'Honda':1.25,'Lexus':1.2,'Subaru':1.15,'Jeep':1.12};
+const EUROLUX=['BMW','Mercedes-Benz','Audi','Jaguar','Land Rover','Saab','Volvo','MINI'];
+function makeWeight(m){if(COMMON.includes(m))return 1;if(PREMIUM[m])return m==='Porsche'?0.08:0.35;if(UNCOMMON.includes(m))return 0.3;return 0.004}
+function randomSpec(){for(let n=0;n<400;n++){const s=specAt(Math.floor(Math.random()*CF_CARS.length));const age=NOW_Y-s.y;const wa=age<8?0.45:age<=25?1:age<=33?0.3:0.12;if(Math.random()<wa*makeWeight(s.make))return s}return specAt(Math.floor(Math.random()*CF_CARS.length))}
+function classBase(c){if(c.includes('Two Seaters'))return 38000;if(c.includes('Minicompact'))return 26000;if(c.includes('Subcompact'))return 20000;if(c.includes('Compact'))return 22000;if(c.includes('Midsize Cars'))return 27000;if(c.includes('Large'))return 33000;if(c.includes('Wagon'))return 27000;if(c.includes('Small Pickup'))return 26000;if(c.includes('Pickup'))return 38000;if(c.includes('Minivan'))return 32000;if(c.includes('Small Sport'))return 28000;if(c.includes('Standard Sport'))return 42000;if(c.includes('Sport Utility'))return 33000;if(c.includes('Van'))return 34000;return 30000}
+const isTruck=s=>s.cls.includes('Pickup');
+function carIcon(s){const c=s.cls;if(c.includes('Pickup'))return'🛻';if(c.includes('Sport Utility')||c.includes('Special'))return'🚙';if(c.includes('Van'))return'🚐';if(c.includes('Two Seaters'))return'🏎️';return'🚗'}
+function carName(s){return s.y+' '+s.make+' '+s.model}
+function specLine(s){return (s.L)+'L '+s.cyl+'-cyl'+(s.flags.includes('T')?' turbo':'')+(s.flags.includes('S')?' supercharged':'')+(s.flags.includes('H')?' hybrid':'')+(s.fuel==='D'?' diesel':'')+' · '+(s.trans==='M'?'manual':'automatic')+' · '+({F:'front-wheel drive',R:'rear-wheel drive','4':'4-wheel drive',A:'all-wheel drive'}[s.drive])+' · '+s.mpg+' mpg'}
+function newPrice(s){let v=classBase(s.cls);v*=PREMIUM[s.make]||BUDGET[s.make]||(COMMON.includes(s.make)||UNCOMMON.includes(s.make)?1:8);v*=1+(s.cyl-4)*0.06;if(s.flags.includes('T')||s.flags.includes('S'))v*=1.05;if(s.drive==='4'||s.drive==='A')v*=1.07;if(s.fuel==='D')v*=1.08;return v}
+function cleanValue(s,mi){const age=Math.max(0,NOW_Y-s.y);let keep=Math.max(0.045,0.9*Math.pow(0.885,age));keep*=HOLDS[s.make]||1;if(isTruck(s))keep*=1.3;if(EUROLUX.includes(s.make)&&age>8)keep*=0.75;if(age>25&&(s.cls.includes('Two Seaters')||s.make==='Porsche'||(s.trans==='M'&&s.cyl>=8)))keep*=1+(age-25)*0.08;const ratio=mi/Math.max(20000,age*11500);return Math.max(scrapValue(s),newPrice(s)*keep*clamp(1.25-0.25*ratio,0.6,1.3))}
+function scrapValue(s){return isTruck(s)||s.cls.includes('Standard Sport')||s.cls.includes('Van')?550:350}
+function repairMul(s){return PREMIUM[s.make]?1.6:(COMMON.includes(s.make)||UNCOMMON.includes(s.make)?1:3)}
+const TITLES={clean:{n:'Clean title',m:1},rebuilt:{n:'Rebuilt / salvage title',m:0.68},none:{n:'No title (bill of sale only)',m:0.5}};
+
+/* ---------- problems ----------
+ id, name, skill, repair low, high, value-hit multiple, how it shows (look/start/drive/hidden), skill level to name it
+ (or to find it at all when hidden), what you see, base chance, effect (nostart / per-mile breakdown risk), filter, seller's downplay */
+const SKILLS={body:'Body & rust',engine:'Engine',drive:'Transmission & drivetrain',elec:'Electrical',chassis:'Brakes, tires & suspension'};
+const PROBS=[
+['rust_surface','Body rust','body',400,1200,1.2,'look',0,'Brown bubbling paint along the bottoms of the doors and around the wheel arches.',.30],
+['rust_frame','Frame rust-through','body',1500,4000,1.5,'hidden',2,'Underneath, the frame rails are flaky and scaly, with holes you can push a finger through.',.11],
+['dent','Dented panel','body',300,900,1.0,'look',0,'One fender is pushed in and the paint around it is cracked.',.25],
+['paint','Peeling clear coat','body',500,1500,.6,'look',0,'The paint on the roof and hood is faded and peeling off in patches.',.25],
+['filler','Old accident repair','body',800,2500,1.0,'hidden',2,'A magnet will not stick to the rear quarter panel. It is full of body filler, and the paint there is a slightly different shade.',.10],
+['glass','Cracked windshield','body',250,450,1.0,'look',0,'A crack runs across the windshield.',.12],
+['flood','Flood damage','body',3000,6000,1.5,'hidden',3,'There is dried silt under the carpet and rust on the seat rails. This car has been under water.',.02],
+['interior','Rough interior','body',300,1200,.8,'look',0,'Torn seats, stained carpet and a strong smoke smell inside.',.25],
+['oil_leak','Oil leak','engine',200,900,1.1,'look',1,'Fresh oil drips on the ground under the engine.',.30],
+['head_gasket','Blown head gasket','engine',1500,3000,1.3,'start',2,'White smoke comes out of the exhaust with a sweet smell, and the coolant tank is bubbling.',.07,.02],
+['misfire','Engine misfire','engine',150,600,1.5,'start',1,'The engine shakes at idle and the check engine light is flashing.',.12,.003],
+['rod_knock','Rod knock','engine',3000,6000,1.2,'start',2,'A deep knocking comes from the bottom of the engine and speeds up with the revs.',.04,.04],
+['overheat','Overheating','engine',300,900,1.4,'drive',1,'The temperature needle climbs toward hot after a few minutes of driving.',.10,.03],
+['timing','Timing belt overdue','engine',600,1400,.8,'hidden',3,'There is no sticker or receipt for a timing belt change, and by the mileage it is far past due.',.15,.004],
+['seized','Seized engine','engine',3500,7000,1.1,'start',0,'Turning the key gives one heavy clunk. The dash lights stay bright but the engine does not turn at all.',.025,'nostart',null,'Ran when parked. Probably just needs a battery.'],
+['burn_oil','Burning oil','engine',1500,3500,.7,'drive',1,'Blue smoke comes out of the exhaust when you get on the gas.',.10],
+['cat','Missing catalytic converter','engine',600,2000,1.1,'start',1,'It is extremely loud, like the exhaust is open right under the seats.',.06],
+['exhaust','Exhaust leak','engine',150,500,1.2,'start',0,'There is a steady ticking and rumbling from a hole in the exhaust.',.15],
+['trans_slip','Slipping transmission','drive',1800,4000,1.2,'drive',1,'The revs flare up between gears and the shifts are slow and soft.',.09,.01,s=>s.trans==='A','Transmission just needs a fluid change.'],
+['clutch','Worn clutch','drive',700,1500,1.2,'drive',1,'In high gear the revs rise but the car barely speeds up.',.15,.004,s=>s.trans==='M'],
+['cv','Worn CV axle','drive',200,500,1.3,'drive',1,'A clicking noise when turning sharply.',.15],
+['fourwd','4-wheel drive not working','drive',500,2000,1.2,'hidden',2,'With 4-wheel drive switched on, the front wheels never pull.',.10,null,s=>s.drive==='4'||s.drive==='A'],
+['bearing','Bad wheel bearing','drive',250,700,1.2,'drive',1,'A hum that gets louder the faster you go.',.15],
+['battery','Dead battery','elec',120,220,1.5,'start',0,'Turning the key gives a rapid clicking and the dash lights go dim.',.12,'nostart'],
+['alternator','Failing alternator','elec',300,700,1.3,'drive',1,'The battery light is on in the dash while driving.',.07,.02],
+['starter','Bad starter','elec',250,600,1.4,'start',1,'The dash lights are bright, but turning the key gives a single click and nothing else.',.05,'nostart',null,'Just needs a battery.'],
+['cel','Check engine light (sensor fault)','elec',100,500,2.0,'start',2,'The check engine light is on, steady.',.25],
+['ac','A/C not working','elec',200,1500,.6,'drive',0,'The A/C blows warm air.',.25,null,null,'A/C just needs a recharge.'],
+['window','Broken power window','elec',100,400,1.0,'look',0,'One of the windows will not go down.',.20],
+['wiring','Hacked-up wiring','elec',300,1500,1.0,'hidden',3,'Under the dash there is spliced wiring and fuses swapped for bigger ones.',.05],
+['tires','Bald tires','chassis',400,900,1.0,'look',0,'The tires are worn down to the wear bars.',.30],
+['brakes','Worn brakes','chassis',250,700,1.3,'drive',0,'A grinding noise when braking.',.20],
+['susp','Worn suspension','chassis',400,1500,1.0,'drive',1,'It clunks and bounces over bumps.',.20],
+['brake_lines','Rusted brake lines','chassis',300,900,1.3,'hidden',2,'The steel brake lines underneath are crusted with rust and one is damp with fluid.',.08,.01],
+['align','Bent steering / bad alignment','chassis',100,800,1.2,'drive',0,'The steering wheel sits crooked and the car pulls to one side.',.15]
+].map(a=>({id:a[0],n:a[1],cat:a[2],lo:a[3],hi:a[4],hit:a[5],check:a[6],lvl:a[7],sym:a[8],p:a[9],nostart:a[10]==='nostart',risk:typeof a[10]==='number'?a[10]:0,only:a[11]||null,lie:a[12]||null}));
+const PM={};PROBS.forEach(p=>PM[p.id]=p);
+function rollProblems(s,mi,care){const age=NOW_Y-s.y;const f=clamp(Math.pow(age/15,0.9)*(0.5+0.5*mi/150000)*care,0.1,2);const out=[];for(const P of PROBS){if(P.only&&!P.only(s))continue;if(Math.random()<Math.min(0.6,P.p*0.6*f))out.push({id:P.id,cost:Math.round(R(P.lo,P.hi)*repairMul(s)/10)*10,k:0,s:0})}return out}
+const runs=car=>!car.dead&&!car.problems.some(p=>PM[p.id].nostart);
+function hitOf(car,p){const P=PM[p.id],v=cleanValue(car.spec,car.miles)*TITLES[car.title].m;const cap=P.hi<=600?.10:P.hi<=1500?.20:P.hi<=2500?.30:.55;return Math.min(p.cost*P.hit,v*cap)}
+function valueWith(car,probs){const v=cleanValue(car.spec,car.miles)*TITLES[car.title].m;const low=scrapValue(car.spec)*(runs(car)?2.5:1);return Math.max(low,v-probs.reduce((a,p)=>a+hitOf(car,p),0))}
+
+/* ---------- state ---------- */
+let S=null;
+function freshState(){const t=Date.now();return{v:1,cash:START_CASH,garage:null,towns:null,townsTry:0,loc:null,trip:null,tows:[],listings:[],cars:[],nextId:1,mkT:t,skills:{body:0,engine:0,drive:0,elec:0,chassis:0},xp:{body:0,engine:0,drive:0,elec:0,chassis:0},ledger:[],log:[],stats:{bought:0,sold:0,profit:0},seenHelp:0}}
+function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(S))}catch(e){}}
+function load(){try{const j=JSON.parse(localStorage.getItem(SAVE_KEY));if(j&&j.v===1)return j}catch(e){}return null}
+function log(msg){S.log.unshift({t:Date.now(),m:msg});if(S.log.length>120)S.log.length=120;toast(msg)}
+function money(amt,why){S.cash+=amt;S.ledger.unshift({t:Date.now(),a:Math.round(amt),w:why,b:Math.round(S.cash)});if(S.ledger.length>200)S.ledger.length=200}
+function pay(amt,why){amt=Math.round(amt);if(S.cash<amt){toast('Not enough money. You need '+fmt(amt)+'.');return false}money(-amt,why);return true}
+function addXp(cat,n){if(S.skills[cat]>=5)return;S.xp[cat]+=n;while(S.skills[cat]<5&&S.xp[cat]>=30*Math.pow(S.skills[cat]+1,2)){S.skills[cat]++;log('Skill up: '+SKILLS[cat]+' is now level '+S.skills[cat]+'.')}}
+const carById=id=>S.cars.find(c=>c.id===id);
+const listingById=id=>S.listings.find(l=>l.id===id);
+const atGarage=()=>!S.trip&&S.loc&&S.loc.place==='garage';
+
+/* ---------- towns (real places around the garage) ---------- */
+async function fetchTowns(){if(!S.garage||S.towns||Date.now()-S.townsTry<5*MIN)return;S.townsTry=Date.now();
+  const q='[out:json][timeout:25];node(around:'+MARKET_RADIUS_M+','+S.garage.lat+','+S.garage.lng+')[place~"^(city|town|village)$"];out 400;';
+  try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),28000);const r=await fetch('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(q),{signal:ctl.signal});clearTimeout(tm);const j=await r.json();
+    let t=j.elements.filter(e=>e.tags&&e.tags.name).map(e=>({n:e.tags.name,lat:e.lat,lng:e.lon,w:e.tags.place==='city'?8:e.tags.place==='town'?4:1}));
+    if(t.length>90){const big=t.filter(x=>x.w>1),small=t.filter(x=>x.w===1).sort(()=>Math.random()-.5);t=big.concat(small).slice(0,90)}
+    if(t.length){S.towns=t;S.listings.forEach(l=>{if(!l.town)l.town=nearTown(l)});save();render()}
+  }catch(e){}}
+function nearTown(p){if(!S.towns)return'';let b=null,bd=1e12;for(const t of S.towns){const d=hav(p,t);if(d<bd){bd=d;b=t}}return b?(bd<4000?b.n:'near '+b.n):''}
+function randomSellerSpot(){if(S.towns&&S.towns.length&&Math.random()<0.85){let tot=0;const ws=S.towns.map(t=>{const w=t.w/(1+hav(S.garage,t)/25000);tot+=w;return w});let x=Math.random()*tot;for(let i=0;i<ws.length;i++){x-=ws[i];if(x<=0){const t=S.towns[i];return offset(t,R(200,t.w>1?3500:1500),R(0,360))}}}
+  return offset(S.garage,R(3000,MARKET_RADIUS_M*0.8),R(0,360))}
+
+/* ---------- marketplace ---------- */
+const FIRST=['Mike','Dave','Jessica','Tom','Ashley','Brian','Linda','Kevin','Sarah','Jim','Tyler','Karen','Rob','Emily','Steve','Maria','Josh','Deb','Cody','Hannah','Gary','Nicole','Travis','Pat','Angela','Derek','Tina','Wayne','Megan','Russ','Carlos','Brenda','Kyle','Dawn','Marcus','Shelly','Earl','Tasha','Doug','Becky'];
+const REASONS=['Bought a newer one.','Moving and it has to go.','Was my dad\'s car.','Don\'t need a second vehicle anymore.','Kid went off to college.','Need the driveway space.','Got a work truck now.','Selling for a friend.','Too many projects.','Downsizing.'];
+const personName=()=>pick(FIRST)+' '+String.fromCharCode(65+RI(0,25))+'.';
+function makeListing(created,life){
+  const spec=randomSpec(),age=NOW_Y-spec.y;
+  const mi=Math.round(clamp(Math.min(age,12)*R(8000,15000)+Math.max(0,age-12)*R(2000,7500)+R(-6000,6000),9000,330000)/100)*100;
+  const care=R(0.45,1.7);
+  const problems=rollProblems(spec,mi,care);
+  const tr=Math.random(),title=tr<0.86?'clean':tr<0.95?'rebuilt':'none';
+  const car={spec,miles:mi,title,problems};
+  const k=Math.random(),type=k<.35?'honest':k<.70?'average':k<.85?'shady':'clueless';
+  const honesty=type==='honest'?R(.8,1):type==='average'?R(.5,.8):type==='shady'?R(0,.35):R(.4,.9);
+  const urgent=Math.random()<0.16;
+  // what the seller knows about
+  problems.forEach(p=>{const P=PM[p.id];p.sk=type==='clueless'?(P.check==='look'||P.nostart?1:0):(Math.random()<(P.check==='hidden'?0.3:0.9)?1:0)});
+  const known=problems.filter(p=>p.sk);
+  let ask;const clean=cleanValue(spec,mi)*TITLES[title].m;
+  if(type==='honest')ask=valueWith(car,known)*R(.85,1.1);
+  else if(type==='average')ask=valueWith(car,known)*R(.9,1.3);
+  else if(type==='shady')ask=clean*R(.8,1.05);
+  else ask=clean*R(.45,1.3);
+  if(urgent)ask*=R(.7,.88);
+  ask=r50(Math.max(300,ask));
+  const floor=Math.round(ask*(urgent?R(.8,.95):R(.72,.93)));
+  // listing text
+  const told=[];problems.forEach(p=>{const P=PM[p.id];p.d=0;if(!p.sk)return;if(type==='shady'){if(P.lie){told.push(P.lie);p.d=2}}else if(Math.random()<honesty){told.push(P.n+'.');p.d=1}});
+  const nostart=problems.some(p=>PM[p.id].nostart);
+  let runTxt=nostart?(type==='shady'&&Math.random()<.5?'Ran when parked.':'Does not run. You will need a trailer or tow.'):pick(['Runs and drives.','Runs and drives.','Starts right up.','Daily driver.','Runs good.']);
+  let desc=carName(spec)+'. '+mi.toLocaleString('en-US')+' miles. '+(spec.trans==='M'?'Manual.':'Automatic.')+' '+runTxt+' '+told.join(' ')+' '+TITLES[title].n+'. '+pick(REASONS)+(urgent?' Need it gone this week.':'')+(type==='shady'&&Math.random()<.5?' No lowballers, I know what I have.':'')+(type==='clueless'?' Not sure what it is worth, make an offer.':'');
+  const pos=randomSellerSpot();
+  return{id:S.nextId++,spec,miles:mi,title,problems,ask,floor,seller:{name:personName(),type,honesty,urgent},desc:desc.replace(/\s+/g,' ').trim(),lat:+pos.lat.toFixed(5),lng:+pos.lng.toFixed(5),town:nearTown(pos),fuelMi:RI(15,220),t:created,exp:created+life,hold:0,did:{},rounds:0,done:0}}
+function seedMarket(){const now=Date.now();S.listings=[];for(let i=0;i<28;i++){const age=R(0,20*HOUR);S.listings.push(makeListing(now-age,age+R(3*HOUR,60*HOUR)))}S.mkT=now}
+function listingLife(){return 3*HOUR-Math.log(1-Math.random())*30*HOUR}
+function tickMarket(now){if(!S.garage)return;
+  S.listings=S.listings.filter(l=>l.exp>now||l.hold>now||(S.loc&&S.loc.place==='listing'&&S.loc.id===l.id)||(S.trip&&S.trip.destKind==='listing'&&S.trip.destId===l.id));
+  const dt=now-S.mkT;if(dt<MIN)return;const n=Math.min(60,poisson(dt/MARKET_NEW_EVERY));
+  for(let i=0;i<n&&S.listings.length<MARKET_MAX;i++){const c=S.mkT+Math.random()*dt,life=listingLife();if(c+life>now)S.listings.push(makeListing(c,life))}
+  S.mkT=now}
+
+/* ---------- routing on the real road network ---------- */
+function thin(pts,max){if(pts.length<=max)return pts;const step=pts.length/max,out=[];for(let i=0;i<max;i++)out.push(pts[Math.floor(i*step)]);out.push(pts[pts.length-1]);return out}
+async function route(a,b){
+  try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),12000);
+    const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+a.lng+','+a.lat+';'+b.lng+','+b.lat+'?overview=full&geometries=geojson',{signal:ctl.signal});clearTimeout(tm);
+    const j=await r.json();if(j.code!=='Ok'||!j.routes.length)throw 0;const rt=j.routes[0];
+    const pts=thin(rt.geometry.coordinates.map(c=>[+c[1].toFixed(5),+c[0].toFixed(5)]),350);
+    if(pts.length<2)throw 0;return{pts,dist:Math.max(50,rt.distance),dur:Math.max(30,rt.duration)*1000,real:true}
+  }catch(e){const d=Math.max(50,hav(a,b)*1.35);return{pts:[[a.lat,a.lng],[b.lat,b.lng]],dist:d,dur:d/17.9*1000,real:false}}}
+function legPos(pts,frac){frac=clamp(frac,0,1);let tot=0;const seg=[];for(let i=1;i<pts.length;i++){const d=hav({lat:pts[i-1][0],lng:pts[i-1][1]},{lat:pts[i][0],lng:pts[i][1]});seg.push(d);tot+=d}let want=tot*frac;for(let i=0;i<seg.length;i++){if(want<=seg[i]||i===seg.length-1){const f=seg[i]?clamp(want/seg[i],0,1):0;return{lat:pts[i][0]+(pts[i+1][0]-pts[i][0])*f,lng:pts[i][1]+(pts[i+1][1]-pts[i][1])*f,i}}want-=seg[i]}return{lat:pts[0][0],lng:pts[0][1],i:0}}
+function cutPts(pts,frac){const p=legPos(pts,frac);return pts.slice(0,p.i+1).concat([[+p.lat.toFixed(5),+p.lng.toFixed(5)]])}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------- travel ---------- */
+let busy=false;
+function destPoint(kind,id){if(kind==='garage')return S.garage;if(kind==='listing'){const l=listingById(id);return l?{lat:l.lat,lng:l.lng}:null}const c=carById(id);return c?c.loc:null}
+function destName(kind,id){if(kind==='garage')return'your garage';if(kind==='listing'){const l=listingById(id);return l?'the '+carName(l.spec)+' seller':'the seller'}const c=carById(id);return c?'your '+carName(c.spec):'your car'}
+async function quoteRide(kind,id){if(busy||S.trip)return;const to=destPoint(kind,id);if(!to)return;busy=true;modal('<h2>Cabbit</h2><p>Finding a driver…</p>');
+  const from={lat:S.loc.lat,lng:S.loc.lng};const drv=offset(from,R(1.2,6)*MI,R(0,360));
+  const a=await route(drv,from);await wait(1100);const b=await route(from,to);busy=false;
+  const fare=Math.max(9,Math.round(3+1.15*miles(b.dist)+0.22*b.dur/MIN));
+  modal('<h2>Cabbit ride to '+esc(destName(kind,id))+'</h2><div class="card"><div class="row"><span>Fare</span><span class="price">'+fmt(fare)+'</span></div><div class="row"><span>Driver arrives in</span><span>'+durTxt(a.dur)+'</span></div><div class="row"><span>Trip</span><span>'+miTxt(b.dist)+' · '+durTxt(b.dur)+'</span></div><div class="row"><span>You get there around</span><span>'+clock(Date.now()+a.dur+b.dur)+'</span></div></div>'+(b.real?'':'<p class="dim">The road service did not answer, so this trip uses a straight-line estimate.</p>')+'<p class="dim">The trip takes real time. You can close the game and come back.</p><button class="b" id="qok">Book it</button><button class="b g" onclick="G.close()">Cancel</button>');
+  $('qok').onclick=()=>{if(S.trip)return;if(!pay(fare,'Cabbit ride to '+destName(kind,id)))return;const t=Date.now();
+    S.trip={mode:'ride',destKind:kind,destId:id,fare,legs:[{pts:a.pts,t0:t,t1:t+a.dur,pickup:1},{pts:b.pts,t0:t+a.dur,t1:t+a.dur+b.dur}]};
+    if(kind==='listing'){const l=listingById(id);if(l)l.hold=t+a.dur+b.dur+60*MIN}
+    log('Cabbit booked to '+destName(kind,id)+'. '+fmt(fare)+'.');G.close();G.tab('map');save()}}
+async function quoteWalk(kind,id){if(busy||S.trip)return;const to=destPoint(kind,id);if(!to)return;busy=true;modal('<p>Working out the walk…</p>');const b=await route({lat:S.loc.lat,lng:S.loc.lng},to);busy=false;const dur=b.dist/1.34*1000;
+  modal('<h2>Walk to '+esc(destName(kind,id))+'</h2><div class="card"><div class="row"><span>Cost</span><span class="price">Free</span></div><div class="row"><span>Distance</span><span>'+miTxt(b.dist)+'</span></div><div class="row"><span>Time on foot</span><span>'+durTxt(dur)+'</span></div></div><button class="b" id="qok">Start walking</button><button class="b g" onclick="G.close()">Cancel</button>');
+  $('qok').onclick=()=>{if(S.trip)return;const t=Date.now();S.trip={mode:'walk',destKind:kind,destId:id,legs:[{pts:b.pts,t0:t,t1:t+dur}]};log('Walking to '+destName(kind,id)+'.');G.close();G.tab('map');save()}}
+async function quoteDrive(carId){if(busy||S.trip)return;const car=carById(carId);if(!car||!runs(car))return;busy=true;modal('<p>Working out the drive home…</p>');const b=await route(car.loc,S.garage);busy=false;
+  const mi=miles(b.dist),gasMi=Math.max(0,mi-car.fuelMi),gas=Math.ceil(gasMi/Math.max(8,car.spec.mpg)*GAS_PRICE);
+  modal('<h2>Drive the '+esc(carName(car.spec))+' home</h2><div class="card"><div class="row"><span>Distance</span><span>'+miTxt(b.dist)+' · '+durTxt(b.dur)+'</span></div><div class="row"><span>Fuel in the tank</span><span>about '+car.fuelMi+' miles worth</span></div><div class="row"><span>Gas to buy on the way</span><span class="price">'+(gas?fmt(gas):'None')+'</span></div></div><p class="dim">If something is wrong with the car it can break down on the way. Then it needs a tow from wherever it stops.</p><button class="b" id="qok">Drive home</button><button class="b g" onclick="G.close()">Cancel</button>');
+  $('qok').onclick=()=>{if(S.trip)return;if(gas&&!pay(gas,'Gas for the '+carName(car.spec)))return;const t=Date.now();
+    let brk=null;for(const p of car.problems){const P=PM[p.id];if(P.risk&&Math.random()<1-Math.exp(-P.risk*mi)){const f=R(.1,.95);if(!brk||f<brk.f)brk={f,pid:p.id}}}
+    let pts=b.pts,dur=b.dur;if(brk){pts=cutPts(pts,brk.f);dur*=brk.f}
+    car.fuelMi=Math.max(5,Math.round(car.fuelMi-mi*(brk?brk.f:1)+(gas?gasMi+10:0)));car.miles+=Math.round(mi*(brk?brk.f:1));
+    S.trip={mode:'drive',destKind:'garage',carId,brk:brk?brk.pid:null,legs:[{pts,t0:t,t1:t+dur}]};log('Driving the '+carName(car.spec)+' home.');G.close();G.tab('map');save()}}
+async function quoteTow(carId){if(busy||S.trip&&S.trip.carId===carId)return;const car=carById(carId);if(!car||car.at==='garage'||S.tows.some(x=>x.carId===carId))return;
+  const withMe=!S.trip&&S.loc.place==='car'&&S.loc.id===carId;if(withMe&&S.trip)return;busy=true;modal('<h2>Hook &amp; Haul Towing</h2><p>Getting a quote…</p>');
+  const truck=offset(car.loc,R(3,14)*MI,R(0,360));const a=await route(truck,car.loc);await wait(1100);const b=await route(car.loc,S.garage);busy=false;
+  const cost=Math.round(95+4*miles(b.dist));const aDur=a.dur+R(8,25)*MIN,bDur=b.dur*1.15+10*MIN;
+  modal('<h2>Tow the '+esc(carName(car.spec))+' home</h2><div class="card"><div class="row"><span>Hook-up fee + '+miTxt(b.dist)+' at $4 a mile</span><span class="price">'+fmt(cost)+'</span></div><div class="row"><span>Truck arrives in</span><span>'+durTxt(aDur)+'</span></div><div class="row"><span>Haul</span><span>'+durTxt(bDur)+'</span></div><div class="row"><span>Car is home around</span><span>'+clock(Date.now()+aDur+bDur)+'</span></div></div><p class="dim">'+(withMe?'You ride home in the truck.':'You are not with the car, so the truck brings it home without you.')+'</p><button class="b" id="qok">Order the tow</button><button class="b g" onclick="G.close()">Cancel</button>');
+  $('qok').onclick=()=>{if(!pay(cost,'Tow for the '+carName(car.spec)))return;const t=Date.now();
+    if(withMe&&!S.trip)S.trip={mode:'tow',destKind:'garage',carId,legs:[{pts:a.pts,t0:t,t1:t+aDur,pickup:1},{pts:b.pts,t0:t+aDur,t1:t+aDur+bDur}]};
+    else S.tows.push({carId,t1:t+aDur+bDur});
+    log('Tow ordered for the '+carName(car.spec)+'. '+fmt(cost)+'.');G.close();save();render()}}
+function tripNow(now){const tr=S.trip;if(!tr)return null;const last=tr.legs[tr.legs.length-1];if(now>=last.t1)return{done:true};for(let i=0;i<tr.legs.length;i++){const L=tr.legs[i];if(now<L.t1){const p=legPos(L.pts,(now-L.t0)/(L.t1-L.t0));return{leg:i,pos:p,left:L.t1-now,total:last.t1-now}}}return{done:true}}
+function tickTrip(now){const tr=S.trip;if(!tr)return;const st=tripNow(now);if(!st.done)return;
+  const last=tr.legs[tr.legs.length-1],end=last.pts[last.pts.length-1];S.trip=null;
+  if(tr.mode==='drive'){const car=carById(tr.carId);
+    if(tr.brk){const P=PM[tr.brk];car.dead=1;car.at='road';car.loc={lat:end[0],lng:end[1]};S.loc={lat:end[0],lng:end[1],place:'car',id:car.id};const p=car.problems.find(x=>x.id===tr.brk);if(p&&!p.k){p.k=1;p.s=1;addXp(P.cat,10*(1+P.lvl))}unlist(car);log('The '+carName(car.spec)+' broke down on the way home: '+P.n.toLowerCase()+'. It needs a tow from here.')}
+    else{car.at='garage';car.loc={lat:S.garage.lat,lng:S.garage.lng};S.loc={lat:S.garage.lat,lng:S.garage.lng,place:'garage'};log('You made it home in the '+carName(car.spec)+'.')}}
+  else if(tr.mode==='tow'){const car=carById(tr.carId);car.at='garage';car.loc={lat:S.garage.lat,lng:S.garage.lng};S.loc={lat:S.garage.lat,lng:S.garage.lng,place:'garage'};log('The tow truck dropped you and the '+carName(car.spec)+' at your garage.')}
+  else{const to=destPoint(tr.destKind,tr.destId);
+    if(tr.destKind==='listing'&&!listingById(tr.destId)){S.loc={lat:end[0],lng:end[1],place:'road'};log('You arrived, but the seller already sold the car.')}
+    else if(!to){S.loc={lat:end[0],lng:end[1],place:'road'};log('You arrived.')}
+    else{S.loc={lat:to.lat,lng:to.lng,place:tr.destKind,id:tr.destId};log('You arrived at '+destName(tr.destKind,tr.destId)+'.');if(tr.destKind==='listing'){ui.tab='market';ui.listing=tr.destId}}}
+  save();render()}
+function tickTows(now){for(const tw of S.tows.slice()){if(now>=tw.t1){S.tows.splice(S.tows.indexOf(tw),1);const car=carById(tw.carId);if(car){car.at='garage';car.loc={lat:S.garage.lat,lng:S.garage.lng};if(S.loc&&S.loc.place==='car'&&S.loc.id===car.id)S.loc.place='road';log('The tow truck dropped the '+carName(car.spec)+' at your garage.')}}}}
+
+/* ---------- meeting a seller ---------- */
+function canName(p){const P=PM[p.id];return p.k||S.skills[P.cat]>=P.lvl}
+function probText(p){const P=PM[p.id];let t=esc(P.sym);if(canName(p)){t+=' <b>'+esc(P.n)+'.</b>';if(p.k||S.skills[P.cat]>=Math.max(1,P.lvl))t+=' <span class="dim">Typical repair '+fmt(P.lo)+'–'+fmt(P.hi)+'.</span>'}return t}
+function probLabel(p){return canName(p)?PM[p.id].n:PM[p.id].sym}
+function inspect(id,what){const l=listingById(id);if(!l||l.did[what])return;l.did[what]=1;const ns=l.problems.some(p=>PM[p.id].nostart);
+  for(const p of l.problems){const P=PM[p.id];
+    if(what==='look'){if(P.check==='look')p.s=1;else if(P.check==='hidden'){const sk=S.skills[P.cat];if(sk>=P.lvl?Math.random()<.9:sk===P.lvl-1&&Math.random()<.3)p.s=1}}
+    if(what==='start'){if(ns){if(P.nostart)p.s=1}else if(P.check==='start')p.s=1}
+    if(what==='drive'&&!ns&&P.check==='drive')p.s=1}
+  Object.keys(SKILLS).forEach(c=>addXp(c,what==='look'?2:1));save();render()}
+function sellerFloor(l){const found=l.problems.filter(p=>p.s&&p.d!==1).reduce((a,p)=>a+hitOf(l,p),0);return Math.max(scrapValue(l.spec)*.8,l.floor-0.4*found)}
+function offer(id){const l=listingById(id);if(!l||l.done)return;const v=Math.round(+$('offer').value);if(!(v>0)){toast('Type an offer first.');return}
+  const fl=sellerFloor(l);
+  if(v>=l.ask||v>=fl){l.deal=Math.min(v,l.ask);l.say='"'+pick(['Alright, deal.','I can do that.','Okay. It\'s yours.'])+'" '+fmt(l.deal)+'.'}
+  else if(v<l.ask*0.55&&Math.random()<0.5){l.done=1;l.say='"'+pick(['I\'m not giving it away. We\'re done here.','That\'s insulting. Have a nice day.'])+'" The seller will not sell to you.'}
+  else{l.rounds++;if(l.rounds>=3){l.deal=Math.round(fl/10)*10;l.final=1;l.say='"'+fmt(l.deal)+'. That\'s the lowest I\'ll go. Take it or leave it."'}else{const c=Math.round(Math.max(fl*R(1.02,1.08),l.ask-(l.ask-fl)*(l.rounds/3))/10)*10;l.counter=c;l.say='"'+pick(['Can\'t do that.','No way.','That\'s too low.'])+' I could do '+fmt(c)+'."'}}
+  save();render()}
+function buyTotal(price){return Math.round(price*(1+TAX)+TITLE_FEE)}
+function buy(id,price){const l=listingById(id);if(!l||l.done)return;if(S.cars.length>=GARAGE_SPOTS){toast('No room. Your garage and driveway hold '+GARAGE_SPOTS+' cars.');return}
+  const tot=buyTotal(price);if(S.cash<tot){toast('You need '+fmt(tot)+' with tax and title.');return}
+  money(-price,'Bought '+carName(l.spec)+' from '+l.seller.name);money(-(tot-price),'Sales tax and title fee, '+carName(l.spec));
+  const car={id:S.nextId++,spec:l.spec,miles:l.miles,title:l.title,problems:l.problems.map(p=>({id:p.id,cost:p.cost,k:p.k?1:0,s:p.s?1:0})),paid:price,basis:tot,fuelMi:l.fuelMi,loc:{lat:l.lat,lng:l.lng},at:'seller',from:l.seller.name,t:Date.now(),looked:0,lookT1:0,sale:null,dead:0};
+  S.cars.push(car);S.listings=S.listings.filter(x=>x.id!==id);S.loc={lat:car.loc.lat,lng:car.loc.lng,place:'car',id:car.id};S.stats.bought++;
+  log('You bought the '+carName(car.spec)+' for '+fmt(price)+' ('+fmt(tot)+' with tax and title).');ui.tab='garage';ui.listing=null;save();render()}
+
+/* ---------- garage: look-over and selling ---------- */
+function startLook(id){const c=carById(id);if(!c||c.at!=='garage'||c.looked||c.lookT1)return;c.lookT1=Date.now()+15*MIN;log('You started looking over the '+carName(c.spec)+'. It takes 15 minutes.');save();render()}
+function tickCars(now){for(const c of S.cars){
+  if(c.lookT1&&now>=c.lookT1){c.lookT1=0;c.looked=1;let n=0;for(const p of c.problems){const P=PM[p.id];if(p.k)continue;if(P.check!=='hidden'||S.skills[P.cat]>=P.lvl-1){p.k=1;p.s=1;n++;addXp(P.cat,10*(1+P.lvl))}}log('Look-over done on the '+carName(c.spec)+'. '+(n?n+' new problem'+(n>1?'s':'')+' found.':'Nothing new found.'))}
+  if(c.sale)tickSale(c,now)}}
+function disclosed(c){return c.problems.filter(p=>c.sale&&c.sale.tell.includes(p.id))}
+function tickSale(c,now){const s=c.sale;s.offers=s.offers.filter(o=>o.exp>now);
+  if(s.buyer){if(now>=s.buyer.arrive&&!atGarage()&&now>s.buyer.arrive+45*MIN){log(s.buyer.name+' came to see the '+carName(c.spec)+' but nobody was home. They left.');s.buyer=null}return}
+  if(c.at!=='garage'){s.lastT=now;return}
+  const dt=(now-s.lastT)/HOUR;if(dt<0.02)return;const per=valueWith(c,disclosed(c))*(runs(c)?1:0.85),ratio=s.ask/per;
+  const rate=ratio<=.85?1.6:ratio<=1?.8:ratio<=1.15?.3:ratio<=1.35?.08:.01;const n=Math.min(8,poisson(rate*dt));
+  for(let i=0;i<n&&s.offers.length<6;i++){const t=s.lastT+Math.random()*(now-s.lastT),low=Math.random()<.25;let amt=low?s.ask*R(.45,.7):Math.min(s.ask,per*R(.85,1.08));if(!low&&amt<s.ask*.5)continue;amt=Math.round(amt/25)*25;const exp=t+R(4,30)*HOUR;if(exp<now)continue;s.offers.push({id:S.nextId++,name:personName(),amt,exp,low:low?1:0});if(now-t<10*MIN||i===n-1)toast('New offer on your '+carName(c.spec)+': '+fmt(amt))}
+  s.lastT=now}
+function listCar(id){const c=carById(id);if(!c)return;const ask=Math.round(+$('ask'+id).value);if(!(ask>0)){toast('Type an asking price first.');return}
+  const tell=[];c.problems.forEach(p=>{const cb=$('tell'+id+'_'+p.id);if(cb&&cb.checked)tell.push(p.id)});
+  c.sale={ask,tell,t:Date.now(),lastT:Date.now(),offers:c.sale?c.sale.offers:[],buyer:null};log('Listed the '+carName(c.spec)+' on SwapLot for '+fmt(ask)+'.');save();render()}
+function unlist(c){if(c.sale){c.sale=null}}
+function acceptOffer(cid,oid){const c=carById(cid);if(!c||!c.sale||c.sale.buyer)return;if(!atGarage()||c.at!=='garage'){toast('You and the car both need to be at the garage to meet a buyer.');return}const o=c.sale.offers.find(x=>x.id===oid);if(!o)return;
+  c.sale.offers=c.sale.offers.filter(x=>x.id!==oid);c.sale.buyer={name:o.name,amt:o.amt,arrive:Date.now()+R(20,75)*MIN,stage:0};log(o.name+' is coming to see the '+carName(c.spec)+'. Arriving around '+clock(c.sale.buyer.arrive)+'.');save();render()}
+function buyerVisit(cid){const c=carById(cid),b=c&&c.sale&&c.sale.buyer;if(!b||Date.now()<b.arrive||!atGarage())return;
+  if(b.stage===0){const found=[];for(const p of c.problems){if(c.sale.tell.includes(p.id))continue;const P=PM[p.id];if(!runs(c)&&(P.check==='drive'||(P.check==='start'&&!P.nostart)))continue;const ch=P.check==='look'?.95:P.check==='start'?.9:P.check==='drive'?.8:.55-.1*P.lvl;if(Math.random()<ch){found.push(p);if(!p.k){p.k=1;p.s=1;addXp(P.cat,5*(1+P.lvl))}}}
+    if(!found.length){b.stage=2;b.final=b.amt;b.msg=b.name+' looked the car over and found nothing you had not mentioned. "I\'ll take it for '+fmt(b.amt)+'."'}
+    else{const cut=found.reduce((a,p)=>a+hitOf(c,p),0)*1.1,names=found.map(p=>PM[p.id].n.toLowerCase()).join(', ');
+      if(cut>b.amt*.35&&Math.random()<.5){b.stage=3;b.msg=b.name+' found problems that were not in the listing ('+names+') and walked away.'}
+      else{b.stage=2;b.final=Math.max(Math.round(scrapValue(c.spec)*.8),Math.round((b.amt-cut)/25)*25);b.msg=b.name+' found problems that were not in the listing ('+names+'). "I\'ll give you '+fmt(b.final)+'."'}}
+    save()}
+  render()}
+function closeSale(cid,yes){const c=carById(cid),b=c&&c.sale&&c.sale.buyer;if(!b)return;
+  if(b.stage===3||!yes){if(b.stage!==3)log('You turned down '+b.name+'. The '+carName(c.spec)+' is still listed.');else log(b.msg);c.sale.buyer=null;c.sale.lastT=Date.now();save();render();return}
+  money(b.final,'Sold '+carName(c.spec)+' to '+b.name);const profit=b.final-c.basis;S.stats.sold++;S.stats.profit+=profit;S.cars=S.cars.filter(x=>x.id!==cid);
+  log('Sold the '+carName(c.spec)+' for '+fmt(b.final)+'. You had '+fmt(c.basis)+' into it before travel costs.');save();render()}
+
+/* ---------- main tick ---------- */
+function tick(full){if(!S||!S.garage)return;const now=Date.now();tickTrip(now);if(full){tickTows(now);tickMarket(now);tickCars(now);if(!S.towns)fetchTowns();save()}drawMoving(now);drawStatus(now)}
+
+/* ---------- UI ---------- */
+const ui={tab:'map',listing:null,sort:'new',picking:null};
+let map,layer,tripLayer,meMarker,vehMarker,pickMarker;
+function toast(m){const d=document.createElement('div');d.textContent=m;$('toast').appendChild(d);setTimeout(()=>d.remove(),4200)}
+function modal(html){$('mbox').innerHTML=html;$('modal').style.display='flex'}
+const icon=(html)=>L.divIcon({html,className:'',iconSize:[0,0]});
+function initMap(){map=L.map('map',{zoomControl:false,attributionControl:true}).setView([39.5,-98.35],4);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+  layer=L.layerGroup().addTo(map);tripLayer=L.layerGroup().addTo(map);
+  map.on('click',e=>{if(S.garage)return;ui.picking={lat:+e.latlng.lat.toFixed(5),lng:+e.latlng.lng.toFixed(5)};if(pickMarker)pickMarker.remove();pickMarker=L.marker(e.latlng,{icon:icon('<span class="emo">🏠</span>')}).addTo(map);renderFloat()})}
+function drawStatus(now){$('cash').textContent=fmt(S.cash);let t='';
+  if(!S.garage)t='Pick where your garage is';
+  else if(S.trip){const st=tripNow(now),tr=S.trip;if(st&&!st.done){const L0=tr.legs[st.leg];
+    if(tr.mode==='ride')t=L0.pickup?'Cabbit driver arrives in '+durTxt(st.left):'Riding to '+destName(tr.destKind,tr.destId)+' · '+durTxt(st.left)+' left';
+    else if(tr.mode==='tow')t=L0.pickup?'Tow truck arrives in '+durTxt(st.left):'Riding home in the tow truck · '+durTxt(st.left)+' left';
+    else if(tr.mode==='drive')t='Driving home · '+durTxt(st.left)+' left';
+    else t='Walking · '+durTxt(st.left)+' left'}}
+  else if(S.loc.place==='garage')t='At your garage';
+  else if(S.loc.place==='listing'){const l=listingById(S.loc.id);t=l?'At the seller\'s · '+carName(l.spec):'On the roadside'}
+  else if(S.loc.place==='car'){const c=carById(S.loc.id);t=c?'With your '+carName(c.spec):'On the roadside'}
+  else t='On the roadside';
+  $('status').textContent=t}
+function playerPos(now){if(S.trip){const st=tripNow(now);if(st&&!st.done){const L0=S.trip.legs[st.leg];if(L0.pickup)return{me:S.loc,veh:st.pos};return{me:st.pos,veh:st.pos,riding:1}}}return{me:S.loc}}
+function drawMoving(now){if(!map||!S.garage||!S.loc)return;const p=playerPos(now);
+  if(!meMarker)meMarker=L.marker([p.me.lat,p.me.lng],{icon:icon('<span class="pin me">🧍</span>'),zIndexOffset:900}).addTo(map);
+  meMarker.setLatLng([p.me.lat,p.me.lng]);meMarker.setOpacity(p.riding?0:1);
+  if(p.veh){const e=S.trip.mode==='walk'?'🚶':S.trip.mode==='tow'?'🚛':S.trip.mode==='drive'?'🚗':'🚕';if(!vehMarker)vehMarker=L.marker([p.veh.lat,p.veh.lng],{zIndexOffset:1000}).addTo(map);vehMarker.setIcon(icon('<span class="emo">'+e+'</span>'));vehMarker.setLatLng([p.veh.lat,p.veh.lng])}
+  else if(vehMarker){vehMarker.remove();vehMarker=null}}
+function drawMap(){if(!map||!S.garage)return;layer.clearLayers();tripLayer.clearLayers();
+  L.marker([S.garage.lat,S.garage.lng],{icon:icon('<span class="emo">🏠</span>')}).addTo(layer);
+  for(const l of S.listings)L.marker([l.lat,l.lng],{icon:icon('<span class="pin">'+fmt(l.ask)+'</span>')}).addTo(layer).on('click',()=>G.open(l.id));
+  for(const c of S.cars)if(c.at!=='garage')L.marker([c.loc.lat,c.loc.lng],{icon:icon('<span class="pin car">'+carIcon(c.spec)+' yours</span>')}).addTo(layer).on('click',()=>G.tab('garage'));
+  if(S.trip)S.trip.legs.forEach(L0=>L.polyline(L0.pts,{color:L0.pickup?'#888':'#ff5a47',weight:4,opacity:.8,dashArray:L0.pickup?'6 8':null}).addTo(tripLayer))}
+function renderFloat(){const f=$('float');if(S.garage||ui.tab!=='map'){f.style.display='none';return}f.style.display='block';
+  f.innerHTML='<div class="card"><div class="t">Where is your garage?</div><div class="dim">Tap the map to place it anywhere in the world. This is where you start and where your cars are kept. It cannot be moved later.</div>'+(ui.picking?'<button class="b" onclick="G.setGarage()">Put my garage here</button>':'')+'<button class="b g" onclick="G.locate()">Find my location</button></div>'}
+function render(){if(!S)return;const now=Date.now();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===ui.tab));
+  const p=$('panel');if(ui.tab==='map'||!S.garage){p.style.display='none';ui.tab='map'}else{p.style.display='block';p.innerHTML=ui.tab==='market'?(ui.listing&&listingById(ui.listing)?vListing(listingById(ui.listing)):vMarket()):ui.tab==='garage'?vGarage(now):ui.tab==='log'?vLog(now):vMe()}
+  renderFloat();drawMap();drawMoving(now);drawStatus(now)}
+function distFromMe(p){return S.loc?hav(S.loc,p):0}
+function vMarket(){let ls=S.listings.slice();if(ui.sort==='new')ls.sort((a,b)=>b.t-a.t);else if(ui.sort==='price')ls.sort((a,b)=>a.ask-b.ask);else ls.sort((a,b)=>hav(S.garage,a)-hav(S.garage,b));
+  let h='<h2>SwapLot Marketplace</h2><div class="dim">Cars for sale within about '+Math.round(miles(MARKET_RADIUS_M))+' miles of your garage. New listings show up over time, and cars sell to other people.</div><div style="margin:8px 0"><select onchange="G.sort(this.value)"><option value="new"'+(ui.sort==='new'?' selected':'')+'>Newest first</option><option value="price"'+(ui.sort==='price'?' selected':'')+'>Lowest price</option><option value="near"'+(ui.sort==='near'?' selected':'')+'>Closest to garage</option></select></div>';
+  if(!ls.length)h+='<div class="card dim">No listings right now. Check back later.</div>';
+  for(const l of ls)h+='<div class="card" onclick="G.open('+l.id+')"><div class="row"><span class="t">'+carIcon(l.spec)+' '+esc(carName(l.spec))+'</span><span class="price">'+fmt(l.ask)+'</span></div><div class="dim">'+l.miles.toLocaleString('en-US')+' miles · '+esc(l.town||'rural area')+' · '+miTxt(hav(S.garage,l))+' from garage · listed '+ago(l.t)+'</div></div>';
+  return h}
+function vListing(l){const here=!S.trip&&S.loc.place==='listing'&&S.loc.id===l.id;const heading=S.trip&&S.trip.destKind==='listing'&&S.trip.destId===l.id;
+  let h='<button class="b g" onclick="G.back()">‹ Back to listings</button><h2>'+carIcon(l.spec)+' '+esc(carName(l.spec))+'</h2><div class="card"><div class="row"><span class="price" style="font-size:20px">'+fmt(l.ask)+'</span><span class="dim">listed '+ago(l.t)+'</span></div><div>'+l.miles.toLocaleString('en-US')+' miles</div><div class="dim">'+esc(specLine(l.spec))+'</div><div class="dim">'+esc(l.spec.cls)+' · '+TITLES[l.title].n+'</div><div class="say">'+esc(l.desc)+'</div><div class="dim">Seller: '+esc(l.seller.name)+' · '+esc(l.town||'rural area')+' · '+miTxt(distFromMe(l))+' from you (straight line)</div></div>';
+  if(heading)return h+'<div class="card">You are on your way here.</div>';
+  if(!here){h+='<div class="card"><div class="dim">To see this car in person you have to go there. The seller holds it for you while you are on the way.</div>'+(S.trip?'<div class="dim">You are already on a trip.</div>':'<button class="b" onclick="G.ride(\'listing\','+l.id+')">Get a Cabbit ride there</button><button class="b g" onclick="G.walk(\'listing\','+l.id+')">Walk there</button>')+'<button class="b g" onclick="G.show('+l.id+')">Show on map</button></div>';return h}
+  // at the seller's
+  h+='<h3>You are with the car</h3><div class="card">';
+  const told=l.problems.filter(p=>p.sk&&p.d);const st=l.seller.type;
+  h+='<div class="say"><b>'+esc(l.seller.name)+' says:</b> '+(st==='shady'?(told.length?esc(told.map(p=>PM[p.id].lie).join(' '))+' Other than that it\'s perfect.':'"Nothing wrong with it. Runs great."'):st==='clueless'?'"I don\'t really know cars. It was fine last I used it."':(l.problems.filter(p=>p.sk).length?'"'+esc(l.problems.filter(p=>p.sk&&(p.d||l.seller.honesty>.6)).map(p=>PM[p.id].n).join(', ')||'It has a few little things')+'. That\'s what I know of."':'"As far as I know there\'s nothing wrong with it."'))+'</div>';
+  const ns=l.problems.some(p=>PM[p.id].nostart);
+  h+='<button class="b g" '+(l.did.look?'disabled':'')+' onclick="G.inspect('+l.id+',\'look\')">Walk around it</button><button class="b g" '+(l.did.start?'disabled':'')+' onclick="G.inspect('+l.id+',\'start\')">Turn the key</button><button class="b g" '+(l.did.drive||!l.did.start||ns?'disabled':'')+' onclick="G.inspect('+l.id+',\'drive\')">Test drive</button>';
+  const seen=l.problems.filter(p=>p.s);
+  if(l.did.look||l.did.start||l.did.drive){h+='<ul class="obs">';
+    if(l.did.start)h+='<li>'+(ns?'<span class="bad">It does not start.</span>':'<span class="good">It starts and idles.</span>')+'</li>';
+    if(l.did.drive&&!ns)h+='<li>You drove it around the block with the seller.</li>';
+    seen.forEach(p=>h+='<li>'+probText(p)+'</li>');
+    if(!seen.length)h+='<li class="dim">You did not notice anything wrong with what you checked.</li>';
+    h+='</ul>'}
+  h+='<div class="dim">You only notice what you know to look for. Your skills grow as you handle more cars.</div></div>';
+  h+='<h3>Make a deal</h3><div class="card">';
+  if(l.done)h+='<div class="say">'+esc(l.say)+'</div>';
+  else{if(l.say)h+='<div class="say"><b>'+esc(l.seller.name)+':</b> '+esc(l.say)+'</div>';
+    const price=l.deal||0;
+    if(price)h+='<div>Price '+fmt(price)+' + 6% sales tax + $'+TITLE_FEE+' title = <b>'+fmt(buyTotal(price))+'</b></div><button class="b" onclick="G.buy('+l.id+','+price+')">Pay '+fmt(buyTotal(price))+' and take it</button>';
+    if(!l.final){if(l.counter&&!price)h+='<button class="b" onclick="G.buy('+l.id+','+l.counter+')">Take it for '+fmt(l.counter)+' ('+fmt(buyTotal(l.counter))+' total)</button>';
+      h+='<div style="margin-top:8px"><input id="offer" type="number" inputmode="numeric" placeholder="Your offer" style="width:130px"> <button class="b g" onclick="G.offer('+l.id+')">Offer</button></div>';
+      if(!price&&!l.counter)h+='<button class="b g" onclick="G.buy('+l.id+','+l.ask+')">Pay asking price ('+fmt(buyTotal(l.ask))+' total)</button>'}}
+  h+='<div class="dim" style="margin-top:6px">You have '+fmt(S.cash)+'. Keep enough to get it home: gas if it drives, a tow if it does not. A tow is $95 plus $4 a mile.</div></div>';
+  h+='<h3>Leave</h3><div class="card"><button class="b g" onclick="G.ride(\'garage\')">Cabbit ride home</button><button class="b g" onclick="G.walk(\'garage\')">Walk home</button></div>';
+  return h}
+function vGarage(now){let h='<h2>Garage</h2><div class="dim">Your garage and driveway hold '+GARAGE_SPOTS+' cars. You have '+S.cars.length+'.</div>';
+  if(!S.trip&&S.loc.place!=='garage')h+='<div class="card">You are not at your garage.<br><button class="b g" onclick="G.ride(\'garage\')">Cabbit ride home</button><button class="b g" onclick="G.walk(\'garage\')">Walk home</button></div>';
+  if(!S.cars.length)h+='<div class="card dim">No cars yet. Find one on SwapLot.</div>';
+  for(const c of S.cars){const withMe=!S.trip&&S.loc.place==='car'&&S.loc.id===c.id,towing=S.tows.find(x=>x.carId===c.id),inTrip=S.trip&&S.trip.carId===c.id;
+    h+='<div class="card"><div class="row"><span class="t">'+carIcon(c.spec)+' '+esc(carName(c.spec))+'</span><span class="dim">paid '+fmt(c.paid)+'</span></div><div class="dim">'+c.miles.toLocaleString('en-US')+' miles · '+esc(specLine(c.spec))+' · '+TITLES[c.title].n+'</div><div>'+(runs(c)?'<span class="good">Runs and drives</span>':'<span class="bad">Does not run</span>')+' · '+fmt(c.basis)+' into it with tax and title</div>';
+    const known=c.problems.filter(p=>p.s||p.k);
+    if(known.length){h+='<ul class="obs">';known.forEach(p=>h+='<li>'+probText(p)+'</li>');h+='</ul>'}else h+='<div class="dim">No known problems.</div>';
+    if(inTrip)h+='<div class="dim">On the way home now.</div>';
+    else if(towing)h+='<div class="dim">On a tow truck. Home around '+clock(towing.t1)+'.</div>';
+    else if(c.at!=='garage'){h+='<div class="dim">'+(c.at==='road'?'Broken down on the roadside':'Still at the seller\'s place')+', '+miTxt(hav(c.loc,S.garage))+' from the garage.</div>';
+      if(withMe){if(runs(c))h+='<button class="b" onclick="G.drive('+c.id+')">Drive it home</button>';h+='<button class="b g" onclick="G.tow('+c.id+')">Tow it home</button>'}
+      else if(!S.trip){h+='<button class="b g" onclick="G.tow('+c.id+')">Send a tow truck</button><button class="b g" onclick="G.ride(\'car\','+c.id+')">Cabbit ride to it</button>'}}
+    else{ // at the garage
+      if(c.lookT1)h+='<div class="dim">Looking it over. Done around '+clock(c.lookT1)+'.</div>';
+      else if(!c.looked)h+='<button class="b g" onclick="G.look('+c.id+')">Look it over (15 min, free)</button>';
+      h+=vSale(c,now)}
+    h+='</div>'}
+  return h}
+function vSale(c,now){let h='<h3>Sell it</h3>';const s=c.sale;
+  if(s&&s.buyer){const b=s.buyer;if(now<b.arrive)return h+'<div class="say">'+esc(b.name)+' is coming to see it for '+fmt(b.amt)+'. Arriving around '+clock(b.arrive)+'. Be at the garage.</div>';
+    if(!atGarage())return h+'<div class="say">'+esc(b.name)+' is at your garage waiting. They leave 45 minutes after they arrived.</div>';
+    if(b.stage===0)return h+'<div class="say">'+esc(b.name)+' is here to look at the car.</div><button class="b" onclick="G.visit('+c.id+')">Show them the car</button>';
+    if(b.stage===3)return h+'<div class="say">'+esc(b.msg)+'</div><button class="b g" onclick="G.closeSale('+c.id+',0)">OK</button>';
+    return h+'<div class="say">'+esc(b.msg)+'</div><button class="b" onclick="G.closeSale('+c.id+',1)">Sell for '+fmt(b.final)+'</button><button class="b g" onclick="G.closeSale('+c.id+',0)">No deal</button>'}
+  const known=c.problems.filter(p=>p.s||p.k);
+  h+='<div class="dim">'+(s?'Listed on SwapLot for <b>'+fmt(s.ask)+'</b>. Buyers message you over time.':'List it on SwapLot. Look at other listings to judge a fair price.')+'</div>';
+  if(known.length){h+='<div class="dim" style="margin-top:6px">Mention in the listing:</div>';known.forEach(p=>h+='<label style="display:block;margin:3px 0"><input type="checkbox" id="tell'+c.id+'_'+p.id+'" '+(!s||s.tell.includes(p.id)?'checked':'')+'> '+esc(probLabel(p))+'</label>');h+='<div class="dim">Buyers look the car over when they arrive. If they find something you left out, they cut their offer or leave.</div>'}
+  h+='<div style="margin-top:6px"><input id="ask'+c.id+'" type="number" inputmode="numeric" placeholder="Asking price" value="'+(s?s.ask:'')+'" style="width:130px"> <button class="b" onclick="G.list('+c.id+')">'+(s?'Update listing':'List it')+'</button>'+(s?'<button class="b g" onclick="G.unlist('+c.id+')">Take it down</button>':'')+'</div>';
+  if(s){if(!s.offers.length)h+='<div class="dim" style="margin-top:6px">No offers yet.</div>';
+    s.offers.forEach(o=>h+='<div class="say"><b>'+esc(o.name)+':</b> "'+(o.low?'Would you take '+fmt(o.amt)+' cash today?':o.amt>=s.ask?'I\'ll pay your price, '+fmt(o.amt)+'. When can I come see it?':'I can do '+fmt(o.amt)+'.')+'" <span class="dim">Good until '+clock(o.exp)+'</span><br><button class="b" onclick="G.accept('+c.id+','+o.id+')">Accept, come see it</button></div>')}
+  return h}
+function vLog(now){let h='<h2>Phone</h2>';
+  if(S.trip){const st=tripNow(now);if(st&&!st.done){const last=S.trip.legs[S.trip.legs.length-1];h+='<div class="card"><div class="t">Current trip</div><div>'+esc($('status').textContent)+'</div><div class="dim">Arriving around '+clock(last.t1)+'</div><button class="b g" onclick="G.tab(\'map\')">Watch on the map</button></div>'}}
+  h+='<h3>Activity</h3>';if(!S.log.length)h+='<div class="card dim">Nothing yet.</div>';
+  S.log.slice(0,60).forEach(e=>h+='<div class="card"><div>'+esc(e.m)+'</div><div class="dim">'+ago(e.t)+'</div></div>');return h}
+function vMe(){let h='<h2>You</h2><div class="card"><div class="row"><span>Cash</span><span class="price">'+fmt(S.cash)+'</span></div><div class="row"><span>Cars bought / sold</span><span>'+S.stats.bought+' / '+S.stats.sold+'</span></div><div class="row"><span>Sale price minus what you paid, all cars</span><span>'+fmt(S.stats.profit)+'</span></div></div><h3>Skills</h3><div class="card">';
+  Object.keys(SKILLS).forEach(k=>{const lv=S.skills[k],need=30*Math.pow(lv+1,2),prev=30*lv*lv;h+='<div style="margin-bottom:8px"><div class="row"><span>'+SKILLS[k]+'</span><span>Level '+lv+'</span></div><div class="bar"><i style="width:'+(lv>=5?100:clamp((S.xp[k]-prev)/(need-prev)*100,0,100))+'%"></i></div></div>'});
+  h+='<div class="dim">Skills go up when you check cars over and when you find out what was wrong with a car you bought. Higher skill lets you name problems, see repair costs, and spot hidden things before you buy.</div></div><h3>Money in and out</h3>';
+  if(!S.ledger.length)h+='<div class="card dim">Nothing yet.</div>';
+  S.ledger.slice(0,50).forEach(e=>h+='<div class="card"><div class="row"><span>'+esc(e.w)+'</span><span class="'+(e.a<0?'bad':'good')+'">'+fmt(e.a)+'</span></div><div class="dim">'+ago(e.t)+' · balance '+fmt(e.b)+'</div></div>');
+  h+='<h3>Game</h3><div class="card"><button class="b g" onclick="G.help()">How to play</button><button class="b g" onclick="G.exportSave()">Copy save</button><button class="b g" onclick="G.importSave()">Load save</button><button class="b g" onclick="G.reset()">Start over</button><div class="dim" style="margin-top:8px">CURB FLIP '+CF_VERSION+' · Redline Digital · Car data: U.S. EPA fueleconomy.gov · Map and roads: OpenStreetMap contributors · Prices, sellers and car condition are simulated.</div></div>';return h}
+const HELP='<h2>CURB FLIP</h2><p>You have '+fmt(START_CASH)+', no car, and a garage. The goal is to get rich buying and selling used cars.</p><ul class="obs"><li>Find a car on <b>SwapLot</b>. The cars are real models. Sellers, prices and condition are simulated.</li><li>To see a car you have to go there. A <b>Cabbit</b> ride costs money and drives the real roads in real time. You can close the game and come back.</li><li>At the seller\'s, check the car. You only see what you know to look for. Then make an offer.</li><li>Get it home: drive it if it runs, or pay for a tow.</li><li>At the garage, look it over, then list it and wait for buyers.</li><li>Money only comes from selling cars.</li></ul><button class="b" onclick="G.close()">OK</button>';
+const G={
+  tab(t){ui.tab=t;if(t!=='market')ui.listing=null;render()},
+  open(id){ui.tab='market';ui.listing=id;render();$('panel').scrollTop=0},
+  back(){ui.listing=null;render()},
+  sort(v){ui.sort=v;render()},
+  show(id){const l=listingById(id);ui.tab='map';render();if(l)map.setView([l.lat,l.lng],13)},
+  close(){$('modal').style.display='none'},
+  help(){modal(HELP)},
+  ride(k,id){if(S.trip){toast('You are already on a trip.');return}quoteRide(k,id)},
+  walk(k,id){if(S.trip){toast('You are already on a trip.');return}quoteWalk(k,id)},
+  drive(id){quoteDrive(id)},tow(id){quoteTow(id)},
+  inspect,offer,buy,look:startLook,list:listCar,accept:acceptOffer,visit:buyerVisit,closeSale,
+  unlist(id){const c=carById(id);if(c&&c.sale&&c.sale.buyer){toast('A buyer is on the way.');return}if(c){unlist(c);save();render()}},
+  locate(){if(!navigator.geolocation){toast('Location is not available on this device.');return}navigator.geolocation.getCurrentPosition(p=>map.setView([p.coords.latitude,p.coords.longitude],13),()=>toast('Could not get your location. Tap the map instead.'),{timeout:10000})},
+  setGarage(){if(!ui.picking)return;S.garage=ui.picking;S.loc={lat:S.garage.lat,lng:S.garage.lng,place:'garage'};if(pickMarker){pickMarker.remove();pickMarker=null}seedMarket();log('Garage set. You have '+fmt(S.cash)+' and no car.');save();render();map.setView([S.garage.lat,S.garage.lng],10);fetchTowns();if(!S.seenHelp){S.seenHelp=1;modal(HELP)}},
+  exportSave(){const t=btoa(unescape(encodeURIComponent(JSON.stringify(S))));modal('<h2>Copy save</h2><p class="dim">Copy this text and keep it somewhere safe.</p><textarea style="width:100%;height:140px;background:#222;color:#eee" onclick="this.select()">'+t+'</textarea><br><button class="b" onclick="G.close()">Done</button>')},
+  importSave(){modal('<h2>Load save</h2><p class="dim">Paste a save text. This replaces your current game.</p><textarea id="imp" style="width:100%;height:140px;background:#222;color:#eee"></textarea><br><button class="b" onclick="G.doImport()">Load</button><button class="b g" onclick="G.close()">Cancel</button>')},
+  doImport(){try{const j=JSON.parse(decodeURIComponent(escape(atob($('imp').value.trim()))));if(!j||j.v!==1)throw 0;S=j;save();location.reload()}catch(e){toast('That save text did not work.')}},
+  reset(){modal('<h2>Start over?</h2><p>This deletes your game: money, cars, skills and garage.</p><button class="b" onclick="G.doReset()">Delete and start over</button><button class="b g" onclick="G.close()">Cancel</button>')},
+  doReset(){localStorage.removeItem(SAVE_KEY);location.reload()}
+};
+window.G=G;
+
+/* ---------- start ---------- */
+function start(){S=load()||freshState();initMap();
+  document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{if(!S.garage&&b.dataset.tab!=='map'){toast('Place your garage first.');return}G.tab(b.dataset.tab)});
+  $('modal').onclick=e=>{if(e.target===$('modal')&&!busy)G.close()};
+  if(S.garage){map.setView([S.loc.lat,S.loc.lng],11);tick(true)}
+  render();
+  setInterval(()=>tick(false),1000);
+  let n=0;setInterval(()=>{tick(true);if(++n%2===0&&ui.tab!=='map'&&!document.querySelector('#panel input:focus')&&!document.querySelector('#panel input[type=checkbox]'))render();else{drawMap()}},15000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick(true);render()}else save()})}
+if(typeof document!=='undefined'&&typeof L!=='undefined')start();
+</script>
+</body>
+</html>
