@@ -1,5 +1,5 @@
 /* CARPG — Redline Digital. What it costs to drive in town: toll roads, paid parking, tickets.
-   Which roads are toll roads comes with the route, and which lots, garages and curbs cost money comes from OpenStreetMap.
+   Which roads are toll roads, and which lots, garages and curbs cost money comes from OpenStreetMap.
    The prices are estimates of normal US prices, unless the map gives one.
    c.pz = where a car is parked in town {z zone, k 'meter'|'gar'|'free'|'risk'|'ask', t since, till paid until, lt last look, nt next ticket, stay hours}
    S.mail = tickets and toll bills {id, k 'park'|'toll', car, amt, t, due, late, con:{t,p}}
@@ -8,11 +8,25 @@
 const H=36e5,M=6e4,D=864e5,cap=(x,a,b)=>Math.max(a,Math.min(b,x)),cash2=x=>x%1?'$'+x.toFixed(2):fmt(x),r5=x=>Math.max(.05,Math.round(x*INF()*20)/20);
 const modern=()=>YEAR()>=2016,tagEra=()=>YEAR()>=1995,appEra=()=>YEAR()>=2012,me=()=>LIFE&&LIFE.me(),mail=()=>S.mail||(S.mail=[]);
 /* ---------- tolls ---------- */
-/* the road service marks every crossing on a toll road. Returns the toll stretches of a route: [start, end, name] */
-function tollRuns(steps){let d=0,tot=0;const o=[];for(const s of steps||[])tot+=s.distance||0;if(!(tot>0))return o;
+/* the route lists every crossing it goes through. Between two crossings that both sit on a toll road of the map, you are on it.
+   Returns the toll stretches of a route: [start, end, name] */
+function tollRuns(steps,ways){if(!ways||!ways.length)return[];let P=null;const near=loc=>{const kx=111320*Math.cos(loc[1]*Math.PI/180),ky=111320;
+    if(!P)P=ways.map(w=>{const g=(w.geometry||[]).filter(p=>p),la=g.map(p=>p.lat),lo=g.map(p=>p.lon);return{t:w.tags||{},g,a:Math.min(...la)-2e-4,b:Math.max(...la)+2e-4,c:Math.min(...lo)-2e-4,d:Math.max(...lo)+2e-4}});
+    for(const w of P){if(loc[1]<w.a||loc[1]>w.b||loc[0]<w.c||loc[0]>w.d)continue;for(let i=1;i<w.g.length;i++){const ax=(w.g[i-1].lon-loc[0])*kx,ay=(w.g[i-1].lat-loc[1])*ky,dx=(w.g[i].lon-loc[0])*kx-ax,dy=(w.g[i].lat-loc[1])*ky-ay,l2=dx*dx+dy*dy,t=l2?cap(-(ax*dx+ay*dy)/l2,0,1):0;if(Math.hypot(ax+dx*t,ay+dy*t)<=8)return w.t}}return null};
+  const all=[];for(const s of steps||[])for(const x of s.intersections||[])if(x.location)all.push(x);const hit=new Map(all.map(x=>[x,near(x.location)])),on=new Map();for(let i=0;i<all.length;i++)on.set(all[i],hit.get(all[i])&&(i+1<all.length?hit.get(all[i+1]):null));return runsOf(steps,on)}
+/* long trips ask the map on their own. Short ones get the toll roads along with the road surface */
+async function tollLook(steps){const l=[];for(const s of steps||[])for(const x of s.intersections||[])if(x.location)l.push(x.location);if(l.length<2)return[];const n=Math.min(l.length,450),pts=[];for(let i=0;i<n;i++){const c=l[Math.round(i*(l.length-1)/(n-1))];pts.push(c[1].toFixed(5)+','+c[0].toFixed(5))}
+  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),12000);try{const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent('[out:json][timeout:11];way(around:5,'+pts.join(',')+')[highway][toll=yes];out tags geom 900;'),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal}),j=await r.json();return tollRuns(steps,(j.elements||[]).filter(e=>e.geometry))}finally{clearTimeout(tm)}}
+/* avoid tolls: of the ways the road service offers, take the one with the least toll road.
+   If they all have tolls, try going around by a point off to each side, up to twice the time. Returns 2 when a toll was avoided */
+async function dodge(j,a,c,via){let b=null,first=0;const t0=Date['now'](),slow=()=>Date['now']()-t0>22e3;const at=async r=>(await tollLook(r.legs[0].steps)).reduce((q,x)=>q+(x[1]-x[0])*r.distance,0),lim=j.routes[0].duration*2;for(let i=0;i<j.routes.length;i++){const r=j.routes[i],t=await at(r);if(!i)first=t;if(!b||t<b[1]-200)b=[r,t];if(!t||slow())break}
+  if(b[1]&&via)for(const k of[.15,-.15,.35,-.35]){if(slow())break;const m=Math.cos(a.lat*Math.PI/180),dx=(c.lng-a.lng)*m,dy=c.lat-a.lat;let r=null;try{r=(await via({lat:(a.lat+c.lat)/2+dx*k,lng:(a.lng+c.lng)/2-dy*k/m})).routes[0]}catch(e){continue}if(r.legs.length>1||r.duration>lim)continue;const t=await at(r);if(t<b[1]-200)b=[r,t];if(!t)break}
+  j.routes=[b[0]];return first&&!b[1]?2:0}
+function runsOf(steps,on){let d=0,tot=0;const o=[];for(const s of steps||[])tot+=s.distance||0;if(!(tot>0))return o;
   for(const s of steps){const x=s.intersections||[],n=x.length,len=s.distance||0;if(!len)continue;const w=[];let sum=0;for(let i=0;i<n;i++){const a=x[i].location,b=i+1<n?x[i+1].location:null,q=a&&b?hav({lat:a[1],lng:a[0]},{lat:b[1],lng:b[0]}):0;w.push(q);sum+=q}
-    if(n){const left=Math.max(0,len-sum),all=sum+left||1;w[n-1]+=left;let p=0;for(let i=0;i<n;i++){const a=(d+p/all*len)/tot;p+=w[i];const b=(d+p/all*len)/tot;if(b<=a||!(x[i].classes||[]).includes('toll'))continue;const nm=String(s.ref||s.name||'').split(';')[0].replace(/[<>]/g,'').trim().slice(0,40),l=o[o.length-1];if(l&&(a-l[1])*tot<1500){l[1]=b;if(!l[2])l[2]=nm}else o.push([a,b,nm])}}
+    if(n){const left=Math.max(0,len-sum),all=sum+left||1;w[n-1]+=left;let p=0;for(let i=0;i<n;i++){const a=(d+p/all*len)/tot;p+=w[i];const b=(d+p/all*len)/tot;if(b<=a||!on.get(x[i]))continue;const y=on.get(x[i]),nm=String(y.ref||y.name||s.ref||s.name||'').split(';')[0].replace(/[<>]/g,'').replace(/(\d)[NSEW]?\s*EXPR.*$/,'$1').trim().slice(0,40),l=o[o.length-1];if(l&&(a-l[1])*tot<1500){l[1]=b;l[3][nm]=(l[3][nm]||0)+b-a}else o.push([a,b,'',{[nm]:b-a}])}}
     d+=len}
+  for(const t of o)t[2]=Object.keys(t[3]).filter(k=>k).sort((x,y)=>t[3][y]-t[3][x])[0]||'';
   return o.map(t=>[+t[0].toFixed(5),+Math.min(1,t[1]).toFixed(5),t[2]]).filter(t=>(t[1]-t[0])*tot>60)}
 /* about 13 cents a mile. Short ones are mostly a bridge, a tunnel or one gate, with a set price */
 const rate=mi=>mi<3?1.5+mi*.5:Math.max(2,.13*mi),big=c=>c&&c.hitch?1.8:1;
@@ -24,7 +38,7 @@ function toll(c,e){const p=fee(e.mi,c);if(S.tag||!modern()){if(S.cash>=p){money(
 /* no tag: a camera reads the plate and one bill a month comes by mail */
 function bill(c,p,nm){const now=NOW();let b=mail().find(x=>x.k==='toll'&&!x.late&&!x.con&&x.car===c.id&&now-x.t<14*D);if(b)b.amt=+(b.amt+p).toFixed(2);else{b={id:S.nextId++,k:'toll',car:c.id,n:carName(c.spec),amt:p,t:now,due:now+44*D,at:nm};mail().push(b);log('A camera read your plate on '+nm+'. The toll bill comes by mail.')}}
 function tollRow(r,c){const l=tollList(r,c);if(!l.length)return S.noTl&&r.tl===2?'<div class="row"><span>Tolls</span><span>avoided</span></div>':'';const s=l.reduce((a,x)=>a+x.p,0);
-  return'<div class="row"><span>Tolls</span><span style="text-align:right">'+(modern()&&!S.tag?'bill by mail, ':'')+cash2(s)+'<br><span class="dim">'+esc([...new Set(l.map(x=>x.n))].join(', '))+'</span></span></div>'+(S.noTl?'<div class="dim">There is no way there without tolls.</div>':'<button class="chip" onclick="G.ct(\'avoidgo\')">Find a way with no tolls</button>')}
+  return'<div class="row"><span>Tolls</span><span style="text-align:right">'+(modern()&&!S.tag?'bill by mail, ':'')+cash2(s)+'<br><span class="dim">'+esc([...new Set(l.map(x=>x.n))].join(', '))+'</span></span></div>'+(S.noTl?'<div class="dim">The map found no good way there without tolls.</div>':'<button class="chip" onclick="G.ct(\'avoidgo\')">Find a way with no tolls</button>')}
 /* ---------- what parking is like around a spot ---------- */
 const Q=p=>{const a='(around:600,'+p.lat.toFixed(5)+','+p.lng.toFixed(5)+')';return'[out:json][timeout:15];(nwr'+a+'[amenity=parking];node'+a+'[amenity=parking_meter];way'+a+'[highway][~"^parking:(both|left|right):fee$"~"."];);out tags center 400;'};
 const SHUT=/^(private|no|permit|employees|residents)$/;
@@ -112,5 +126,5 @@ function cmd(a,id,x){const c=carById(+id),m=mail().find(y=>y.id===+id);
   else if(a==='unboot')unboot();
   else if(c&&c.pz&&!c.pz.boot&&['meter','gar','free','risk'].includes(a)){if(a==='meter'?!nearMe(c)&&!appEra():!nearMe(c)||S.trip)return;if(a!=='meter'&&LIFE&&LIFE.busy()){toast(LIFE.msg());return}if(!set(c,a))return;if(a==='free'&&me()&&!me().act){const w=walk(c.pz.z.free);me().act={k:'park',t0:NOW(),t1:NOW()+w,label:'Walking from the parking spot'}}}else return;
   save();render()}
-window.CFCITY={tollRuns,tollEvs,toll,tollRow,tollList,read,look,zone,core,arrive,choose,set,leave,tick,lead,walk,carHtml,box,mailHtml,needs,jobHtml,cmd,hold,ticket,settle,on,hoursOn,paidTo,garCost,Q,query:x=>{qd=x}};
+window.CFCITY={tollRuns,tollLook,dodge,tollEvs,toll,tollRow,tollList,read,look,zone,core,arrive,choose,set,leave,tick,lead,walk,carHtml,box,mailHtml,needs,jobHtml,cmd,hold,ticket,settle,on,hoursOn,paidTo,garCost,Q,query:x=>{qd=x}};
 })();

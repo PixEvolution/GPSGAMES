@@ -713,16 +713,16 @@ function placeW(lat,lng){let w=S.towns?.15:.4;const p={lat,lng};for(const list o
 function townRuns(pts,dist){let o=_twC.get(pts);if(o)return o;o=[];const n=Math.min(150,Math.max(1,Math.ceil(dist/500))),c=cumOf(pts),tot=c[c.length-1];for(let i=0;i<n;i++){const p=atM(pts,c,(i+.5)/n*tot),w=placeW(p[0],p[1]),l=o[o.length-1],e=+((i+1)/n).toFixed(6);if(l&&l[1]===w)l[0]=e;else o.push([e,w])}_twC.set(pts,o);return o}
 const townAt=(L,f)=>{for(const x of L.town||[])if(f<=x[0])return x[1];return .4};
 async function route(a,b){
-  try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),20000);const long=hav(a,b)>150000;
+  try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),CITY&&S.noTl?50000:20000);const long=hav(a,b)>150000;
     const u='https://router.project-osrm.org/route/v1/driving/'+a.lng+','+a.lat+';'+b.lng+','+b.lat+'?overview='+(long?'simplified':'full&annotations=speed,distance')+'&geometries=geojson',get=async x=>{const r=await fetch(x,{signal:ctl.signal}),j=await r.json();if(j.code!=='Ok'||!j.routes.length)throw 0;return j};
     /* steps carry the road names. If that bigger answer fails, ask again without them */
-    let j,tl=0;try{if(CITY&&S.noTl)try{j=await get(u+'&steps=true&exclude=toll');tl=2}catch(e){if(ctl.signal.aborted)throw e}if(!j)try{j=await get(u+'&steps=true')}catch(e){if(ctl.signal.aborted)throw e;j=await get(u)}}finally{clearTimeout(tm)}const rt=j.routes[0],co=rt.geometry.coordinates;
+    let j,tl=0;try{if(CITY&&S.noTl)try{j=await get(u+'&steps=true&alternatives=3');tl=await CITY.dodge(j,a,b,v=>get(u.replace(';'+b.lng+','+b.lat+'?',';'+v.lng.toFixed(5)+','+v.lat.toFixed(5)+';'+b.lng+','+b.lat+'?waypoints=0;2&')+'&steps=true'))}catch(e){if(ctl.signal.aborted)throw e}if(!j)try{j=await get(u+'&steps=true')}catch(e){if(ctl.signal.aborted)throw e;j=await get(u)}}finally{clearTimeout(tm)}const rt=j.routes[0],co=rt.geometry.coordinates;
     const pts=thin(co.map(c=>[+c[1].toFixed(5),+c[0].toFixed(5)]),long?600:500);if(pts.length<2)throw 0;
     const dist=Math.max(50,rt.distance),dur=Math.max(30,rt.duration)*1000;let info=null;const hp=HILLS?HILLS.profile(co,dist).catch(()=>null):null;
     try{const an=rt.legs&&rt.legs[0]&&rt.legs[0].annotation;if(an&&an.distance&&an.speed)info=roadInfo(co,an)}catch(e){}
-    if(!info)info={runs:[[1,limitOf(dist/(dur/1000))]],turns:[]};let roads=null,one=[];let tolls=[];try{roads=roadNames(rt.legs[0].steps);if(CITY)tolls=CITY.tollRuns(rt.legs[0].steps)}catch(e){}
-    let sigs=[];if(!long&&dist<100000&&co.length<=1500){const sf=WORLD?WORLD.surface(co,dist).catch(()=>[]):[];try{sigs=await roadSigns(co,dist)}catch(e){}const sv=await sf;if(sv.length)info.runs=WORLD.splitRuns(info.runs,sv);one=sv.one||[]}
-    else{const endM=4800;for(const side of [0,1])for(let m=500;m<endM&&m<dist/3;m+=R(500,1100)){const f=side?1-m/dist:m/dist,p=legPos(pts,f),lt=Math.random()<.5;sigs.push([+f.toFixed(6),lt?'l':'s',lt?(Math.random()<.45?Math.round(R(5,45)*1000):0):2500,+p.lat.toFixed(5),+p.lng.toFixed(5)])}sigs.sort((a,b)=>a[0]-b[0])}
+    if(!info)info={runs:[[1,limitOf(dist/(dur/1000))]],turns:[]};let roads=null,one=[];let tolls=[];try{roads=roadNames(rt.legs[0].steps);}catch(e){}
+    let sigs=[];if(!long&&dist<100000&&co.length<=1500){const sf=WORLD?WORLD.surface(co,dist).catch(()=>[]):[];try{sigs=await roadSigns(co,dist)}catch(e){}const sv=await sf;if(sv.length)info.runs=WORLD.splitRuns(info.runs,sv);one=sv.one||[];try{if(CITY&&sv.tw)tolls=CITY.tollRuns(rt.legs[0].steps,sv.tw)}catch(e){}}
+    else{if(CITY)try{tolls=await CITY.tollLook(rt.legs[0].steps)}catch(e){}const endM=4800;for(const side of [0,1])for(let m=500;m<endM&&m<dist/3;m+=R(500,1100)){const f=side?1-m/dist:m/dist,p=legPos(pts,f),lt=Math.random()<.5;sigs.push([+f.toFixed(6),lt?'l':'s',lt?(Math.random()<.45?Math.round(R(5,45)*1000):0):2500,+p.lat.toFixed(5),+p.lng.toFixed(5)])}sigs.sort((a,b)=>a[0]-b[0])}
     const hv=await hp;return Object.assign({pts,dist,dur,real:true,runs:info.runs,turns:info.turns,sigs},roads?{roads}:{},tolls.length?{toll:tolls}:{},tl?{tl}:{},one.length?{one}:{},hv||{})
   }catch(e){const d=Math.max(50,hav(a,b)*1.35);return{pts:[[a.lat,a.lng],[b.lat,b.lng]],dist:d,dur:d/(50*MPH)*1000,real:false,runs:[[1,50]],turns:[],sigs:[]}}}
 /* time along a route: cruise at the limit plus "over", slow for turns, and take time to get back up to speed.
