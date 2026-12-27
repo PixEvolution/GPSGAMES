@@ -93,7 +93,7 @@ button{touch-action:manipulation}
 
 <script>
 /* CARPG — Redline Digital. Engine file. Car table lives in cf-cars.js. */
-const CF_VERSION='3.16.0';
+const CF_VERSION='3.16.1';
 const MIN=60000, HOUR=3600000, DAY=86400000, MI=1609.34;
 const REAL_Y=new Date().getFullYear();
 const START_CASH=6500, GAS_PRICE=3.30, TAX=0.06, TITLE_FEE=15;
@@ -2138,6 +2138,8 @@ function roadAt(pts,f){if(pts.length<2)return{lat:pts[0][0],lng:pts[0][1],deg:nu
 /* where the car is, averaged over a couple of seconds around now, so it brakes and pulls away instead of stopping dead */
 function easeF(L0,now,endF){const w=Math.max(0,Math.min(2500,now-L0.t0,L0.t1-now));if(!w)return legState(L0,now,endF).f;let s=0;for(let i=-7;i<=7;i++)s+=legState(L0,now+w*i/7,endF).f;return s/15}
 /* how far to sit from the middle of the road, in pixels. Zoomed out, roads are drawn much wider than they are */
+/* on foot you are off the road, about 6.5 meters from the middle, on the side that faces traffic */
+function walkOff(lat,lng){const z=Math.round(map.getZoom());if(z<13)return 0;const real=6.5*Math.pow(2,z)/(156543*Math.max(.05,Math.cos(lat*Math.PI/180)));return Math.max(real,[5,6,9,12,14,17,22][Math.min(6,z-13)])*(LANE&&LANE.left(lat,lng)?1:-1)}
 function laneOff(lat,lng){const z=Math.round(map.getZoom());if(z<13)return 0;const real=1.8*Math.pow(2,z)/(156543*Math.max(.05,Math.cos(lat*Math.PI/180)));return Math.max(real,[2,2.5,3,4,4.5,5,7][Math.min(6,z-13)])*(LANE&&LANE.left(lat,lng)?-1:1)}
 /* ---------- other cars ----------
    cf-traffic.js moves them. This puts them on the map, in the right lane, facing the right way. */
@@ -2168,7 +2170,7 @@ function moveFrame(now,ts){if(zooming())return;let q=null;const dt=clamp((ts-(mv
     const p=roadAt(L0.pts,f);if(p.deg!=null){if(mv.deg==null)mv.deg=p.deg;else{const d=((p.deg-mv.deg)%360+540)%360-180;mv.deg+=d*(1-Math.exp(-dt/.12))}}
     put(vehMarker,p.lat,p.lng);if(!L0.pickup&&meMarker)put(meMarker,p.lat,p.lng);q=p;
     const e=vehMarker._icon&&vehMarker._icon.querySelector('.vrot');
-    if(e){const deg=mv.deg||0,z=map.getZoom(),k=z+'|'+Math.round(p.lat*20)+'|'+Math.round(p.lng*20);if(mv.k!==k){mv.k=k;mv.off=laneOff(p.lat,p.lng)}const o=tr.mode==='walk'?0:mv.off,g=deg*Math.PI/180;
+    if(e){const deg=mv.deg||0,z=map.getZoom(),k=tr.mode+z+'|'+Math.round(p.lat*20)+'|'+Math.round(p.lng*20);if(mv.k!==k){mv.k=k;mv.off=(tr.mode==='walk'?walkOff:laneOff)(p.lat,p.lng)}const o=mv.off,g=deg*Math.PI/180;
       e.style.transform='translate('+(Math.cos(g)*o).toFixed(2)+'px,'+(Math.sin(g)*o).toFixed(2)+'px)'+(e.dataset.turn?' rotate('+deg.toFixed(1)+'deg) scale('+(z>=18?1:z>=17?.9:.8)+')':'')}
     try{drawTraffic(L0,f,now,dt,map.getZoom()>=18?1:map.getZoom()>=17?.9:.8)}catch(e){clearTraffic()}}
   if(q&&ui.follow&&ui.tab==='map')follow(q,dt,ts)}
