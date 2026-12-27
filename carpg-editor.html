@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>CARPG car editor</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0e0e0e;color:#eee;font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+#top{position:sticky;top:0;z-index:5;background:#161616;border-bottom:1px solid #333;padding:10px 12px}
+h1{font-size:17px;margin:0 0 6px}.dim{color:#999;font-size:13px}.good{color:#5fd38d}
+.wrap{padding:10px 12px 80px;max-width:760px;margin:0 auto}
+select,input,textarea{background:#222;color:#eee;border:1px solid #444;border-radius:8px;padding:9px;font-size:15px;max-width:100%}
+input[type=number]{width:110px}
+.b{background:#ff5a47;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:15px;font-weight:600;margin:6px 6px 0 0}.b.g{background:#2a2a2a;color:#eee;border:1px solid #444}
+.chip{background:#222;border:1px solid #444;color:#ccc;border-radius:16px;padding:7px 12px;font-size:13px;margin:4px 6px 0 0}.chip.on{background:#3a1c18;border-color:#ff5a47;color:#fff}
+.card{background:#181818;border:1px solid #2c2c2c;border-radius:10px;padding:10px 12px;margin:8px 0}.card.done{border-color:#2f6b47}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.t{font-weight:600}
+.bar{height:7px;background:#2a2a2a;border-radius:4px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:#5fd38d}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:flex-end;justify-content:center;z-index:20}
+#mbox{background:#161616;border:1px solid #333;border-radius:14px 14px 0 0;padding:14px;width:100%;max-width:760px;max-height:92vh;overflow:auto}
+label{display:block;margin-top:10px;font-size:13px;color:#bbb}
+#toast{position:fixed;left:0;right:0;bottom:16px;text-align:center;z-index:30;pointer-events:none}#toast span{background:#333;border-radius:8px;padding:8px 14px}
+</style>
+</head>
+<body>
+<div id="top"><h1>CARPG editor</h1><div><button class="chip" id="mCars" onclick="E.mode('cars')">Cars</button><button class="chip" id="mTracks" onclick="E.mode('tracks')">Race tracks</button></div><div class="dim" id="prog"></div><div class="bar"><i id="pbar" style="width:0"></i></div></div>
+<div class="wrap" id="tracksWrap" style="display:none"><div class="card"><div class="dim">These are the race tracks the game knows. <b>Look up</b> finds a track's real spot on the map by its name. Check it with <b>See on map</b>, fix it by hand if it is off, then mark it right. Add any track you want. When you are done, tap <b>Save file</b> and upload <b>cf-fix.js</b> next to carpg.html. The same file holds your car numbers.</div><div style="margin-top:8px"><input id="tname" placeholder="track name to add" style="width:200px"> <button class="b" onclick="E.tAdd()">Add and look up</button></div><div><button class="b" onclick="E.tAll()">Look up every track not checked yet</button><button class="b" onclick="E.save()">Save file</button><button class="b g" onclick="E.copy()">Copy as text</button></div><div class="dim" id="tprog"></div></div><div id="tlist"></div></div>
+<div class="wrap" id="carsWrap">
+  <div class="card"><div class="dim">Pick a make, then tap an engine to type in its real numbers. Anything you leave blank keeps the game's estimate. When you are done for the day, tap <b>Save file</b> and upload <b>cf-fix.js</b> next to carpg.html. Your work is also kept on this device.</div>
+    <div style="margin-top:8px"><select id="make" onchange="E.setMake(this.value)"></select> <input id="q" placeholder="search model" oninput="E.draw()" style="width:150px"></div>
+    <div><button class="chip" id="cTodo" onclick="E.tog('todo')">Not done yet</button><button class="chip" id="cDone" onclick="E.tog('done')">Done</button></div>
+    <div><button class="b" onclick="E.save()">Save file</button><button class="b g" onclick="E.copy()">Copy as text</button><button class="b g" onclick="E.imp()">Load text</button></div>
+  </div>
+  <div id="list"></div>
+</div>
+<div id="modal" onclick="if(event.target===this)E.close()"><div id="mbox"></div></div>
+<div id="toast"></div>
+<script src="cf-cars.js"></script>
+<script src="cf-fix.js" onerror="void 0"></script>
+<script>
+const $=id=>document.getElementById(id),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=n=>Math.round(n).toLocaleString('en-US');
+/* ---------- horsepower, weight and 0 to 60 ----------
+   Every car gets an estimated horsepower (from engine size, year, turbo or supercharger, fuel) and an estimated
+   weight (from body class, year, cylinders, drive). 0 to 60 comes from weight divided by horsepower.
+   cf-fix.js, made with the CARPG car editor, replaces the estimates with real numbers one engine at a time.
+   A fix row is [first year, last year, hp, weight lb, price when new, 0 to 60 s, corner grip g]; 0 means "not set". */
+const FIXES=(typeof window!=='undefined'&&window.CF_FIX)||{};
+const fixKey=s=>s.make+'|'+s.model+'|'+s.cyl+'|'+s.L+'|'+(s.flags.includes('T')?'T':'')+(s.flags.includes('S')?'S':'')+(s.flags.includes('H')?'H':'')+(s.fuel==='D'?'D':'');
+function fixOf(s){if(!s||s.trl)return null;const a=FIXES[fixKey(s)];if(!a)return null;for(const r of a)if(s.y>=r[0]&&s.y<=r[1])return{hp:r[2],wt:r[3],msrp:r[4],z:r[5],g:r[6]};return null}
+function estHp(s){const y=Math.min(2030,Math.max(1984,s.y)),T=s.flags.includes('T'),SC=s.flags.includes('S');let per,L=s.L||1.5;
+  if(s.fuel==='D')per=Math.min(62,Math.max(30,30+(y-1984)*0.9));
+  else{per=Math.min(88,Math.max(46,46+(y-1984)*1.1));if(T)per*=1.45;else if(SC)per*=1.5}
+  if((s.cyl||0)<=2&&L<=1.4&&s.make==='Mazda')L*=2.1;   // rotary engines make far more than their size suggests
+  if(L>4.5)per*=(T||SC)?.8:.85;if(s.cls.includes('Two Seaters')&&!T&&!SC)per*=1.12;if(s.flags.includes('H'))per*=.95;
+  return Math.max(40,Math.round(per*L/5)*5)}
+function estWt(s){const c=s.cls,two=c.includes('Two Seaters'),L=s.L||1.5;let w=two?2100+200*Math.min(7,L):c.includes('Minicompact')?2600:c.includes('Subcompact')?2650:c.includes('Compact')?2900:c.includes('Midsize Cars')?3300:c.includes('Large')?3750:c.includes('Small Station')?3000:c.includes('Wagon')?3500:c.includes('Small Pickup')?3400:c.includes('Pickup')?4700:c.includes('Minivan')?4200:c.includes('Van')?4600:c.includes('Small Sport')?3700:c.includes('Standard Sport')?5000:c.includes('Sport Utility')?4300:4200;
+  w*=0.88+(Math.min(2025,Math.max(1984,s.y))-1984)*0.0047;if(!two)w+=(Math.min(12,Math.max(3,s.cyl||4))-4)*40+Math.max(-150,(L-2)*150);if(/2500|3500|F250|F350|HD/.test(s.model)&&c.includes('Pickup'))w+=900;if(/^(BMW|Mercedes-Benz|Audi|Lexus|Cadillac|Lincoln|Jaguar|Land Rover|Bentley|Rolls-Royce|Maserati|Infiniti|Volvo|Genesis)$/.test(s.make))w*=1.07;if(s.drive==='4'||s.drive==='A')w+=180;if(s.fuel==='D')w+=250;if(s.flags.includes('H'))w+=200;return Math.round(w/50)*50}
+const tallOf=s=>{const c=s.cls;return c.includes('Pickup')||c.includes('Sport Utility')||c.includes('Van')||c.includes('Special')};
+function z060(hp,wt,s){const r=wt/Math.max(30,hp);let t=0.9*Math.pow(r,0.75);if(tallOf(s))t*=1.08;if(s.trans!=='M'&&s.y<2005)t*=1.08;if((s.drive==='A'||s.drive==='4')&&r<12)t*=.94;else if(s.drive==='F'&&r<11)t*=1.05;return Math.min(30,Math.max(2.6,t))}
+const hpOf=s=>{const f=fixOf(s);return f&&f.hp?f.hp:estHp(s)};
+const wtOf=s=>{const f=fixOf(s);return f&&f.wt?f.wt:estWt(s)};
+function zeroToSixty(s){const f=fixOf(s);return f&&f.z?f.z:z060(hpOf(s),wtOf(s),s)}
+
+const ROWS=typeof CF_CARS==='string'?CF_CARS.split('\n'):CF_CARS;
+function specAt(i){const p=ROWS[i].split('|');return{y:1984+ +p[0],make:CF_MAKES[+p[1]],model:p[2],cyl:+p[3],L:+p[4],trans:p[5][0],drive:p[5][1],fuel:p[5][2],flags:p[5].slice(3),cls:CF_CLASSES[+p[6]],mpg:+p[7]}}
+/* one group = one engine in one model, across all the years and versions it was sold */
+const G={},byMake={};
+for(let i=0;i<ROWS.length;i++){const s=specAt(i),k=fixKey(s);let g=G[k];if(!g){g=G[k]={k,make:s.make,model:s.model,cyl:s.cyl,L:s.L,flags:s.flags,fuel:s.fuel,y0:s.y,y1:s.y,n:0,specs:[]};(byMake[s.make]=byMake[s.make]||[]).push(g)}g.n++;g.y0=Math.min(g.y0,s.y);g.y1=Math.max(g.y1,s.y);g.specs.push(s)}
+const KEYS=Object.keys(G),LS='carpg_fix_work';
+/* start from the uploaded cf-fix.js, then lay this device's work on top */
+let FIX={};try{Object.assign(FIX,JSON.parse(JSON.stringify(window.CF_FIX||{})))}catch(e){}
+try{const w=JSON.parse(localStorage.getItem(LS)||'null');if(w)Object.assign(FIX,w)}catch(e){}
+for(const k in FIX)if(!FIX[k]||!FIX[k].length)delete FIX[k];
+const keep=()=>{try{localStorage.setItem(LS,JSON.stringify(FIX))}catch(e){}};
+const ui={make:'',todo:false,done:false,cur:null};
+function toast(m){$('toast').innerHTML='<span>'+esc(m)+'</span>';clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').innerHTML='',2500)}
+const engName=g=>g.L+'L '+(g.cyl>2||g.make!=='Mazda'?g.cyl+'-cyl':'rotary')+(g.flags.includes('T')?' turbo':'')+(g.flags.includes('S')?' supercharged':'')+(g.flags.includes('H')?' hybrid':'')+(g.fuel==='D'?' diesel':'');
+const midSpec=g=>g.specs[Math.floor(g.specs.length/2)];
+function estLine(g){const s=midSpec(g),hp=estHp(s),wt=estWt(s);return'estimate: '+hp+' hp · '+num(wt)+' lb · 0 to 60 in '+z060(hp,wt,s).toFixed(1)+' s'}
+function fixLine(r,g){const s=midSpec(g),hp=r[2]||estHp(s),wt=r[3]||estWt(s);return r[0]+(r[1]!==r[0]?' to '+r[1]:'')+': '+(r[2]?r[2]+' hp':'hp not set')+' · '+(r[3]?num(r[3])+' lb':'weight not set')+(r[4]?' · $'+num(r[4])+' new':'')+' · 0 to 60 in '+(r[5]?r[5]:z060(hp,wt,s).toFixed(1))+' s'+(r[6]?' · grip '+r[6]+' g':'')}
+const E={
+  setMake(m){ui.make=m;E.draw();window.scrollTo(0,0)},
+  tog(k){ui[k]=!ui[k];if(ui[k])ui[k==='todo'?'done':'todo']=false;E.draw()},
+  draw(){const done=KEYS.filter(k=>FIX[k]).length;$('prog').textContent=num(done)+' of '+num(KEYS.length)+' engines done · '+num(ROWS.length)+' cars in the game';$('pbar').style.width=(done/KEYS.length*100)+'%';
+    $('cTodo').classList.toggle('on',ui.todo);$('cDone').classList.toggle('on',ui.done);
+    const q=$('q').value.trim().toLowerCase();let gs=(q&&!ui.make?KEYS.map(k=>G[k]):byMake[ui.make]||[]).filter(g=>(!q||(g.make+' '+g.model).toLowerCase().includes(q))&&(!ui.todo||!FIX[g.k])&&(!ui.done||FIX[g.k]));
+    gs.sort((a,b)=>a.make<b.make?-1:a.make>b.make?1:a.model<b.model?-1:a.model>b.model?1:a.y0-b.y0);
+    let h='<div class="dim">'+num(gs.length)+' engines'+(gs.length>200?' · showing the first 200, search to narrow it down':'')+'</div>';
+    gs.slice(0,200).forEach(g=>{const f=FIX[g.k];h+='<div class="card'+(f?' done':'')+'" onclick="E.open(\''+encodeURIComponent(g.k).replace(/'/g,'%27')+'\')"><div class="row"><span class="t">'+esc((ui.make?'':g.make+' ')+g.model)+'</span><span class="dim">'+g.y0+(g.y1!==g.y0?' to '+g.y1:'')+'</span></div><div>'+esc(engName(g))+'</div>'+(f?f.map(r=>'<div class="good">✓ '+esc(fixLine(r,g))+'</div>').join(''):'<div class="dim">'+esc(estLine(g))+'</div>')+'</div>'});
+    $('list').innerHTML=h},
+  open(ek){const g=G[decodeURIComponent(ek)];if(!g)return;ui.cur=g;const f=FIX[g.k]||[],s=midSpec(g),r=f[0]||[g.y0,g.y1,0,0,0,0,0];
+    const drives=[...new Set(g.specs.map(x=>({F:'front-wheel',R:'rear-wheel','4':'4-wheel',A:'all-wheel'}[x.drive])))].join(', '),trans=[...new Set(g.specs.map(x=>x.trans==='M'?'manual':'automatic'))].join(', '),cls=[...new Set(g.specs.map(x=>x.cls))].join(', ');
+    let h='<div class="row"><span class="t" style="font-size:17px">'+esc(g.make+' '+g.model)+'</span><span class="dim">'+g.y0+' to '+g.y1+'</span></div><div>'+esc(engName(g))+'</div><div class="dim">'+esc(cls)+' · '+esc(drives)+' drive · '+esc(trans)+' · '+g.n+' versions in the game</div><div class="dim">The game\'s '+esc(estLine(g))+'</div>';
+    if(f.length)h+='<div class="card done">'+f.map((x,i)=>'<div class="row"><span class="good">✓ '+esc(fixLine(x,g))+'</span><span><button class="chip" onclick="E.edit('+i+')">Edit</button><button class="chip" onclick="E.del('+i+')">Remove</button></span></div>').join('')+'</div>';
+    h+='<label>Years these numbers cover (split the years if the engine changed along the way)</label><input id="fy0" type="number" inputmode="numeric" value="'+r[0]+'"> to <input id="fy1" type="number" inputmode="numeric" value="'+r[1]+'">';
+    h+='<label>Horsepower</label><input id="fhp" type="number" inputmode="numeric" placeholder="'+estHp(s)+'" value="'+(r[2]||'')+'" oninput="E.live()">';
+    h+='<label>Curb weight, in pounds</label><input id="fwt" type="number" inputmode="numeric" placeholder="'+estWt(s)+'" value="'+(r[3]||'')+'" oninput="E.live()">';
+    h+='<label>Price when new, in dollars of that year (optional)</label><input id="fms" type="number" inputmode="numeric" placeholder="estimated" value="'+(r[4]||'')+'">';
+    h+='<label>0 to 60 time in seconds (optional: leave blank and the game works it out from horsepower and weight)</label><input id="fz" type="number" inputmode="decimal" step="0.1" placeholder="worked out" value="'+(r[5]||'')+'" oninput="E.live()">';
+    h+='<label>Corner grip in g (optional: about 0.25 for a van, 0.37 for a small car, 0.46 for a sports car)</label><input id="fg" type="number" inputmode="decimal" step="0.01" placeholder="by body type" value="'+(r[6]||'')+'">';
+    h+='<div id="live" class="good" style="margin-top:10px"></div><div><button class="b" onclick="E.put(0)">Save</button><button class="b" onclick="E.put(1)">Save and next</button><button class="b g" onclick="E.skip()">Skip</button><button class="b g" onclick="E.close()">Close</button></div>';
+    $('mbox').innerHTML=h;$('modal').style.display='flex';$('mbox').scrollTop=0;E.live()},
+  edit(i){const g=ui.cur,r=FIX[g.k][i];$('fy0').value=r[0];$('fy1').value=r[1];$('fhp').value=r[2]||'';$('fwt').value=r[3]||'';$('fms').value=r[4]||'';$('fz').value=r[5]||'';$('fg').value=r[6]||'';E.live()},
+  del(i){const g=ui.cur;FIX[g.k].splice(i,1);if(!FIX[g.k].length)delete FIX[g.k];keep();E.draw();E.open(encodeURIComponent(g.k))},
+  live(){const g=ui.cur;if(!g)return;const s=midSpec(g),hp=+$('fhp').value||estHp(s),wt=+$('fwt').value||estWt(s),z=+$('fz').value;$('live').textContent='In the game: '+hp+' hp · '+num(wt)+' lb · 0 to 60 in '+(z>0?z.toFixed(1):z060(hp,wt,s).toFixed(1))+' s when healthy'},
+  put(next){const g=ui.cur;if(!g)return;let y0=Math.round(+$('fy0').value)||g.y0,y1=Math.round(+$('fy1').value)||g.y1;if(y1<y0){const t=y0;y0=y1;y1=t}
+    const r=[y0,y1,Math.max(0,Math.round(+$('fhp').value)||0),Math.max(0,Math.round(+$('fwt').value)||0),Math.max(0,Math.round(+$('fms').value)||0),Math.max(0,+(+$('fz').value||0).toFixed(1)),Math.max(0,+(+$('fg').value||0).toFixed(2))];
+    if(!(r[2]||r[3]||r[4]||r[5]||r[6])){toast('Type at least one number first.');return}
+    if(r[2]&&(r[2]<20||r[2]>2000)){toast('That horsepower does not look right.');return}if(r[3]&&(r[3]<900||r[3]>12000)){toast('That weight does not look right.');return}if(r[5]&&(r[5]<1.8||r[5]>40)){toast('That 0 to 60 time does not look right.');return}if(r[6]&&(r[6]<.15||r[6]>1.3)){toast('That grip number does not look right.');return}
+    /* a new row replaces any saved row whose years it overlaps */
+    const a=(FIX[g.k]||[]).filter(x=>x[1]<y0||x[0]>y1);a.push(r);a.sort((p,q)=>p[0]-q[0]);FIX[g.k]=a;keep();E.draw();toast('Saved.');if(next)E.skip();else E.open(encodeURIComponent(g.k))},
+  skip(){if(!ui.cur)return;const g=ui.cur,list=(byMake[g.make]||[]).slice().sort((a,b)=>a.model<b.model?-1:a.model>b.model?1:a.y0-b.y0),i=list.indexOf(g);let n=null;for(let j=1;j<=list.length;j++){const c=list[(i+j)%list.length];if(!FIX[c.k]&&c!==g){n=c;break}}if(n)E.open(encodeURIComponent(n.k));else{E.close();toast('Every '+g.make+' engine is done.')}},
+  close(){$('modal').style.display='none';ui.cur=null},
+  text(){const o={};Object.keys(FIX).sort().forEach(k=>o[k]=FIX[k]);return E.text0(o)+'// Race tracks: [name, latitude, longitude, 1 if checked].\nwindow.CF_TRACKS='+JSON.stringify(TR).replace(/\],\[/g,'],\n[')+';\n'},
+  text0(o){return'// CARPG real car numbers, made with the CARPG car editor. Upload this file next to carpg.html.\n// Each row: [first year, last year, horsepower, weight lb, price when new, 0 to 60 s, corner grip g]. 0 means not set.\nwindow.CF_FIX='+JSON.stringify(o).replace(/\],"/g,'],\n"')+';\n'},
+  save(){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([E.text()],{type:'text/javascript'}));a.download='cf-fix.js';document.body.appendChild(a);a.click();a.remove();toast('Saved cf-fix.js. Upload it next to carpg.html.')}catch(e){E.copy()}},
+  copy(){$('mbox').innerHTML='<div class="t">Your file as text</div><div class="dim">Copy all of this into a file named cf-fix.js.</div><textarea id="tx" style="width:100%;height:50vh" onclick="this.select()"></textarea><div><button class="b" onclick="E.clip()">Copy</button><button class="b g" onclick="E.close()">Close</button></div>';$('tx').value=E.text();$('modal').style.display='flex'},
+  clip(){const t=$('tx');t.select();try{navigator.clipboard.writeText(t.value).then(()=>toast('Copied.'),()=>{document.execCommand('copy');toast('Copied.')})}catch(e){document.execCommand('copy');toast('Copied.')}},
+  imp(){$('mbox').innerHTML='<div class="t">Load text</div><div class="dim">Paste the contents of a cf-fix.js file. It is added on top of what is here now.</div><textarea id="tx" style="width:100%;height:40vh"></textarea><div><button class="b" onclick="E.doImp()">Load</button><button class="b g" onclick="E.close()">Cancel</button></div>';$('modal').style.display='flex'},
+  doImp(){try{const t=$('tx').value,a=t.indexOf('{'),b=t.lastIndexOf('}');try{const q=t.indexOf('CF_TRACKS=');if(q>=0){const arr=JSON.parse(t.slice(t.indexOf('[',q),t.lastIndexOf(']')+1));if(Array.isArray(arr)&&arr.length){TR=arr;keepT()}}}catch(e2){}const o=JSON.parse(t.slice(a,b+1));let n=0;for(const k in o)if(Array.isArray(o[k])&&o[k].length&&G[k]){FIX[k]=o[k];n++}keep();E.close();E.draw();toast('Loaded '+n+' engines.')}catch(e){toast('That text did not work.')}}
+};
+/* ---------- race tracks ---------- */
+const TLS='carpg_tracks_work',T0='Road America,43.8,-87.99;Mid-Ohio Sports Car Course,40.69,-82.64;Watkins Glen International,42.34,-76.93;Laguna Seca,36.58,-121.75;Road Atlanta,34.15,-83.81;Virginia International Raceway,36.57,-79.21;Sebring International Raceway,27.45,-81.35;Daytona International Speedway,29.19,-81.07;Circuit of the Americas,30.13,-97.64;Barber Motorsports Park,33.53,-86.62;Lime Rock Park,41.93,-73.38;Sonoma Raceway,38.16,-122.45;Willow Springs,34.87,-118.26;GingerMan Raceway,42.41,-86.14;Grattan Raceway,43.1,-85.38;Waterford Hills,42.71,-83.39;Michigan International Speedway,42.07,-84.24;Indianapolis Motor Speedway,39.8,-86.23;Brainerd International Raceway,46.42,-94.27;Portland International Raceway,45.6,-122.69;Pacific Raceways,47.32,-122.14;Thunderhill Raceway,39.54,-122.33;Buttonwillow Raceway,35.49,-119.54;NOLA Motorsports Park,29.88,-90.2;Hallett Motor Racing Circuit,36.22,-96.59;MSR Houston,29.28,-95.42;Summit Point,39.24,-77.97;New Jersey Motorsports Park,39.36,-75.07;Pocono Raceway,41.06,-75.51;Charlotte Motor Speedway,35.35,-80.68;Heartland Motorsports Park,38.93,-95.68;World Wide Technology Raceway,38.65,-90.14;Autobahn Country Club,41.45,-88.13;Blackhawk Farms,42.49,-89.12;Utah Motorsports Campus,40.58,-112.38;Las Vegas Motor Speedway,36.27,-115.01;Homestead-Miami Speedway,25.45,-80.41;Roebling Road,32.17,-81.32;Carolina Motorsports Park,34.49,-80.6;Pittsburgh International Race Complex,40.85,-80.34;Nelson Ledges,41.31,-81.01;Thompson Speedway,41.98,-71.83;New Hampshire Motor Speedway,43.36,-71.46;Palmer Motorsports Park,42.19,-72.3;High Plains Raceway,39.73,-103.9;Canadian Tire Motorsport Park,44.05,-78.68';
+let TR=null;try{TR=JSON.parse(localStorage.getItem(TLS)||'null')}catch(e){}
+if(!Array.isArray(TR)||!TR.length){TR=Array.isArray(window.CF_TRACKS)&&window.CF_TRACKS.length?JSON.parse(JSON.stringify(window.CF_TRACKS)):T0.split(';').map(x=>{const a=x.split(',');return[a[0],+a[1],+a[2],0]})}
+const keepT=()=>{try{localStorage.setItem(TLS,JSON.stringify(TR))}catch(e){}};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function geo(name){const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=4&q='+encodeURIComponent(name));const j=await r.json();return(j||[]).map(x=>({n:x.display_name,lat:+(+x.lat).toFixed(4),lng:+(+x.lon).toFixed(4)}))}
+let tBusy=false;
+Object.assign(E,{
+  mode(m){ui.mode=m;$('carsWrap').style.display=m==='tracks'?'none':'';$('tracksWrap').style.display=m==='tracks'?'':'none';$('mCars').classList.toggle('on',m!=='tracks');$('mTracks').classList.toggle('on',m==='tracks');if(m==='tracks')E.tDraw()},
+  tDraw(){const done=TR.filter(t=>t[3]).length;$('tprog').textContent=done+' of '+TR.length+' tracks checked.';
+    $('tlist').innerHTML=TR.map((t,i)=>'<div class="card'+(t[3]?' done':'')+'"><div class="row"><span class="t">'+(t[3]?'✓ ':'')+esc(t[0])+'</span><span class="dim">'+t[1]+', '+t[2]+'</span></div><div><button class="chip" onclick="E.tLook('+i+')">Look up</button><a class="chip" style="text-decoration:none;display:inline-block" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat='+t[1]+'&mlon='+t[2]+'#map=15/'+t[1]+'/'+t[2]+'">See on map</a><button class="chip" onclick="E.tEdit('+i+')">Fix by hand</button><button class="chip" onclick="E.tOk('+i+')">'+(t[3]?'Mark not checked':'Mark as right')+'</button><button class="chip" onclick="E.tDel('+i+')">Remove</button></div></div>').join('')},
+  async tLook(i){const t=TR[i];if(!t||tBusy)return;tBusy=true;toast('Looking up '+t[0]+'…');let res=[];try{res=await geo(t[0])}catch(e){tBusy=false;toast('The map service did not answer. Try again in a minute.');return}tBusy=false;
+    if(!res.length){toast('Nothing found under that name. Try Fix by hand.');return}
+    $('mbox').innerHTML='<div class="t">'+esc(t[0])+'</div><div class="dim">Now: '+t[1]+', '+t[2]+'. Pick the right match.</div>'+res.map((r,j)=>'<div class="card"><div>'+esc(r.n)+'</div><div class="dim">'+r.lat+', '+r.lng+'</div><button class="b" onclick="E.tUse('+i+','+r.lat+','+r.lng+')">Use this one</button></div>').join('')+'<button class="b g" onclick="E.close()">Cancel</button>';$('modal').style.display='flex'},
+  tUse(i,la,lo){TR[i][1]=la;TR[i][2]=lo;TR[i][3]=1;keepT();E.close();E.tDraw();toast('Saved.')},
+  tEdit(i){const t=TR[i];$('mbox').innerHTML='<div class="t">'+esc(t[0])+'</div><label>Name<input id="tn" value="'+esc(t[0])+'" style="width:100%"></label><label>Latitude (the first number, like 43.80)<input id="tla" type="number" step="any" value="'+t[1]+'"></label><label>Longitude (the second number, like -87.99)<input id="tlo" type="number" step="any" value="'+t[2]+'"></label><div><button class="b" onclick="E.tPut('+i+')">Save</button><button class="b g" onclick="E.close()">Cancel</button></div>';$('modal').style.display='flex'},
+  tPut(i){const n=$('tn').value.trim().replace(/[;\[\]"]/g,''),la=+$('tla').value,lo=+$('tlo').value;if(!n||!(Math.abs(la)<=90)||!(Math.abs(lo)<=180)||(!la&&!lo)){toast('Those numbers do not look right.');return}TR[i]=[n,+la.toFixed(4),+lo.toFixed(4),1];keepT();E.close();E.tDraw();toast('Saved.')},
+  tOk(i){TR[i][3]=TR[i][3]?0:1;keepT();E.tDraw()},
+  tDel(i){if(!confirm('Remove '+TR[i][0]+'?'))return;TR.splice(i,1);keepT();E.tDraw()},
+  async tAdd(){const n=$('tname').value.trim().replace(/[;\[\]"]/g,'');if(n.length<3){toast('Type the track name first.');return}TR.unshift([n,0,0,0]);keepT();$('tname').value='';E.tDraw();E.tLook(0)},
+  async tAll(){if(tBusy)return;const todo=TR.filter(t=>!t[3]);let ok=0,miss=0;for(const t of todo){$('tprog').textContent='Looking up '+t[0]+'… ('+(ok+miss+1)+' of '+todo.length+')';try{const r=await geo(t[0]);if(r.length){t[1]=r[0].lat;t[2]=r[0].lng;t[3]=1;ok++}else miss++}catch(e){miss++}keepT();await wait(1200)}E.tDraw();toast(ok+' found, '+miss+' not found.')}
+});
+window.E=E;
+const makes=Object.keys(byMake).sort();ui.make=makes.includes('Ford')?'Ford':makes[0];
+$('make').innerHTML='<option value="">All makes (search)</option>'+makes.map(m=>'<option'+(m===ui.make?' selected':'')+'>'+esc(m)+'</option>').join('');
+E.draw();E.mode('cars');
+</script>
+</body>
+</html>
