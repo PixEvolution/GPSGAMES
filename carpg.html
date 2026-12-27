@@ -41,6 +41,8 @@ ul.obs{margin:6px 0;padding-left:18px}ul.obs li{margin:4px 0}
 #toast div{background:#2a2a2a;border:1px solid #555;border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:13.5px}
 .leaflet-container{background:#222}
 .lc{display:flex;gap:10px;align-items:center}.thumb{width:52px;height:52px;border-radius:10px;background:#262626;display:flex;align-items:center;justify-content:center;font-size:28px;flex:none}
+button{touch-action:manipulation}
+.you{position:absolute;left:-26px;top:-26px;width:52px;height:52px;border-radius:50%;background:radial-gradient(circle,rgba(255,179,71,.75) 0,rgba(255,179,71,.4) 45%,rgba(255,179,71,0) 70%)}
 .chip{background:#222;border:1px solid #444;color:#ccc;border-radius:16px;padding:8px 13px;font-size:13px;margin:0 6px 6px 0}
 #cash{cursor:pointer}.chip.on{background:#3a1c18;border-color:#ff5a47;color:#fff}
 .card{transition:background .15s}.card[onclick]:active{background:#262626}
@@ -78,11 +80,12 @@ ul.obs{margin:6px 0;padding-left:18px}ul.obs li{margin:4px 0}
 <script src="cf-hills.js" onerror="void 0"></script>
 <script src="cf-art.js" onerror="void 0"></script>
 <script src="cf-sound.js" onerror="void 0"></script>
+<script src="cf-traffic.js" onerror="void 0"></script>
 <script src="cf-fix.js" onerror="void 0"></script>
 
 <script>
 /* CARPG — Redline Digital. Engine file. Car table lives in cf-cars.js. */
-const CF_VERSION='3.7.0';
+const CF_VERSION='3.8.0';
 const MIN=60000, HOUR=3600000, DAY=86400000, MI=1609.34;
 const REAL_Y=new Date().getFullYear();
 const START_CASH=3000, GAS_PRICE=3.30, TAX=0.06, TITLE_FEE=15;
@@ -111,7 +114,7 @@ function clock(t){const d=new Date(t),n=new Date(NOW());const tm=d.toLocaleTimeS
 function ago(t){const d=NOW()-t;if(d<HOUR)return Math.max(1,Math.round(d/MIN))+' min ago';if(d<48*HOUR)return Math.round(d/HOUR)+' hr ago';return Math.round(d/DAY)+' days ago'}
 
 /* ---------- the add-on files: real world, drawings, sound. The game still runs if one is missing. ---------- */
-const WORLD=window.CFW||null,ART=window.CFA||null,SND=window.CFS||null,HILLS=window.CFH||null,GAS=window.CFGAS||null,LANE=window.CFLANE||null;
+const WORLD=window.CFW||null,ART=window.CFA||null,SND=window.CFS||null,HILLS=window.CFH||null,GAS=window.CFGAS||null,LANE=window.CFLANE||null,TRAF=window.CFT||null;
 const snd=k=>{if(SND&&!skipping)SND.play(k)};let skipping=0;
 const carArt=(o,w,opt)=>ART?ART.side(o,w,opt):carIcon(o.spec||o);
 /* rust and dents are drawn from what you can tell, never from what the game knows. Your own cars and cars you walked around
@@ -258,20 +261,24 @@ const wearDown=(hp,mi)=>Math.max(Math.min(hp,WEAR_FLOOR),hp-mi/WEAR_MILES);
    a flat about once per 60,000. Going over the speed limit raises the crash odds. Each save has its own hidden luck.
    Speeding tickets come from cops on the road: 1% chance per mph over the limit for each cop you pass. */
 const MINOR=['It started running hot. You pulled over and let it cool down.','The battery light came on. You stopped and cleaned the terminals.','A belt started squealing. You stopped to look at it.','It stalled at a light and took a while to restart.','A warning light came on. You pulled over to check it.','It started shaking at speed. You stopped and found a loose lug nut.'];
-function planDrive(car,mi,t0,baseMs,over,trl,rough,hill){over=over||0;const hw=HILLS?HILLS.work(hill):0,hs=HILLS?HILLS.steep(hill):0,sl=WX[weather(t0)].g<.7;let hp=car.hp,thp=trl?trl.hp:0,done=0;const ev=[],month=new Date(t0).getMonth();
-  for(let n=0;n<300;n++){const left=mi-done,mbf=milesBetweenFailures(hp)/strainOf(car)/Math.min(3,1+1.5*hw);
+/* Trouble on the road is decided once, when you leave, from one number (sd). Working the drive out again, for a new speed,
+   gives the same trouble in the same places. Only crashes depend on speed: more of them count the further over you go.
+   from and hit are for working it out again: crashes behind you only count if they really happened. */
+function planDrive(car,mi,t0,baseMs,over,trl,rough,hill,sd,from,hit){over=clamp(over||0,0,60);sd=sd||String(Math.random());from=from||0;const hw=HILLS?HILLS.work(hill):0,hs=HILLS?HILLS.steep(hill):0,sl=WX[weather(t0)].g<.7;let hp=car.hp,thp=trl?trl.hp:0,done=0;const ev=[],month=new Date(t0).getMonth();
+  for(let n=0;n<300;n++){const rnd=srand(sd+'|'+n),R=(a,b)=>a+rnd()*(b-a),pick=a=>a[Math.floor(rnd()*a.length)],left=mi-done,mbf=milesBetweenFailures(hp)/strainOf(car)/Math.min(3,1+1.5*hw);
     const hr=new Date(t0+baseMs*(done/mi)).getHours(),night=darkAt(t0+baseMs*(done/mi),car.loc,hr);
-    const r={major:1/mbf,minor:2.5/mbf,crash:S.risk*(1+over/15)*WX[weather(t0)].cr*(1+(sl?1:.25)*hs)/300000,deer:(night?3:1)*(month>=9?2:1)/1500000,flat:(hp<40?2:1)*(1+4*(rough||0))/60000,trl:trl?0.8/milesBetweenFailures(thp):0};
-    const tot=r.major+r.minor+r.crash+r.deer+r.flat+r.trl;const x=-Math.log(1-Math.random())/tot;if(x>=left)break;
-    done+=x;let k=Math.random()*tot,type='flat';for(const t in r){k-=r[t];if(k<=0){type=t;break}}
-    const e={f:done/mi,type,ms:0,loss:0,cost:0,strand:0};
+    const r={major:1/mbf,minor:2.5/mbf,crash:S.risk*5*WX[weather(t0)].cr*(1+(sl?1:.25)*hs)/300000,deer:(night?3:1)*(month>=9?2:1)/1500000,flat:(hp<40?2:1)*(1+4*(rough||0))/60000,trl:trl?0.8/milesBetweenFailures(thp):0};
+    const tot=r.major+r.minor+r.crash+r.deer+r.flat+r.trl;const x=-Math.log(1-rnd())/tot;if(x>=left)break;
+    done+=x;let k=rnd()*tot,type='flat';for(const t in r){k-=r[t];if(k<=0){type=t;break}}
+    if(type==='crash'){const no=rnd()*5>1+over/15;if(done/mi<=from?!(hit&&hit.includes(n)):no)continue}
+    const e={n,f:done/mi,type,ms:0,loss:0,cost:0,strand:0};
     if(type==='minor'){e.label=pick(MINOR);e.ms=R(8,40)*MIN;e.loss=R(0,2)}
-    else if(type==='major'){e.loss=R(5,30);e.strand=Math.random()<(e.loss>15?.7:.45)?1:0;e.ms=R(20,60)*MIN;e.label=e.strand?'Something failed and it will not restart.':'Something failed on the road. You got it going again.'}
-    else if(type==='crash'){const s=Math.random();if(s<.6){e.loss=R(5,15);e.ms=R(30,90)*MIN;e.label='A fender bender. Nobody was hurt and it still drives.'}else if(s<.9){e.loss=R(15,40);e.capLoss=R(5,15);e.strand=1;e.label='A crash. Nobody was hurt, but it cannot be driven.'}else{e.wreck=1;e.strand=1;e.label='A bad crash. You walked away. The car is wrecked.'}}
-    else if(type==='deer'){e.loss=R(5,30);e.capLoss=R(0,8);e.strand=Math.random()<.4?1:0;e.ms=R(20,60)*MIN;e.label='A deer ran out and you hit it.'+(e.strand?' It cannot be driven.':' It still drives.')}
-    else if(type==='trl'){e.trl=1;if(Math.random()<.3){e.loss=R(8,25);e.strand=1;e.label='A wheel bearing on the trailer let go. The trailer cannot roll.'}else{e.loss=R(1,6);e.ms=R(25,60)*MIN;e.cost=dol(R(40,160));e.label='A trailer tire blew. You changed it on the shoulder.'}thp=Math.max(1,thp-e.loss)}
+    else if(type==='major'){e.loss=R(5,30);e.strand=rnd()<(e.loss>15?.7:.45)?1:0;e.ms=R(20,60)*MIN;e.label=e.strand?'Something failed and it will not restart.':'Something failed on the road. You got it going again.'}
+    else if(type==='crash'){const s=rnd();if(s<.6){e.loss=R(5,15);e.ms=R(30,90)*MIN;e.label='A fender bender. Nobody was hurt and it still drives.'}else if(s<.9){e.loss=R(15,40);e.capLoss=R(5,15);e.strand=1;e.label='A crash. Nobody was hurt, but it cannot be driven.'}else{e.wreck=1;e.strand=1;e.label='A bad crash. You walked away. The car is wrecked.'}}
+    else if(type==='deer'){e.loss=R(5,30);e.capLoss=R(0,8);e.strand=rnd()<.4?1:0;e.ms=R(20,60)*MIN;e.label='A deer ran out and you hit it.'+(e.strand?' It cannot be driven.':' It still drives.')}
+    else if(type==='trl'){e.trl=1;if(rnd()<.3){e.loss=R(8,25);e.strand=1;e.label='A wheel bearing on the trailer let go. The trailer cannot roll.'}else{e.loss=R(1,6);e.ms=R(25,60)*MIN;e.cost=dol(R(40,160));e.label='A trailer tire blew. You changed it on the shoulder.'}thp=Math.max(1,thp-e.loss)}
     else{e.ms=R(20,45)*MIN;e.cost=dol(R(25,180));e.label='Flat tire. You put the spare on and got the tire fixed.'}
-    if(!e.trl)hp=e.wreck?3:Math.max(1,hp-e.loss);ev.push(e);if(e.strand)break}
+    if(!e.trl)hp=e.wreck?3:Math.max(1,hp-e.loss);ev.push(e);if(e.strand&&e.f>from)break}
   return ev}
 function applyEvent(car,e){if(e.trl||e.fill||!(e.type==='crash'||e.type==='deer'||e.wreck)){applyEvent0(car,e);return}
   const v0=valueAt(car,car.hp,0);applyEvent0(car,e);const lost=v0-valueAt(car,car.hp,0);if(e.type==='crash'&&Math.random()<.6)addPts(3,'an at-fault crash');
@@ -615,17 +622,30 @@ function placeSigns(co,dist,nodes,jn){const q=Math.PI/180,la0=co[0][1],kx=111320
     for(let i=found.length-1;i>=0;i--){const g=found[i];if(g.k!=='s')continue;const at=g.f*tot,ahead=jf.some(a=>a-at>1&&a-at<45),behind=jf.some(a=>at-a>1&&at-a<45);if(behind&&!ahead)found.splice(i,1)}}
   found.sort((a,b)=>a.f-b.f);const out=[];for(const g of found){if(g.f<0.003||g.f>0.997)continue;const l=out[out.length-1];if(l&&(g.f-l.f)*dist<40){if(g.k==='l')l.k='l';continue}out.push(g)}
   return out.map(g=>[+g.f.toFixed(6),g.k,g.k==='l'?(Math.random()<.45?Math.round(R(5,45)*1000):0):2500,+g.lat.toFixed(5),+g.lng.toFixed(5)])}
+/* the names of the roads on a route: [end of the stretch, name, 1 freeway or 2 ferry] */
+function roadNames(steps){const out=[];let d=0,tot=0;const cl=x=>String(x||'').replace(/[<>]/g,'').trim();for(const s of steps||[])tot+=s.distance||0;if(!(tot>0))return null;
+  for(const s of steps){if(!(s.distance>0))continue;d+=s.distance;const nm=cl(s.name),ref=cl(s.ref).split(';').map(x=>x.trim()).filter(Boolean).slice(0,2).join(' / '),x=s.intersections||[],fw=x.length&&x.filter(i=>i.classes&&i.classes.includes('motorway')).length*2>=x.length,ferry=s.mode==='ferry';
+    let n=fw?ref||nm:nm&&ref&&nm!==ref?nm+' ('+ref+')':nm||ref;if(!n&&/ramp/.test(s.maneuver&&s.maneuver.type||'')){const to=cl(s.destinations).split(/[:,]/)[0].trim();n=to?'Ramp to '+to:'Ramp'}if(ferry)n=nm?'Ferry: '+nm:'Ferry';n=n.slice(0,70);
+    const k=ferry?2:fw?1:0,l=out[out.length-1],e=+Math.min(1,d/tot).toFixed(6);if(l&&(s.distance<15||(l[1]===n&&(l[2]||0)===k)))l[0]=e;else out.push(k?[e,n,k]:[e,n])}
+  if(out.length)out[out.length-1][0]=1;return out.length?out:null}
+const roadOn=(L,f)=>{const r=L.roads;if(!r)return null;for(const x of r)if(f<=x[0])return x;return r[r.length-1]};
+/* how built-up the land along a route is, 1 for a big city down to .15 for open country: [end of the stretch, share] */
+const _twC=new WeakMap();
+function placeW(lat,lng){let w=S.towns?.15:.4;const p={lat,lng};for(const list of[S.towns,S.farTowns,CITIES]){if(!list)continue;for(const t of list){if(Math.abs(t.lat-lat)>.2)continue;const d=hav(p,t),big=t.big||list===CITIES;let x=0;if(big)x=d<9000?1:d<20000?.75:0;else if(t.w>=8)x=d<5000?.9:d<10000?.55:0;else if(t.w>1)x=d<3500?.6:0;else x=d<1500?.35:0;if(x>w)w=x}}return w}
+function townRuns(pts,dist){let o=_twC.get(pts);if(o)return o;o=[];const n=Math.min(150,Math.max(1,Math.ceil(dist/500))),c=cumOf(pts),tot=c[c.length-1];for(let i=0;i<n;i++){const p=atM(pts,c,(i+.5)/n*tot),w=placeW(p[0],p[1]),l=o[o.length-1],e=+((i+1)/n).toFixed(6);if(l&&l[1]===w)l[0]=e;else o.push([e,w])}_twC.set(pts,o);return o}
+const townAt=(L,f)=>{for(const x of L.town||[])if(f<=x[0])return x[1];return .4};
 async function route(a,b){
   try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),20000);const long=hav(a,b)>150000;
-    const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+a.lng+','+a.lat+';'+b.lng+','+b.lat+'?overview='+(long?'simplified':'full&annotations=speed,distance')+'&geometries=geojson',{signal:ctl.signal});clearTimeout(tm);
-    const j=await r.json();if(j.code!=='Ok'||!j.routes.length)throw 0;const rt=j.routes[0],co=rt.geometry.coordinates;
+    const u='https://router.project-osrm.org/route/v1/driving/'+a.lng+','+a.lat+';'+b.lng+','+b.lat+'?overview='+(long?'simplified':'full&annotations=speed,distance')+'&geometries=geojson',get=async x=>{const r=await fetch(x,{signal:ctl.signal}),j=await r.json();if(j.code!=='Ok'||!j.routes.length)throw 0;return j};
+    /* steps carry the road names. If that bigger answer fails, ask again without them */
+    let j;try{try{j=await get(u+'&steps=true')}catch(e){if(ctl.signal.aborted)throw e;j=await get(u)}}finally{clearTimeout(tm)}const rt=j.routes[0],co=rt.geometry.coordinates;
     const pts=thin(co.map(c=>[+c[1].toFixed(5),+c[0].toFixed(5)]),long?600:500);if(pts.length<2)throw 0;
     const dist=Math.max(50,rt.distance),dur=Math.max(30,rt.duration)*1000;let info=null;const hp=HILLS?HILLS.profile(co,dist).catch(()=>null):null;
     try{const an=rt.legs&&rt.legs[0]&&rt.legs[0].annotation;if(an&&an.distance&&an.speed)info=roadInfo(co,an)}catch(e){}
-    if(!info)info={runs:[[1,limitOf(dist/(dur/1000))]],turns:[]};
-    let sigs=[];if(!long&&dist<100000&&co.length<=1500){const sf=WORLD?WORLD.surface(co,dist).catch(()=>[]):[];try{sigs=await roadSigns(co,dist)}catch(e){}const sv=await sf;if(sv.length)info.runs=WORLD.splitRuns(info.runs,sv)}
+    if(!info)info={runs:[[1,limitOf(dist/(dur/1000))]],turns:[]};let roads=null,one=[];try{roads=roadNames(rt.legs[0].steps)}catch(e){}
+    let sigs=[];if(!long&&dist<100000&&co.length<=1500){const sf=WORLD?WORLD.surface(co,dist).catch(()=>[]):[];try{sigs=await roadSigns(co,dist)}catch(e){}const sv=await sf;if(sv.length)info.runs=WORLD.splitRuns(info.runs,sv);one=sv.one||[]}
     else{const endM=4800;for(const side of [0,1])for(let m=500;m<endM&&m<dist/3;m+=R(500,1100)){const f=side?1-m/dist:m/dist,p=legPos(pts,f),lt=Math.random()<.5;sigs.push([+f.toFixed(6),lt?'l':'s',lt?(Math.random()<.45?Math.round(R(5,45)*1000):0):2500,+p.lat.toFixed(5),+p.lng.toFixed(5)])}sigs.sort((a,b)=>a[0]-b[0])}
-    const hv=await hp;return Object.assign({pts,dist,dur,real:true,runs:info.runs,turns:info.turns,sigs},hv||{})
+    const hv=await hp;return Object.assign({pts,dist,dur,real:true,runs:info.runs,turns:info.turns,sigs},roads?{roads}:{},one.length?{one}:{},hv||{})
   }catch(e){const d=Math.max(50,hav(a,b)*1.35);return{pts:[[a.lat,a.lng],[b.lat,b.lng]],dist:d,dur:d/(50*MPH)*1000,real:false,runs:[[1,50]],turns:[],sigs:[]}}}
 /* time along a route: cruise at the limit plus "over", slow for turns, and take time to get back up to speed.
    Returns checkpoints [fraction of the route, milliseconds of driving]. */
@@ -633,9 +653,10 @@ const turnSpeed=(radius,grip)=>Math.sqrt(9.81*Math.max(0.002,grip)*radius);   //
 function buildSched(L,over,a,f0,tStart,v0,grip,pull){const D=L.dist,out=[[f0,Math.round(tStart)]];let t=tStart,v=v0||0,f=f0;a=Math.max(0.05,a);grip=grip||0.34;
   const pois=(L.turns||[]).filter(x=>x[0]>f0+1e-9&&x[0]<1).map(x=>[x[0],turnSpeed(x[1],grip),0]);
   (L.sigs||[]).forEach(g=>{if(g[0]>f0+1e-9&&g[0]<1&&g[2]>0)pois.push([g[0],0,g[2]])});pois.sort((p,q)=>p[0]-q[0]);pois.push([1,0,0]);
-  const flat=L.runs&&L.runs.length?L.runs:[[1,50]],hl=HILLS&&L.hill&&pull,runs=hl?HILLS.merge(flat,L.hill):flat,a0=a,caps={};let ri=0;
+  const flat=L.runs&&L.runs.length?L.runs:[[1,50]],hl=HILLS&&L.hill&&pull,runs=hl?HILLS.merge(flat,L.hill):flat,a0=a,caps={},tw=L.town||[[1,.4]],t00=NOW()-tStart;let ri=0,ti=0;
   for(const po of pois){const pf=po[0],pv=po[1];
-    for(let g=0;g<5000&&f<pf-1e-12;g++){while(ri<runs.length-1&&runs[ri][0]<=f+1e-12)ri++;const fe=runs[ri][0]>f+1e-12?Math.min(pf,runs[ri][0]):pf,len=(fe-f)*D,gr=hl?runs[ri][3]:0,vc=Math.min((runs[ri][1]+over)*roadSlow(runs[ri][1]),surfCap(runs[ri]),gr>1?(caps[gr]||(caps[gr]=HILLS.climbMph(pull,gr,HILLS.elevAt(L.el,f)))):999)*MPH;if(hl)a=clamp(a0-9.81*gr/100,a0*.3,a0*1.25);
+    for(let g=0;g<5000&&f<pf-1e-12;g++){while(ri<runs.length-1&&runs[ri][0]<=f+1e-12)ri++;while(ti<tw.length-1&&tw[ti][0]<=f+1e-12)ti++;
+      const fe=Math.min(runs[ri][0]>f+1e-12?Math.min(pf,runs[ri][0]):pf,tw[ti][0]>f+1e-12?tw[ti][0]:1,f+16000/D),len=(fe-f)*D,gr=hl?runs[ri][3]:0,vc=Math.min((runs[ri][1]+over)*roadSlow(runs[ri][1],tw[ti][1],t00+t,runs[ri][2]),surfCap(runs[ri]),gr>1?(caps[gr]||(caps[gr]=HILLS.climbMph(pull,gr,HILLS.elevAt(L.el,f)))):999)*MPH;if(hl)a=clamp(a0-9.81*gr/100,a0*.3,a0*1.25);
       if(len>0){if(vc>v){const need=(vc*vc-v*v)/(2*a);if(need>len){const vr=Math.sqrt(v*v+2*a*len);t+=(vr-v)/a*1000;v=vr}else{if(vc-v>6)for(let j=1;j<8;j++){const vj=v+(vc-v)*j/7;out.push([+(f+(vj*vj-v*v)/(2*a)/D).toFixed(6),Math.round(t+(vj-v)/a*1000)])}t+=(len/vc+(vc-v)*(vc-v)/(2*a*vc))*1000;v=vc}}else{v=vc;t+=len/vc*1000}}
       f=fe;out.push([+f.toFixed(6),Math.round(t)])}
     if(v>pv){t+=(v-pv)*(v-pv)/(8*Math.max(v,1))*1000;out[out.length-1][1]=Math.round(t)}v=Math.min(v,pv);
@@ -682,7 +703,7 @@ function baseGrip(s){const fx=fixOf(s);if(fx&&fx.g)return fx.g;const c=s.cls;let
 /* health cuts grip in a straight line, so turn speed falls with the square root of health: 71% at 50 health, half at 25, zero at 0 */
 const gripOf=car=>baseGrip(car.spec)*gripMult(car)*clamp(car.hp,0,100)/100;
 const TAXI_GRIP=0.34;
-function legOf(r,over,a,keepTurns,grip,pull){const L={pts:r.pts,runs:r.runs,dist:r.dist,mi:miles(r.dist),turns:r.turns};if(r.sigs&&r.sigs.length)L.sigs=r.sigs;if(r.hill){L.hill=r.hill;L.el=r.el;L.up=r.up;L.down=r.down}L.sched=buildSched(L,over,a,0,0,0,grip,pull);L.dur=L.sched[L.sched.length-1][1];if(!keepTurns)delete L.turns;return L}
+function legOf(r,over,a,keepTurns,grip,pull){const L={pts:r.pts,runs:r.runs,dist:r.dist,mi:miles(r.dist),turns:r.turns};if(r.sigs&&r.sigs.length)L.sigs=r.sigs;if(r.hill){L.hill=r.hill;L.el=r.el;L.up=r.up;L.down=r.down}if(r.roads)L.roads=r.roads;if(r.one)L.one=r.one;L.town=townRuns(r.pts,r.dist);L.sched=buildSched(L,over,a,0,0,0,grip,pull);L.dur=L.sched[L.sched.length-1][1];if(!keepTurns)delete L.turns;return L}
 function legPos(pts,frac){frac=clamp(frac,0,1);let tot=0;const seg=[];for(let i=1;i<pts.length;i++){const d=hav({lat:pts[i-1][0],lng:pts[i-1][1]},{lat:pts[i][0],lng:pts[i][1]});seg.push(d);tot+=d}let want=tot*frac;for(let i=0;i<seg.length;i++){if(want<=seg[i]||i===seg.length-1){const f=seg[i]?clamp(want/seg[i],0,1):0;return{lat:pts[i][0]+(pts[i+1][0]-pts[i][0])*f,lng:pts[i][1]+(pts[i+1][1]-pts[i][1])*f,i}}want-=seg[i]}return{lat:pts[0][0],lng:pts[0][1],i:0}}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 
@@ -704,7 +725,7 @@ const hilly=L=>!!(HILLS&&L.el&&(L.up||0)+(L.down||0)>=20);
 const climbRow=b=>hilly(b)?'<div class="row"><span>Hills</span><span>'+HILLS.ft(b.up)+' ft up · '+HILLS.ft(b.down)+' ft down</span></div>'+HILLS.draw(b.el):'';
 async function quoteWalk(kind,id){if(busy||S.trip)return;const to=destPoint(kind,id);if(!to)return;busy=true;modal('<p>Working out the walk…</p>');const b=await route({lat:S.loc.lat,lng:S.loc.lng},to);busy=false;const dur=b.dist/1.34*1000+(b.up||0)/600*HOUR;
   modal('<h2>Walk to '+esc(destName(kind,id))+'</h2><div class="card"><div class="row"><span>Cost</span><span class="price">Free</span></div><div class="row"><span>Distance</span><span>'+miTxt(b.dist)+'</span></div><div class="row"><span>Time on foot</span><span>'+durTxt(dur)+'</span></div>'+climbRow(b)+'</div>'+(b.real?'':notReal)+'<button class="b" id="qok">Start walking</button><button class="b g" onclick="G.close()">Cancel</button>');
-  $('qok').onclick=()=>{if(S.trip)return;const t=NOW();S.trip={mode:'walk',destKind:kind,destId:id,legs:[{pts:b.pts,t0:t,t1:t+dur,mi:miles(b.dist)}]};ui.pt=null;holdFor(kind,id,t+dur);log('Walking to '+destName(kind,id)+'.');G.close();G.tab('map');followOn();save()}}
+  $('qok').onclick=()=>{if(S.trip)return;const t=NOW();S.trip={mode:'walk',destKind:kind,destId:id,legs:[Object.assign({pts:b.pts,t0:t,t1:t+dur,mi:miles(b.dist)},b.roads?{roads:b.roads}:{})]};ui.pt=null;holdFor(kind,id,t+dur);log('Walking to '+destName(kind,id)+'.');G.close();G.tab('map');followOn();save()}}
 function copTime(tr,f){const L=tr.legs[0];let acc=0;for(const s of L.stops)if(s.f<f)acc+=s.ms;return L.t0+schedTime(L,f)+acc}
 function refreshTimes(tr){const L=tr.legs[0];L.stops.sort((a,b)=>a.f-b.f);for(let i=tr.evi;i<tr.ev.length;i++)tr.ev[i].at=copTime(tr,tr.ev[i].f);L.t1=copTime(tr,tr.endF)}
 /* Police sit at spots that are the same for everyone and change every two hours. Drive the same road twice in that
@@ -713,26 +734,33 @@ function placeCops(L,mi,f0){const out=[],seen={},hb=Math.floor(NOW()/(2*HOUR)),s
   for(let i=0;i<=steps;i++){const f=f0+(1-f0)*(i+.5)/(steps+1),p=legPos(L.pts,f),cell=Math.round(p.lat*100)+','+Math.round(p.lng*100);if(seen[cell])continue;seen[cell]=1;const r=srand('cop'+cell+'|'+hb);if(r()<.035&&out.length<40){const q=offset(p,18,r()*360);out.push({f:+f.toFixed(6),lat:+q.lat.toFixed(5),lng:+q.lng.toFixed(5),done:0})}}
   return out.sort((a,b)=>a.f-b.f)}
 function beginDrive(car,r,kind,id,job){const t=NOW(),mi=miles(r.dist),L0=legOf(r,S.over,accelR(car),true,gripR(car),pullOf(car));
-  let ev=planDrive(car,mi,t,L0.dur,S.over,car.hitch?carById(car.hitch):null,roughOf(L0),L0.hill),last=ev[ev.length-1],endF=last&&last.strand?last.f:1,outGas=0;
+  const sd=Math.random().toString(36).slice(2,10),trl0=car.hitch?carById(car.hitch):null;let ev=planDrive(car,mi,t,L0.dur,S.over,car.hitch?carById(car.hitch):null,roughOf(L0),L0.hill,sd),last=ev[ev.length-1],endF=last&&last.strand?last.f:1,outGas=0;
   const gpm=tripGpm(car,L0,S.over,0),fuel0=fuelOf(car);
   {const skip=job&&job.stage==='toFuel'&&fuel0>=gpm*mi,fl=!skip&&(job||S.cash>=5)?planFills(car,gpm,mi,0,fuel0,r.stn).filter(e=>e.f<endF):[];
     if(fl.length)ev=ev.concat(fl).sort((p,q)=>p.f-q.f);else if(!job){const outF=fuel0/(gpm*mi);if(outF<endF){endF=Math.max(0.002,outF);outGas=1;ev=ev.filter(e=>e.f<endF)}}}
   if(job&&S.shift&&S.shift.type==='long'&&job.stage==='toDrop'){const ws=planWeigh(car,mi,0).filter(e=>e.f<endF);if(ws.length)ev=ev.concat(ws).sort((p,q)=>p.f-q.f)}
-  L0.t0=t;L0.stops=ev.filter(e=>e.ms&&!e.strand).map(e=>({f:e.f,ms:e.ms,label:e.label}));if(car.at==='garage'){car.at='seller';car.inside=0}
-  const tr={mode:'drive',v2:1,wx:weather(),over:S.over,destKind:kind,destId:id,carId:car.id,mi,endF,strand:endF<1?1:0,outGas,ev,evi:0,gpm,fuel0,fuelF:0,noFuel:0,cops:placeCops(L0,mi,0),legs:[L0]};if(job)tr.job=job;if(r.stn)tr.stn=r.stn;
+  L0.t0=t;L0.stops=ev.filter(e=>e.ms&&!e.strand).map(evStop);if(car.at==='garage'){car.at='seller';car.inside=0}
+  const tr={mode:'drive',v2:1,wx:weather(),over:S.over,destKind:kind,destId:id,carId:car.id,mi,endF,strand:endF<1?1:0,outGas,ev,evi:0,gpm,fuel0,fuelF:0,noFuel:0,plan:{s:sd,f:0,t,ms:L0.dur,hp:car.hp,th:trl0?trl0.hp:0},cops:placeCops(L0,mi,0),legs:[L0]};if(job)tr.job=job;if(r.stn)tr.stn=r.stn;
   S.trip=tr;refreshTimes(tr);ui.pt=null;return tr}
+const evStop=e=>Object.assign({f:e.f,ms:e.ms,label:e.label},e.fill||e.weigh?{plan:1}:{});
 /* change how far over the limit you drive, mid-trip: everything still ahead is worked out again from where you are */
-function replan(tr){const now=NOW(),L=tr.legs[0],car=carById(tr.carId);runEvents(tr,now);if(S.trip!==tr||!tr.v2)return;const st=legState(L,now,tr.endF),f0=st.f;if(f0>=tr.endF-1e-6){tr.over=S.over;return}
-  const tD=schedTime(L,f0),v0=st.stop?0:(limitAt(L,f0)+tr.over)*MPH;tr.over=S.over;
-  L.sched=L.sched.filter(c=>c[0]<f0).concat(buildSched(L,tr.over,accelR(car),f0,tD,v0,gripR(car),pullOf(car)));
-  const rem=L.sched[L.sched.length-1][1]-tD;let nev=planDrive(car,tr.mi*(1-f0),now,rem,tr.over,car.hitch?carById(car.hitch):null,roughOf(L),hillFrom(L,f0));nev.forEach(e=>e.f=f0+e.f*(1-f0));
+function replan(tr,fresh){const now=NOW(),L=tr.legs[0],car=carById(tr.carId);runEvents(tr,now);if(S.trip!==tr||!tr.v2)return;const st=legState(L,now,tr.endF),f0=st.f;if(f0>=tr.endF-1e-6){tr.over=S.over;return}
+  /* start from the speed you are really doing. At a red light you still wait for the green */
+  const i=L.sched.findIndex((c,n)=>n&&c[0]===L.sched[n-1][0]&&c[0]>0&&st.t>=L.sched[n-1][1]&&st.t<c[1]),red=!st.stop&&i>0,tD=red?L.sched[i][1]:st.t,w=Math.min(600,st.t),v0=st.stop||red||w<50?0:(f0-schedFrac(L,st.t-w))*L.dist/w*1000;tr.over=S.over;
+  L.sched=(red?L.sched.slice(0,i):L.sched.filter(c=>c[1]<tD&&c[0]<=f0)).concat(buildSched(L,tr.over,accelR(car),f0,tD,v0,gripR(car),pullOf(car)));
+  const rem=L.sched[L.sched.length-1][1]-tD;const trl=car.hitch?carById(car.hitch):null;if(fresh||!tr.plan)tr.plan={s:Math.random().toString(36).slice(2,10),f:f0,t:now,ms:rem,hp:car.hp,th:trl?trl.hp:0};
+  const pl=tr.plan,k=1-pl.f;let nev=planDrive({...car,hp:pl.hp},tr.mi*k,pl.t,pl.ms,tr.over,trl?{...trl,hp:pl.th}:null,roughOf(L),hillFrom(L,pl.f),pl.s,(f0-pl.f)/k,tr.ev.slice(0,tr.evi).filter(e=>e.type==='crash'&&e.f>pl.f).map(e=>e.n));nev.forEach(e=>e.f=pl.f+e.f*k);nev=nev.filter(e=>e.f>f0);
   let last=nev[nev.length-1],endF=last&&last.strand?last.f:1;tr.outGas=0;
   if(tr.gpm!=null){const cur=tripFuel(tr,f0);tr.fuel0=cur;tr.fuelF=f0;tr.gpm=tripGpm(car,L,tr.over,f0);const skip=tr.job&&tr.job.stage==='toFuel'&&cur>=tr.gpm*tr.mi*(1-f0),fl=!skip&&(tr.job||(!tr.noFuel&&S.cash>=5))?planFills(car,tr.gpm,tr.mi,f0,cur,tr.stn).filter(e=>e.f<endF):[];
     if(fl.length)nev=nev.concat(fl).sort((p,q)=>p.f-q.f);else if(!tr.noFuel&&!tr.job){const outF=f0+cur/(tr.gpm*tr.mi);if(outF<endF){endF=Math.max(f0+0.0005,outF);tr.outGas=1;nev=nev.filter(e=>e.f<endF)}}}
+  nev=nev.concat(tr.ev.slice(tr.evi).filter(e=>e.weigh&&e.f<endF)).sort((p,q)=>p.f-q.f);
   tr.ev=tr.ev.slice(0,tr.evi).concat(nev);tr.endF=endF;tr.strand=endF<1?1:0;
-  L.stops=L.stops.filter(s=>s.f<=f0).concat(nev.filter(e=>e.ms&&!e.strand).map(e=>({f:e.f,ms:e.ms,label:e.label})));
-  tr.cops=tr.cops.filter(c=>c.done||c.f<=f0).concat(placeCops(L,tr.mi,f0));refreshTimes(tr)}
-function setOver(d){S.over=clamp((S.over||0)+d,0,60);const tr=S.trip;if(tr&&tr.mode==='drive'&&tr.v2)replan(tr);save();render()}
+  L.stops=L.stops.filter(s=>s.f<=f0).concat(nev.filter(e=>e.ms&&!e.strand).map(evStop));refreshTimes(tr)}
+/* how far over the limit you really are at a spot. In slow traffic you can be under it whatever you were trying for */
+function overAt(tr,f){const L=tr.legs[0],w=40/L.dist,a=Math.max(0,f-w),b=Math.min(1,f+w),t=schedTime(L,b)-schedTime(L,a);return t>0?Math.round(clamp((b-a)*L.dist/t*1000/MPH-limitAt(L,f),0,tr.over||0)):0}
+/* when you expect to get there: the driving left plus the stops you know about. Trouble ahead is a surprise */
+function etaOf(tr,now){const L=tr.legs[tr.legs.length-1];if(tr.mode!=='drive'||!tr.v2||!L.sched)return L.t1;const st=legState(L,now,tr.endF);let t=now+L.sched[L.sched.length-1][1]-st.t+(st.rest||0);for(const s of L.stops||[])if(s.plan&&s.f>st.f)t+=s.ms;return t}
+function setOver(d){S.over=clamp((S.over||0)+d,0,60);const tr=S.trip;if(tr&&tr.mode==='drive'&&tr.v2)replan(tr);save();if(ui.tab==='map'&&$('hudO'))drawStatus(NOW());else render()}
 async function quoteDrive(carId,kind,id){kind=kind||'garage';if(busy||S.trip)return;const car=carById(carId);if(!car||!runs(car)||!nearMe(car))return;if(suspended()){toast('Your license is suspended until '+new Date(life().sus).toLocaleDateString()+'.');return}
   if(car.job||car.lookT1){toast('Finish the work on it first.');return}if(car.sale&&car.sale.buyer){toast('A buyer is on the way for this car.');return}
   if(car.hitch&&(carById(car.hitch)||{}).dead){toast('The trailer cannot roll. Unhook it or fix it first.');return}
@@ -747,7 +775,7 @@ function runEvents(tr,now){if(!tr.ev)return;const car=carById(tr.carId);
   if(!tr.v2){while(tr.evi<tr.ev.length&&tr.ev[tr.evi].at<=now)applyEvent(car,tr.ev[tr.evi++]);return}
   const L=tr.legs[0];for(let g=0;g<400;g++){const e=tr.ev[tr.evi],c=tr.cops.find(x=>!x.done);const te=e?e.at:Infinity,tc=c?copTime(tr,c.f):Infinity;if(Math.min(te,tc)>now)break;
     if(te<=tc){if(e.fill)doFill(tr,car,e);else if(e.weigh){if(e.cost){money(-e.cost,'Weigh station fine');addInc(-e.cost)}if(e.cost||e.ms>15*MIN)log(e.label+(e.cost?' '+fmt(e.cost)+'.':''))}else applyEvent(car,e);tr.evi++}
-    else{c.done=1;if(c.f<tr.endF&&tr.over>0&&Math.random()<tr.over/100){const cost=dol(90+9*tr.over+(tr.over>=20?150:0));money(-cost,'Speeding ticket, '+tr.over+' over');log('A cop pulled you over for doing '+tr.over+' over the limit. Ticket: '+fmt(cost)+'.');addPts(tr.over<10?2:tr.over<20?3:4,'speeding');const sx=stopCheck(car);if(sx.imp||Math.random()<impoundOdds(tr.over)){tr.imp=1;tr.impWhy=sx.imp?'driving with no insurance':'';tr.endF=c.f;tr.strand=0;tr.outGas=0;tr.ev=tr.ev.slice(0,tr.evi).concat(tr.ev.slice(tr.evi).filter(e=>e.f<c.f));L.stops=L.stops.filter(s=>s.f<c.f);refreshTimes(tr);return}L.stops.push({f:c.f,ms:R(12,20)*MIN,label:'Pulled over for speeding, '+tr.over+' over the limit.'});refreshTimes(tr)}
+    else{c.done=1;const ov=overAt(tr,c.f);if(c.f<tr.endF&&ov>0&&Math.random()<ov/100){const cost=dol(90+9*ov+(ov>=20?150:0));money(-cost,'Speeding ticket, '+ov+' over');log('A cop pulled you over for doing '+ov+' over the limit. Ticket: '+fmt(cost)+'.');addPts(ov<10?2:ov<20?3:4,'speeding');const sx=stopCheck(car);if(sx.imp||Math.random()<impoundOdds(ov)){tr.imp=1;tr.impWhy=sx.imp?'driving with no insurance':'';tr.impOv=ov;tr.endF=c.f;tr.strand=0;tr.outGas=0;tr.ev=tr.ev.slice(0,tr.evi).concat(tr.ev.slice(tr.evi).filter(e=>e.f<c.f));L.stops=L.stops.filter(s=>s.f<c.f);refreshTimes(tr);return}L.stops.push({f:c.f,ms:R(12,20)*MIN,label:'Pulled over for speeding, '+ov+' over the limit.'});refreshTimes(tr)}
       else if(c.f<tr.endF&&car&&!regOK(car)&&Math.random()<.1){log('A cop noticed your plates and pulled you over.');const sx=stopCheck(car);if(sx.imp){tr.imp=1;tr.impWhy='driving with no insurance';tr.endF=c.f;tr.strand=0;tr.outGas=0;tr.ev=tr.ev.slice(0,tr.evi).concat(tr.ev.slice(tr.evi).filter(e=>e.f<c.f));L.stops=L.stops.filter(s=>s.f<c.f);refreshTimes(tr);return}L.stops.push({f:c.f,ms:R(8,15)*MIN,label:'Pulled over for the plates.'});refreshTimes(tr)}}}}
 function stopTrip(){const tr=S.trip;if(!tr||tr.mode==='tow')return;const now=NOW(),st=tripNow(now);if(!st||st.done)return;const L0=tr.legs[st.leg],pos={lat:+st.pos.lat.toFixed(5),lng:+st.pos.lng.toFixed(5)};
   if(tr.mode==='ride'){if(L0.pickup){money(Math.max(0,tr.fare-dol(5)),''+RN()+' cancelled, refund less '+fmt(dol(5)));S.trip=null;log('You cancelled the '+RN()+'. It cost you '+fmt(dol(5))+'.')}else{S.trip=null;S.loc={lat:pos.lat,lng:pos.lng,place:'road'};log('You got out of the '+RN()+' early. No refund.')}}
@@ -767,13 +795,13 @@ async function quoteTow(carId){if(busy||(S.trip&&S.trip.carId===carId))return;co
     log('Tow ordered for the '+carName(car.spec)+'. '+fmt(cost)+'.');G.close();save();render()}}
 function legState(L,now,endF){
   if(!L.sched){const base=L.drive||(L.t1-L.t0);let t=now-L.t0,acc=0;if(L.stops)for(const s of L.stops){const reach=s.f*base+acc;if(t<reach)break;if(t<reach+s.ms)return{f:clamp(s.f,0,1),stop:s};acc+=s.ms}return{f:clamp((t-acc)/base,0,1)}}
-  let t=now-L.t0,acc=0;if(L.stops)for(const s of L.stops){const reach=schedTime(L,s.f)+acc;if(t<reach)break;if(t<reach+s.ms)return{f:s.f,stop:s};acc+=s.ms}return{f:Math.min(endF||1,schedFrac(L,Math.max(0,t-acc)))}}
+  let t=now-L.t0,acc=0;if(L.stops)for(const s of L.stops){const reach=schedTime(L,s.f)+acc;if(t<reach)break;if(t<reach+s.ms)return{f:s.f,stop:s,t:schedTime(L,s.f),rest:reach+s.ms-t};acc+=s.ms}const d=Math.max(0,t-acc);return{f:Math.min(endF||1,schedFrac(L,d)),t:d}}
 function tripNow(now){const tr=S.trip;if(!tr)return null;const last=tr.legs[tr.legs.length-1];if(now>=last.t1)return{done:true};for(let i=0;i<tr.legs.length;i++){const L=tr.legs[i];if(now<L.t1){const ls=legState(L,now,tr.v2?tr.endF:1);return{leg:i,pos:legPos(L.pts,ls.f),f:ls.f,stop:ls.stop,left:L.t1-now,total:last.t1-now}}}return{done:true}}
 const homeLoc=()=>({lat:S.garage.lat,lng:S.garage.lng,place:'garage',prop:homeProp().id});
 function tickTrip(now){const tr=S.trip;if(!tr)return;runEvents(tr,now);const st=tripNow(now);if(!st.done)return;
   const last=tr.legs[tr.legs.length-1];let end=last.pts[last.pts.length-1];if(tr.v2&&tr.endF<1){const q=legPos(last.pts,tr.endF);end=[+q.lat.toFixed(5),+q.lng.toFixed(5)]}S.trip=null;
   if(tr.mode==='drive'){const car=finishDrive(tr,tr.v2?tr.endF:1);
-    if(tr.imp){const sh=S.shift;if(tr.job&&sh&&sh.carId===car.id){sh.miles+=tripMiles(tr,tr.endF);if(sh.job)coMark(coKey(sh,sh.job),'bad')}impound(car,{lat:end[0],lng:end[1]},tr.impWhy||('doing '+tr.over+' over the limit'));if(tr.job&&S.shift)endShift('Your car was impounded.');save();render();return}
+    if(tr.imp){const sh=S.shift;if(tr.job&&sh&&sh.carId===car.id){sh.miles+=tripMiles(tr,tr.endF);if(sh.job)coMark(coKey(sh,sh.job),'bad')}impound(car,{lat:end[0],lng:end[1]},tr.impWhy||('doing '+(tr.impOv||tr.over)+' over the limit'));if(tr.job&&S.shift)endShift('Your car was impounded.');save();render();return}
     if(tr.job&&S.shift&&S.shift.carId===car.id){jobLegDone(tr,car,end,tripMiles(tr,tr.endF));save();render();return}
     
     const le=tr.ev[tr.ev.length-1],trlOnly=tr.strand&&le&&le.trl;
@@ -936,7 +964,7 @@ function planFills(car,gpm,mi,f0,fuel,pre){const tank=tankOf(car.spec),res=Math.
   return out}
 /* Not enough gas for the whole drive: find a real gas station the car can still reach, drive straight to it, fill up, then carry on to where you were going. */
 function joinRoutes(r1,r2){const D=r1.dist+r2.dist,k=r1.dist/D,sc1=x=>[x[0]*k].concat(x.slice(1)),sc2=x=>[k+x[0]*(1-k)].concat(x.slice(1));
-  return{pts:r1.pts.concat(r2.pts.slice(1)),dist:D,dur:r1.dur+r2.dur,real:true,runs:r1.runs.map(sc1).concat(r2.runs.map(sc2)),turns:(r1.turns||[]).map(sc1).concat((r2.turns||[]).map(sc2)),sigs:(r1.sigs||[]).map(sc1).concat((r2.sigs||[]).map(sc2)),k,...(HILLS?HILLS.join(r1,r2,k):{})}}
+  return{pts:r1.pts.concat(r2.pts.slice(1)),dist:D,dur:r1.dur+r2.dur,real:true,runs:r1.runs.map(sc1).concat(r2.runs.map(sc2)),turns:(r1.turns||[]).map(sc1).concat((r2.turns||[]).map(sc2)),sigs:(r1.sigs||[]).map(sc1).concat((r2.sigs||[]).map(sc2)),...(r1.roads&&r2.roads?{roads:r1.roads.map(sc1).concat(r2.roads.map(sc2))}:{}),...(r1.one||r2.one?{one:(r1.one||[]).map(x=>[x[0]*k,x[1]*k]).concat((r2.one||[]).map(x=>[k+x[0]*(1-k),k+x[1]*(1-k)]))}:{}),k,...(HILLS?HILLS.join(r1,r2,k):{})}}
 async function gasDetour(car,b,to){try{if(!b.real||S.cash<5)return null;
   const mi=miles(b.dist),L0=legOf(b,S.over,accelR(car),false,gripR(car),pullOf(car)),gpm=tripGpm(car,L0,S.over,0),have=fuelOf(car),tank=tankOf(car.spec),res=Math.max(0.5,tank*0.1);
   if(gpm*mi<=have-res)return null;const reachM=Math.max(0,have-res*0.4)/gpm/mi*b.dist;if(reachM<300)return null;
@@ -1139,12 +1167,16 @@ function wxLine(){const w=realWx(),k=weather();return WX[k].ic+' '+WX[k].n+(w?' 
 /* keep the real weather loaded. If the road changes during a drive, the rest of the drive is worked out again. */
 let _wk='';
 function tickWx(){if(!S.garage)return;if(WORLD){const p=herePos();if(p)WORLD.ensure(NOW(),p.lat,p.lng).then(got=>{if(!got)return;_rw.t=-1e9;wxChanged();drawStatus(NOW())})}wxChanged()}
-function wxChanged(){const k=weather(),tr=S.trip;if(tr&&tr.mode==='drive'&&tr.v2){if(!tr.wx)tr.wx=k;if(tr.wx!==k){tr.wx=k;const o=S.over;S.over=tr.over;replan(tr);S.over=o;log('The weather changed: '+WX[k].n.toLowerCase()+'.');save()}}_wk=k}
+function wxChanged(){const k=weather(),tr=S.trip;if(tr&&tr.mode==='drive'&&tr.v2){if(!tr.wx)tr.wx=k;if(tr.wx!==k){tr.wx=k;const o=S.over;S.over=tr.over;replan(tr,1);S.over=o;log('The weather changed: '+WX[k].n.toLowerCase()+'.');save()}}_wk=k}
 function drawSky(now){if(!ART||!map||!S.garage)return;const p=herePos();if(WORLD&&p)ART.sky(WORLD.sun(now,p.lat,p.lng));const k=weather(),w=realWx();ART.weather(k,ui.tab==='map',w&&w.storm)}
-function trafficF(limit,t){const d=new Date(t||NOW()),hr=d.getHours()+d.getMinutes()/60,w=d.getDay(),wk=w>=1&&w<=5,rush=wk&&((hr>=7&&hr<9)||(hr>=16&&hr<18.5));
+/* how busy the road is and what is left of your speed. See cf-traffic.js. Without that file, only the hour counts */
+function trafficF(limit,w,t,rough){if(TRAF)return TRAF.factor(limit,TRAF.busy(w,t||NOW(),rough));const d=new Date(t||NOW()),hr=d.getHours()+d.getMinutes()/60,wd=d.getDay(),wk=wd>=1&&wd<=5,rush=wk&&((hr>=7&&hr<9)||(hr>=16&&hr<18.5));
   if(rush)return limit<=45?.7:limit<=55?.85:.92;if(hr>=22||hr<5)return 1;return limit<=45?.93:1}
-const roadSlow=limit=>WX[weather()].sp*trafficF(limit);
-function roadNote(limit){const w=weather(),tf=trafficF(limit);return(w!=='clear'||realWx()?wxLine()+'. ':'')+(tf<=.86?'🚗 Heavy traffic. ':'')}
+const roadSlow=(limit,w,t,rough)=>WX[weather()].sp*trafficF(limit,w,t,rough);
+function roadNote(L,f){const w=weather(),r=runAt(L,f),fr=(roadOn(L,f)||[])[2]===2;return(w!=='clear'||realWx()?wxLine()+'. ':'')+(fr?'':TRAF?'🚗 '+TRAF.word(TRAF.busy(townAt(L,f),NOW(),r[2]))+'. ':trafficF(r[1])<=.86?'🚗 Heavy traffic. ':'')}
+/* the speed you are trying for here, and what is keeping you under it */
+function cruiseAt(L,f,over,pull){const r=runAt(L,f),aim=r[1]+over,tf=trafficF(r[1],townAt(L,f),NOW(),r[2]),wf=WX[weather()].sp,g=HILLS&&L.hill?HILLS.gradeAt(L.hill,f):0,sc=surfCap(r),hc=pull&&g>1?HILLS.climbMph(pull,g,HILLS.elevAt(L.el,f)):999,v=Math.min(aim*tf*wf,sc,hc);
+  return{aim,v,why:v>aim-3?'':v===hc?'The hill':v===sc?'The rough road':tf<wf?'Traffic':'The weather'}}
 /* ---------- cars get stolen ----------
    Checked once a month for every car. A car kept inside is much safer than one outside, and a car near a real
    town or city is more likely to go than one out in the country. */
@@ -1893,7 +1925,7 @@ function drawStatus(now){$('cash').textContent=(S.garage&&(weather()!=='clear'||
   else if(S.trip){const st=tripNow(now),tr=S.trip;if(st&&!st.done){const L0=tr.legs[st.leg];
     if(tr.mode==='ride')t=L0.pickup?''+RN()+' driver arrives in '+durTxt(st.left):'Riding to '+destName(tr.destKind,tr.destId)+' · '+durTxt(st.left)+' left';
     else if(tr.mode==='tow')t=L0.pickup?'Tow truck arrives in '+durTxt(st.left):'Riding home in the tow truck · '+durTxt(st.left)+' left';
-    else if(tr.mode==='drive')t=st.stop?'Stopped on the roadside · '+durTxt(st.left)+' left':tr.job&&S.shift?'Working · '+shiftText(S.shift)+' · '+durTxt(st.left)+' left':'Driving to '+destName(tr.destKind,tr.destId)+' · '+durTxt(st.left)+' left';
+    else if(tr.mode==='drive')t=st.stop?'Stopped on the roadside · '+durTxt(st.left)+' left':tr.job&&S.shift?'Working · '+shiftText(S.shift)+' · '+durTxt(etaOf(tr,now)-now)+' left':'Driving to '+destName(tr.destKind,tr.destId)+' · '+durTxt(etaOf(tr,now)-now)+' left';
     else t='Walking · '+durTxt(st.left)+' left'}}
   else if(S.race)t='Racing '+S.race.opp.name+' to '+S.race.fin.label;
   else if(S.shift)t='Working · '+shiftText(S.shift);
@@ -1921,6 +1953,22 @@ function roadAt(pts,f){if(pts.length<2)return{lat:pts[0][0],lng:pts[0][1],deg:nu
 function easeF(L0,now,endF){const w=Math.max(0,Math.min(2500,now-L0.t0,L0.t1-now));if(!w)return legState(L0,now,endF).f;let s=0;for(let i=-7;i<=7;i++)s+=legState(L0,now+w*i/7,endF).f;return s/15}
 /* how far to sit from the middle of the road, in pixels. Zoomed out, roads are drawn much wider than they are */
 function laneOff(lat,lng){const z=Math.round(map.getZoom());if(z<13)return 0;const real=1.8*Math.pow(2,z)/(156543*Math.max(.05,Math.cos(lat*Math.PI/180)));return Math.max(real,[2,2.5,3,4,4.5,5,7][Math.min(6,z-13)])*(LANE&&LANE.left(lat,lng)?-1:1)}
+/* ---------- other cars ----------
+   cf-traffic.js moves them. This puts them on the map, in the right lane, facing the right way. */
+let trafSt={},trafM=[],trafK='';const _cor=new WeakMap();
+function cornersOf(pts){let o=_cor.get(pts);if(o)return o;o=[];const c=cumOf(pts);for(let i=1;i<pts.length-1;i++){const a=atM(pts,c,Math.max(0,c[i]-12)),b=atM(pts,c,Math.min(c[c.length-1],c[i]+12)),d=Math.abs(((bearing([pts[i][1],pts[i][0]],[b[1],b[0]])-bearing([a[1],a[0]],[pts[i][1],pts[i][0]]))%360+540)%360-180);if(d>45&&(!o.length||c[i]-o[o.length-1]>30))o.push(c[i])}_cor.set(pts,o);return o}
+function clearTraffic(){for(const m of trafM)m.remove();trafM=[];trafSt={};trafK=''}
+function drawTraffic(L0,f,now,dt,scale){const z=Math.round(map.getZoom()),tr=S.trip;if(!TRAF||!ART||z<15||tr.mode==='walk'||!L0.sched||L0.pts.length<2){if(trafM.length)clearTraffic();return}
+  const c=cumOf(L0.pts),tot=c[c.length-1],k=tr.mode+L0.t0+'|'+z,sc=z>=18?1:z>=17?.75:z>=16?.6:.5,side=Math.sign(mv.off)*Math.max(Math.abs(mv.off),9*scale+9*sc+1-Math.abs(mv.off));if(trafK!==k){clearTraffic();trafK=k}
+  const m=f*tot,mpp=156543*Math.max(.05,Math.cos(L0.pts[0][0]*Math.PI/180))/Math.pow(2,z),sz=map.getSize(),e={tot,m,v:mphNow(tr,now)*MPH,gap:Math.max(8,(24*scale+24*sc+5)*mpp),range:Math.max(150,(Math.hypot(sz.x,sz.y)/2+60)*mpp),corners:cornersOf(L0.pts),oldCars:new Date(now).getFullYear()<1996,
+    speed:x=>{const q=clamp(x/tot,0,1),w=30/tot,a=Math.max(0,q-w),b=Math.min(1,q+w),t=schedTime(L0,b)-schedTime(L0,a),r=runAt(L0,q);return clamp(Math.min(t>0?(b-a)*tot/t*1000:99,Math.min(r[1],surfCap(r))*roadSlow(r[1],townAt(L0,q),now,r[2])*MPH),3,45)},
+    busy:x=>{const q=clamp(x/tot,0,1);return TRAF.busy(townAt(L0,q),now,runAt(L0,q)[2])},
+    way:x=>{const q=clamp(x/tot,0,1),r=roadOn(L0,q),l=limitAt(L0,q);if(r&&r[2])return r[2]===2?3:2;if((L0.one||[]).some(o=>q>=o[0]&&q<=o[1]))return l>=45?2:1;return l>=65?2:0}};
+  const cars=TRAF.step(trafSt,e,dt),dark=darkAt(now,S.loc,new Date(now).getHours());
+  while(trafM.length>cars.length)trafM.pop().remove();
+  cars.forEach((x,i)=>{const p=roadAt(L0.pts,x.m/tot);let M=trafM[i];if(!M){M=trafM[i]=L.marker([p.lat,p.lng],{zIndexOffset:500,interactive:false,keyboard:false,icon:icon('<div class="vrot" style="position:absolute;width:0;height:0"></div>')}).addTo(map)}put(M,p.lat,p.lng);
+    const el=M._icon&&M._icon.querySelector('.vrot');if(!el)return;const h=x.id+(dark?'d':'')+(x.v<1?'b':'');if(M._h!==h){M._h=h;el.innerHTML=ART.top(x.kind,x.color,0,x.v<1,dark)}
+    if(p.deg!=null)x.deg=p.deg+(x.dir<0?180:0);const g=(x.deg||0)*Math.PI/180,o=!x.lane?mv.off:x.dir>0?-side:side;el.style.opacity=x.o.toFixed(2);el.style.transform='translate('+(Math.cos(g)*o).toFixed(2)+'px,'+(Math.sin(g)*o).toFixed(2)+'px) rotate('+(x.deg||0).toFixed(1)+'deg) scale('+sc+')'})}
 const gliding=()=>!!(S&&S.garage&&S.loc&&(S.trip||S.race));
 function put(m,lat,lng){m._latlng=L.latLng(lat,lng);if(m._icon)L.DomUtil.setPosition(m._icon,map.project(m._latlng).subtract(map.getPixelOrigin()))}
 const zooming=()=>!!(map._animatingZoom||(map.touchZoom&&map.touchZoom._zooming));
@@ -1935,7 +1983,8 @@ function moveFrame(now,ts){if(zooming())return;let q=null;const dt=clamp((ts-(mv
     put(vehMarker,p.lat,p.lng);if(!L0.pickup&&meMarker)put(meMarker,p.lat,p.lng);q=p;
     const e=vehMarker._icon&&vehMarker._icon.querySelector('.vrot');
     if(e){const deg=mv.deg||0,z=map.getZoom(),k=z+'|'+Math.round(p.lat*20)+'|'+Math.round(p.lng*20);if(mv.k!==k){mv.k=k;mv.off=laneOff(p.lat,p.lng)}const o=tr.mode==='walk'?0:mv.off,g=deg*Math.PI/180;
-      e.style.transform='translate('+(Math.cos(g)*o).toFixed(2)+'px,'+(Math.sin(g)*o).toFixed(2)+'px)'+(e.dataset.turn?' rotate('+deg.toFixed(1)+'deg) scale('+(z>=18?1:z>=17?.9:.8)+')':'')}}
+      e.style.transform='translate('+(Math.cos(g)*o).toFixed(2)+'px,'+(Math.sin(g)*o).toFixed(2)+'px)'+(e.dataset.turn?' rotate('+deg.toFixed(1)+'deg) scale('+(z>=18?1:z>=17?.9:.8)+')':'')}
+    try{drawTraffic(L0,f,now,dt,map.getZoom()>=18?1:map.getZoom()>=17?.9:.8)}catch(e){clearTraffic()}}
   if(q&&ui.follow&&ui.tab==='map')follow(q,dt,ts)}
 /* keep you in the middle of the part of the map the card does not cover */
 function cardPx(){const fl=$('float');return fl.style.display==='none'?0:Math.max(0,$('map').getBoundingClientRect().bottom-fl.getBoundingClientRect().top)}
@@ -1949,9 +1998,9 @@ function frame(ts){frameId=0;if(!gliding()||ui.tab!=='map')return;try{moveFrame(
 function drawMoving(now){if(!map||!S.garage||!S.loc)return;const p=playerPos(now);
   if(!meMarker)meMarker=L.marker([p.me.lat,p.me.lng],{icon:icon('<span class="pin me">🧍</span>'),zIndexOffset:900}).addTo(map).on('click',followOn);
   if(!p.riding)meMarker.setLatLng([p.me.lat,p.me.lng]);meMarker.setOpacity(p.riding||S.race?0:1);
-  if(p.veh){const m=S.trip.mode,e=m==='walk'?'🚶':m==='tow'?'🚛':m==='drive'?'🚗':'🚕',art=ART&&m!=='walk',h='<div class="vrot"'+(art?' data-turn="1"':'')+' style="position:absolute;width:0;height:0">'+(art?vehArt(now):'<span class="emo">'+e+'</span>')+'</div>';
+  if(p.veh){const m=S.trip.mode,e=m==='walk'?'🚶':m==='tow'?'🚛':m==='drive'?'🚗':'🚕',art=ART&&m!=='walk',h='<div class="vrot"'+(art?' data-turn="1"':'')+' style="position:absolute;width:0;height:0">'+(art?'<i class="you"></i>'+vehArt(now):'<span class="emo">'+e+'</span>')+'</div>';
     if(!vehMarker){vehMarker=L.marker([p.veh.lat,p.veh.lng],{zIndexOffset:1000}).addTo(map).on('click',followOn);mv={}}if(mv.html!==h){vehMarker.setIcon(icon(h));mv.html=h}}
-  else if(vehMarker){vehMarker.remove();vehMarker=null;mv={}}
+  else if(vehMarker){vehMarker.remove();vehMarker=null;mv={};clearTraffic()}
   const near=[],tr=S.trip,st=tr&&tr.mode!=='walk'?tripNow(now):null;
   if(st&&!st.done){const L0=tr.legs[st.leg];if(tr.mode==='drive'&&tr.v2)for(const c of tr.cops){const d=(c.f-st.f)*tr.mi;if(d<0.6&&d>-0.3)near.push([c.lat,c.lng,'<span class="emo">🚓</span>',800])}
     for(const g of (L0.sigs||[])){const d=(g[0]-st.f)*L0.mi;if(d<0.5&&d>-0.08)near.push([g[3],g[4],'<span class="emo" style="font-size:17px">'+(g[1]==='s'?'🛑':g[2]>0&&g[0]>=st.f-2e-6?'🔴':'🟢')+'</span>',700])}}
@@ -1976,7 +2025,7 @@ function renderFloat(){const f=$('float');if(ui.tab!=='map'){f.style.display='no
   if(!S.garage){f.style.display='block';f.innerHTML='<div class="card"><div class="t">Pick your home acre</div><div class="dim">The whole map is a grid of one-acre squares. Tap one anywhere in the world. It is yours for free, with a house on it. The house fits 2 cars inside, and the rest of the acre is outdoor parking. It cannot be moved later.</div><div class="dim" style="margin-top:6px">Pick how time works in this save. It cannot be changed later.</div><div style="margin:6px 0"><button class="chip'+(ui.easy||ui.hard?'':' on')+'" onclick="G.pickMode(0)">Normal: real time</button><button class="chip'+(ui.easy?' on':'')+'" onclick="G.pickMode(1)">Easy: can fast-forward</button><button class="chip'+(ui.hard?' on':'')+'" onclick="G.pickMode(2)">Hard: start in 1984</button></div>'+(ui.hard?'':'<div class="dim">'+(ui.easy?'The same simulation on its own clock. It starts today, and you can skip ahead whenever you do not want to wait.':'The game clock is the real clock. A 40 minute drive takes 40 minutes, and it keeps going while the game is closed.')+'</div>')+(ui.hard?'<div class="dim">It is January 1984 and you have $6,000. Only that year\'s cars exist, money is worth what it was then, and you can fast-forward through the years.</div>':'')+(ui.picking?'<button class="b" onclick="G.setGarage()">Make this acre my home</button>':'')+'<button class="b g" onclick="G.locate()">Find my location</button></div>';return}
   if(S.race){const rc=S.race;f.style.display='block';f.innerHTML='<div class="card"><div class="t">🏁 Racing '+esc(rc.opp.name)+'\'s '+esc(rc.opp.car)+'</div><div class="dim">From '+esc(rc.from)+' to '+esc(rc.fin.label)+' · '+rc.mi.toFixed(1)+' mi · '+fmt(rc.bet)+' on it</div><div id="raceT">'+esc(raceLine(rc,NOW()))+'</div>'+(canFF()?'<button class="b" onclick="G.skipRace()">⏩ Skip to the finish</button>':'')+'<div class="dim">It runs on its own. You can close the game and come back for the result.</div></div>';return}
   if(S.trip){const tr=S.trip;f.style.display='block';const lbl=tr.mode==='drive'?'Pull over here':tr.mode==='walk'?'Stop here':'Get out here';
-    f.innerHTML='<div class="card"><div class="t" id="hudT"></div><div class="dim" id="hudA"></div><div id="hudB"></div>'+(tr.mode==='drive'&&tr.v2?'<div style="margin-top:4px">Over the limit: <button class="chip" onclick="G.over(-5)">− 5</button><b id="hudO"></b> <button class="chip" style="margin-left:6px" onclick="G.over(5)">+ 5</button></div>':'')+(canFF()?'<button class="b" onclick="G.skipTrip()">⏩ Skip to arrival</button>':'')+(tr.job&&S.shift?shiftBtns():tr.mode!=='tow'?'<button class="b g" id="hudBtn" onclick="G.stop()">'+lbl+'</button>':'')+'</div>';drawHud(NOW());return}
+    f.innerHTML='<div class="card"><div class="t" id="hudT"></div><div class="dim" id="hudA"></div><div id="hudB"></div>'+(tr.mode==='drive'&&tr.v2?'<div style="margin-top:4px">Over the limit: <button class="chip" onclick="G.over(-5)">− 5</button><b id="hudO"></b> <button class="chip" style="margin-left:6px" onclick="G.over(5)">+ 5</button><div class="dim" id="hudW"></div></div>':'')+(canFF()?'<button class="b" onclick="G.skipTrip()">⏩ Skip to arrival</button>':'')+(tr.job&&S.shift?shiftBtns():tr.mode!=='tow'?'<button class="b g" id="hudBtn" onclick="G.stop()">'+lbl+'</button>':'')+'</div>';drawHud(NOW());return}
   if(S.shift){const sh=S.shift;f.style.display='block';f.innerHTML='<div class="card"><div class="t">'+WORK[sh.type].n+' · '+esc(shiftText(sh))+'</div><div class="dim">'+sh.jobs+' job'+(sh.jobs===1?'':'s')+' done · '+fmt(sh.earned-sh.gas)+' after gas · shift ends '+clock(sh.endT)+'</div>'+offerHtml(sh)+ffBtns()+shiftBtns()+'</div>';return}
   if(!ui.pt&&atDealer()){f.style.display='block';f.innerHTML='<div class="card"><div class="t">🚘 You are at '+esc(atDealer().n)+'</div><div class="dim">New, used and as-is cars. They also buy cars.</div><button class="b" onclick="G.dealer()">Walk the lot</button></div>';return}
   if(ui.pt){f.style.display='block';f.innerHTML='<div class="card"><div class="t">'+(ui.pt.label?'Go to '+esc(ui.pt.label)+'?':'Go to this spot?')+'</div><div class="dim">'+miTxt(hav(S.loc,ui.pt))+' from you in a straight line.'+(ui.pt.k==='meet'?' Racers meet here tonight. Bring a running car.':ui.pt.k==='dealer'?' A car dealership. Go there to walk the lot or sell them a car.':ui.pt.k==='parts'?' A parts store. Open 7:30 AM to 9 PM.':'')+'</div>'+(S.props.some(pp=>pp.cell===cellOf(ui.pt.lat,ui.pt.lng).id)?'<div class="dim">You own this acre.</div>':'<button class="b g" onclick="G.acre()">🌾 Look at buying this acre</button>')+'<button class="b" onclick="G.go(\'ride\')">'+RN()+' ride</button><button class="b g" onclick="G.go(\'walk\')">Walk</button>'+driveBtns('point',0)+'<button class="b g" onclick="G.unpin()">Cancel</button></div>';return}
@@ -1986,10 +2035,10 @@ function shiftBtns(){const sh=S.shift;return(sh.quit?'<div class="dim">Going off
 const sigAt=(L0,f)=>(L0.sigs||[]).find(g=>g[2]>0&&Math.abs(g[0]-f)<2e-6);
 function drawHud(now){const tr=S.trip,t=$('hudT');if(!tr||!t||ui.tab!=='map')return;const st=tripNow(now);if(!st||st.done)return;const L0=tr.legs[st.leg];
   t.textContent=$('status').textContent;
-  $('hudA').textContent=(L0.mi?miTxt(L0.mi*MI*(1-st.f))+' to go · ':'')+'arrives around '+clock(tr.legs[tr.legs.length-1].t1);
-  const sg=!st.stop&&tr.mode!=='walk'?sigAt(L0,st.f):null;let b='';if(st.stop)b+='<div class="bad">'+esc(st.stop.label)+'</div>';else if(sg)b+='<div>'+(sg[1]==='s'?'🛑 Stopped at a stop sign':'🔴 Waiting at a red light')+'</div>';
-  if(L0.runs&&tr.mode!=='walk'){const lim=limitAt(L0,st.f),ov=tr.mode==='drive'?(tr.over||0):0;b+='<div>Speed limit '+lim+' mph · '+(st.stop||sg||L0.pickup&&tr.mode!=='ride'&&tr.mode!=='tow'?'stopped':'going '+Math.round(L0.sched?mphNow(tr,now):(lim+ov)*roadSlow(lim))+' mph')+'</div>';const sf=runAt(L0,st.f)[2];if(sf&&WORLD)b+='<div class="dim">🪨 '+WORLD.surfName(sf)+'. Slower going, and harder on tires.</div>';if(hilly(L0)){const g=HILLS.gradeAt(L0.hill,st.f);b+='<div class="dim">⛰️ '+'Elevation '+HILLS.ft(HILLS.elevAt(L0.el,st.f))+' ft'+(Math.abs(g)<1.5?' · level road':g>0?' · climbing a '+Math.round(g)+'% grade':' · going down a '+Math.round(-g)+'% grade')+'</div>'+HILLS.draw(L0.el,st.f)}const rn=roadNote(lim);if(rn)b+='<div class="dim">'+rn+'</div>'}
-  const ho=$('hudO');if(ho)ho.textContent=(tr.over||0)+' mph';
+  $('hudA').textContent=(L0.mi?miTxt(L0.mi*MI*(1-st.f))+' to go · ':'')+'arrives around '+clock(etaOf(tr,now));
+  const sg=!st.stop&&tr.mode!=='walk'?sigAt(L0,st.f):null,rd=roadOn(L0,st.f);let b=rd?'<div>🛣️ '+(L0.pickup?(tr.mode==='tow'?'The truck is on ':'Your driver is on '):'On ')+'<b>'+esc(rd[1]||'an unnamed road')+'</b></div>':'';if(st.stop)b+='<div class="bad">'+esc(st.stop.label)+'</div>';else if(sg)b+='<div>'+(sg[1]==='s'?'🛑 Stopped at a stop sign':'🔴 Waiting at a red light')+'</div>';
+  if(L0.runs&&tr.mode!=='walk'){const lim=limitAt(L0,st.f),ov=tr.mode==='drive'?(tr.over||0):0;b+='<div>Speed limit '+lim+' mph · '+(st.stop||sg||L0.pickup&&tr.mode!=='ride'&&tr.mode!=='tow'?'stopped':'going '+Math.round(L0.sched?mphNow(tr,now):(lim+ov)*roadSlow(lim))+' mph')+'</div>';const sf=runAt(L0,st.f)[2];if(sf&&WORLD)b+='<div class="dim">🪨 '+WORLD.surfName(sf)+'. Slower going, and harder on tires.</div>';if(hilly(L0)){const g=HILLS.gradeAt(L0.hill,st.f);b+='<div class="dim">⛰️ '+'Elevation '+HILLS.ft(HILLS.elevAt(L0.el,st.f))+' ft'+(Math.abs(g)<1.5?' · level road':g>0?' · climbing a '+Math.round(g)+'% grade':' · going down a '+Math.round(-g)+'% grade')+'</div>'+HILLS.draw(L0.el,st.f)}const rn=roadNote(L0,st.f);if(rn)b+='<div class="dim">'+rn+'</div>'}
+  const ho=$('hudO');if(ho){ho.textContent=(tr.over||0)+' mph';const c=cruiseAt(L0,st.f,tr.over||0,carById(tr.carId)&&pullOf(carById(tr.carId))),x='Trying for '+Math.round(c.aim)+' mph.'+(c.why?' '+c.why+' keeps you to about '+Math.round(c.v)+'.':'');if($('hudW').textContent!==x)$('hudW').textContent=x}
   if(tr.mode==='drive'){const car=carById(tr.carId),done=tripMiles(tr,st.f),est=knownHp(car);const fu=tr.gpm!=null&&!tr.noFuel?tripFuel(tr,st.f):fuelOf(car);b+='<div class="dim">Fuel: '+fu.toFixed(1)+' gal'+(tr.gpm?' · '+(1/tr.gpm).toFixed(0)+' mpg · about '+num(fu/tr.gpm)+' miles left in the tank':'')+' · Health: '+(est.exact!=null?est.exact:est.lo+' to '+est.hi)+'</div>'}
   if($('hudB').innerHTML!==b)$('hudB').innerHTML=b;const btn=$('hudBtn');if(btn&&tr.mode==='ride'){const x=L0.pickup?'Cancel the ride':'Get out here';if(btn.textContent!==x)btn.textContent=x}}
 function render(){if(!S)return;const now=NOW();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===ui.tab));
