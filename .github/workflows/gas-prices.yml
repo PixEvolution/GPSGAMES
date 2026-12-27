@@ -1,0 +1,38 @@
+# Every week, get the new official pump prices for CARPG. It only ever changes gas-prices.json.
+name: Gas prices
+on:
+  schedule:
+    - cron: '23 13 * * 2,3'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency: gas-prices
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install xlrd==2.0.2
+      - name: Download the official price files
+        run: |
+          for f in pswrgvwall psw18vwall; do
+            curl -fsS --retry 3 --retry-delay 20 --max-time 120 -o "$RUNNER_TEMP/$f.xls" "https://www.eia.gov/petroleum/gasdiesel/xls/$f.xls"
+          done
+      - run: python tools/gas-prices.py "$RUNNER_TEMP/pswrgvwall.xls" "$RUNNER_TEMP/psw18vwall.xls"
+      - name: Save the new prices
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git diff --quiet -- gas-prices.json && { echo "No new prices."; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gas-prices.json
+          git commit -m "Update gas prices"
+          git push
+          # a push made by this job does not republish the site by itself
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
