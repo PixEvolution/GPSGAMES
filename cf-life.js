@@ -78,7 +78,7 @@ function crash(T){const m=me();if(!m)return 1;const s=rested(T);return s>=7?1:s>
 let catching=0,changed=0;
 const say=x=>{log(x);changed=1};
 /* start moving toward a place. Returns 1 when under way, 0 when waiting on the map, -1 when there is no way to get there */
-function travel(to,T,ev){const m=me(),a=S.loc,k=rk(a,to);let r=m.rt[k];const how=ev&&ev.k==='cruise'?'car':mode(a,to),c=how==='car'?wheels():null,kind=to.home?'garage':'point',id=to.home?undefined:{lat:to.lat,lng:to.lng,label:to.label};
+function travel(to,T,ev){const m=me(),a=S.loc,k=rk(a,to);let r=m.rt[k];const want=ev&&ev.place&&ev.place.car&&carById(ev.place.car),own=want&&canDrive(want)?want:null,how=own||ev&&ev.k==='cruise'?'car':mode(a,to),c=how==='car'?own||wheels():null,kind=to.home?'garage':'point',id=to.home?undefined:{lat:to.lat,lng:to.lng,label:to.label};
   if(how==='ride'&&S.cash<dol(12)&&hav(a,to)>9000)return-1;
   if(!r&&live(T)){if(!fetching){fetching=1;route(a,to).then(x=>{keep(k,x)}).catch(()=>{keep(k,guess(a,to))}).then(()=>{fetching=0})}return 0}
   if(r&&r.real===false)delete m.rt[k];r=r||guess(a,to);m.go={k:ev?ev.k:'home',ev,to,car:c?c.id:0};changed=1;ui.pt=null;
@@ -105,7 +105,7 @@ function finish(T){const m=me(),a=m.act;m.act=null;changed=1;m.hold=live(T)&&!is
 function groceries(trip){const m=me(),want=Math.max(0,14-m.food),days=Math.min(want,m.food<4?10:7);if(days<1)return;const per=dol(735*colF())/70,n=Math.min(days,Math.floor(S.cash/per));if(n<1){say('You could not pay for groceries.');return}money(-Math.round(n*per),'Groceries for '+Math.round(n)+' days');m.food+=n;m.sum.shop++}
 /* the trip is over: did it get there? */
 function arrived(T){const m=me(),g=m.go;m.go=null;if(!g)return;changed=1;if(g.t1&&T>=g.t1-1000&&!g.to.home)S.loc=Object.assign(S.loc,{lat:g.to.lat,lng:g.to.lng});const c=g.car&&carById(g.car);if(near(S.loc,g.to)){if(g.to.home){m.out=0;m.hold=0;if(!g.ev)return}else m.out=1;if(g.ev&&g.ev.t1>T+3*M)begin(g.ev,T);else if(g.ev&&g.ev.k!=='work')m.done[g.ev.key]=T;return}
-  if(c&&!c.imp&&(c.at==='road'||c.dead)){const cost=dol(95+4*miles(hav(c.loc,S.garage)*1.3));if(S.cash>=cost){money(-cost,'Tow home, '+carName(c.spec));m.act={k:'tow',t0:T,t1:T+1.6*H,label:KN.tow,car:c.id};return}say('The '+carName(c.spec)+' broke down and there is no money for a tow. This one is up to you.');m.free=T+H;return}
+  if(c&&!c.imp&&(c.at==='road'||c.dead)){const tm=miles(hav(c.loc,S.garage)*1.3),RD=window.CFROAD,cov=RD&&RD.plan(),cost=cov?RD.towCost(tm,0):dol(95+4*tm);if(S.cash>=cost){if(cov)RD.used('tow');if(cost)money(-cost,'Tow home, '+carName(c.spec));m.act={k:'tow',t0:T,t1:T+1.6*H,label:KN.tow,car:c.id};return}say('The '+carName(c.spec)+' broke down and there is no money for a tow. This one is up to you.');m.free=T+H;return}
   if(c&&!c.imp&&fuelOf(c)<.1&&S.cash>=dol(20)){money(-dol(20),'Can of gas brought to you');m.act={k:'gas',t0:T,t1:T+45*M,label:KN.gas,car:c.id};return}
   m.free=T+30*M}
 /* A boss gives a new hire far less slack than someone who has shown up for years. n = missed shifts in 60 days, this one too */
