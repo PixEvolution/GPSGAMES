@@ -55,9 +55,11 @@ function sun(t,lat,lng){const q=Math.PI/180,d=t/DAY-10957.5,g=(357.529+.98560028
    Unpaved stretches of a route, read from the map. A dirt road that only crosses yours does not count. */
 const SURF={gravel:['Gravel road',40],fine_gravel:['Gravel road',40],compacted:['Gravel road',40],unpaved:['Unpaved road',35],pebblestone:['Gravel road',35],dirt:['Dirt road',30],earth:['Dirt road',30],ground:['Dirt road',30],grass:['Grass track',15],sand:['Sand',15],mud:['Mud',12]};
 async function surface(co,dist){const pts=co.map(c=>c[1].toFixed(5)+','+c[0].toFixed(5)).join(','),ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),8000);
-  try{const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent('[out:json][timeout:8];way(around:4,'+pts+')[highway]->.a;(way.a[surface~"^('+Object.keys(SURF).join('|')+')$"];way.a[oneway=yes];way.a[toll=yes];);out tags geom 900;'),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal});
+  try{const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent('[out:json][timeout:8];way(around:4,'+pts+')[highway]->.a;(way.a[surface~"^('+Object.keys(SURF).join('|')+')$"];way.a[oneway=yes];way.a[toll=yes];way.a[lanes];);out tags geom 900;'),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal});
     const j=await r.json(),w=(j.elements||[]).filter(e=>e.geometry&&e.tags),out=matchSurface(co,w.filter(e=>SURF[e.tags.surface]));
-    out.one=matchSurface(co,w.filter(e=>e.tags.oneway==='yes').map(e=>({geometry:e.geometry,tags:{surface:'1'}}))).map(x=>[+x[0].toFixed(5),+x[1].toFixed(5)]);out.tw=w.filter(e=>e.tags.toll==='yes');return out}finally{clearTimeout(tm)}}
+    out.one=matchSurface(co,w.filter(e=>e.tags.oneway==='yes').map(e=>({geometry:e.geometry,tags:{surface:'1'}}))).map(x=>[+x[0].toFixed(5),+x[1].toFixed(5)]);out.tw=w.filter(e=>e.tags.toll==='yes');out.ln=laneRuns(co,w);return out}finally{clearTimeout(tm)}}
+/* how many lanes the road has: [from, to, lanes your way, lanes the other way]. A middle turn lane does not count */
+function laneRuns(co,w){return matchSurface(co,w.filter(e=>+e.tags.lanes>0&&!/^(footway|cycleway|service|path)$/.test(e.tags.highway||'')).map(e=>{const t=e.tags,n=Math.min(10,Math.round(+t.lanes)),one=t.oneway==='yes';return{geometry:e.geometry,tags:{surface:one?Math.min(4,n)+'|0':t['lanes:both_ways']||n%2?Math.max(1,(n-1)/2|0)+'|'+Math.max(1,(n-1)/2|0):n/2+'|'+n/2}}})).map(x=>{const n=x[2].split('|').map(Number);return[+x[0].toFixed(5),+x[1].toFixed(5),n[0],n[1]]})}
 function matchSurface(co,ways){if(!ways.length)return[];const la0=co[0][1],kx=111320*Math.cos(la0*Math.PI/180),ky=111320,X=(lng,lat)=>[(lng-co[0][0])*kx,(lat-la0)*ky],P=co.map(c=>X(c[0],c[1])),cum=[0];
   for(let i=1;i<P.length;i++)cum.push(cum[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));const tot=cum[cum.length-1];if(!(tot>0))return[];
   const W=ways.map(w=>{const g=w.geometry.filter(p=>p).map(p=>X(p.lon,p.lat)),xs=g.map(p=>p[0]),ys=g.map(p=>p[1]);return{s:w.tags.surface,g,x0:Math.min(...xs)-9,x1:Math.max(...xs)+9,y0:Math.min(...ys)-9,y1:Math.max(...ys)+9}});
@@ -73,5 +75,5 @@ function splitRuns(runs,surf){if(!surf||!surf.length)return runs;const cuts=[...
 const cap=run=>run[2]&&SURF[run[2]]?SURF[run[2]][1]:999;
 const surfName=k=>SURF[k]?SURF[k][0]:'';
 const roughShare=runs=>{let p=0,s=0;for(const r of runs||[]){if(r[2])s+=r[0]-p;p=r[0]}return s};
-window.CFW={at,ensure,sun,surface,matchSurface,splitRuns,cap,surfName,roughShare,source,classify,urlFor};
+window.CFW={at,ensure,sun,surface,matchSurface,laneRuns,splitRuns,cap,surfName,roughShare,source,classify,urlFor};
 })();

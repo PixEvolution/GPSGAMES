@@ -1,0 +1,90 @@
+/* CARPG — Redline Digital. You in traffic.
+   cf-traffic.js works out what every driver around you does. This file puts your trip into it: the real road, its lanes, lights,
+   stop signs and corners go in, and your progress comes out. Your speed is whatever the cars ahead of you allow.
+   About a minute and a half is known ahead of time. Past that the arrival time is an estimate, the way it is in real life.
+   S.dsty = how you drive: 0 calm, 1 normal, 2 pushing it, 3 cutting up. Nothing else here is saved. */
+(function(){
+const STYLE=[['😌 Calm','Long gaps, no passing. The safest and cheapest way to drive.'],['🙂 Normal','Keeps up with traffic. Passes only with plenty of room.'],['😤 Push it','Short gaps, more lane changes, and about 4 over. More risk, more gas and brakes.'],['🔥 Cut up','About 9 over, weaving through traffic and passing in tight gaps. You crash far more often, and police notice.']];
+const RISK=[.8,1,1.7,3.4],WEAR=[.95,1,1.15,1.4],GAS=[1.05,1,.92,.83],COP=[.7,1,1.6,3],FAST=[0,0,4,9];
+let X=null,dead=0,V={},marks={},lastZ=0;
+const on=()=>!dead&&TRAF&&TRAF.flow,sty=()=>S&&S.dsty!=null?S.dsty:1,mine=tr=>tr&&tr.mode==='drive'?sty():1;
+const clampN=(x,a,b)=>Math.max(a,Math.min(b,x));
+/* lanes your way and lanes the other way. From the map when it says, otherwise from the kind of road */
+function lanes(L,q){for(const x of L.ln||[])if(q>=x[0]&&q<=x[1])return[x[2],x[3]];const r=roadOn(L,q),l=limitAt(L,q),w=townAt(L,q);if(r&&r[2]===2)return[1,0];if(r&&r[2]===1)return[l>=55?w>=.75?3:2:1,0];if((L.one||[]).some(o=>q>=o[0]&&q<=o[1]))return[l>=40?2:1,0];if(l>=65)return[2,0];const n=l>=40&&w>=.6?2:1;return[n,n]}
+const deg=(L,m)=>{const p=roadAt(L.pts,clampN(m/L.dist,0,1));return p.deg==null?0:p.deg};
+function env(tr,L,st,now){const c=tripCar(tr),tot=L.dist,over=tr.mode==='drive'?(tr.over||0)+FAST[sty()]:0,wx=WX[weather()].sp,vm=c&&typeof vcap==='function'?vcap(c):999,pull=c&&HILLS&&L.hill?pullOf(c):null,q=m=>clampN(m/tot,0,1),grip=c?gripR(c):.34,yr=new Date(now).getFullYear();
+  if(!L._j){const tn=(L.turns||[]).map(t=>[t[0]*tot,t[1]]);if(!L.turns)for(const m of cornersOf(L.pts))tn.push([m/cumOf(L.pts)[L.pts.length-1]*tot,10]);
+    Object.defineProperty(L,'_j',{configurable:true,value:{t:tn.map(t=>{const d=((deg(L,t[0]+16)-deg(L,t[0]-16))%360+540)%360-180;return[t[0],t[1],Math.abs(d)>35?Math.sign(d):0]}),j:(L.jx||[]).map(x=>[x[0]*tot,x[1],deg(L,x[0]*tot-9)]),g:(L.sigs||[]).map(g=>[g[0]*tot,g[1],g,limitAt(L,g[0])>38])}})}
+  const J=L._j;
+  return{tot,m0:st.f*tot,t:now,len:240,old:yr<1996,sty:mine(tr),a:c?accelR(c):TAXI_ACCEL,left:LANE&&LANE.left(L.pts[0][0],L.pts[0][1])?1:0,
+    lim:m=>{const r=runAt(L,q(m));return Math.max(3,Math.min(r[1]*wx,surfCap(r))*MPH)},
+    ego:m=>{const f=q(m),r=runAt(L,f),g=pull?HILLS.gradeAt(L.hill,f):0;return Math.max(3,Math.min((r[1]+over)*wx,surfCap(r),vm,g>1?HILLS.climbMph(pull,g,HILLS.elevAt(L.el,f)):999)*MPH)},
+    busy:m=>{const f=q(m),r=roadOn(L,f);return r&&r[2]===2?0:TRAF.busy(townAt(L,f),now,runAt(L,f)[2])},lanes:m=>lanes(L,q(m))[0],opp:m=>lanes(L,q(m))[1],
+    turns:J.t.map(t=>[t[0],turnSpeed(t[1],.31),turnSpeed(t[1],grip),t[2]]),sigs:J.g,junc:J.j,slow:(L.stops||[]).filter(s=>s.plan&&s.f>st.f).map(s=>[s.f*tot,3.5])}}
+/* keep only the points a straight line cannot replace */
+function thin2(p,tol,D){if(p.length<3)return p.slice();const o=[p[0]];let a=0;for(let i=2;i<p.length;i++){const A=p[a],B=p[i];let ok=B[1]-A[1]<40000;for(let k=a+1;ok&&k<i;k++){const w=B[1]-A[1],x=w?A[0]+(B[0]-A[0])*(p[k][1]-A[1])/w:A[0];if(Math.abs(x-p[k][0])*D>tol)ok=false}if(!ok){o.push(p[i-1]);a=i-1}}o.push(p[p.length-1]);return o}
+function commit(){const{tr,L,sim}=X,D=L.dist;let last=X.path[X.path.length-1];for(let i=X.seen;i<sim.i0+sim.P.length;i++){const f=Math.max(last[0],Math.min(1,+(sim.P[i-sim.i0][0]/D).toFixed(8)));last=[f,X.t0+i*500];X.path.push(last)}X.seen=sim.i0+sim.P.length;
+  X.path=thin2(X.path,.3,D);let s=X.head.concat(X.path);const e=X.path[X.path.length-1];
+  if(sim.end)s[s.length-1]=[1,e[1]];else{const c=tripCar(tr),P=sim.P[sim.P.length-1];_vmax=c?vcap(c):999;try{const tail=buildSched({...L,turns:L._j.t.map(t=>[t[0]/D,t[1]])},tr.mode==='drive'?(tr.over||0)+FAST[sty()]:0,c?accelR(c):TAXI_ACCEL,e[0],e[1],P[2],c?gripR(c):.34,c?pullOf(c):TAXI_PULL);s=s.concat(tail.slice(1))}finally{_vmax=999}}
+  L.sched=s;X.sched=s;L.dur=s[s.length-1][1];
+  if(tr.v2)refreshTimes(tr);else{const was=L.t1;L.t1=L.t0+L.dur+(L.stops||[]).reduce((a,x)=>a+x.ms,0);const i=tr.legs.indexOf(L);for(let k=i+1;k<tr.legs.length;k++){tr.legs[k].t0+=L.t1-was;tr.legs[k].t1+=L.t1-was}}}
+function start(tr,L,st,now,from,o){const e=Object.assign(env(tr,L,st,now),o);const sim=TRAF.flow(e,from);sim.more(280);const old=L.sched.filter(x=>x[1]<st.t&&x[0]<=st.f),far=old.filter(x=>x[1]<st.t-120000);
+  X={tr,L,t0:Math.round(st.t),sim,head:(far.length>30?thin2(far,9,L.dist):far).concat(old.slice(far.length)),path:[[st.f,Math.round(st.t)]],seen:1,left:e.left};commit();return X}
+const at=t=>{const s=X.sim;return clampN(Math.floor((t-X.t0)/500)-s.i0,0,s.F.length-1)};
+/* called every second, and on every picture while the map is open */
+function tick(now,pic){if(!on())return;try{tick0(now,pic)}catch(e){X=null;if(++fails>4)dead=1;window.CFFLOWERR=e}}
+let fails=0;
+function tick0(now,pic){const tr=S.trip;if(!tr||tr.mode==='walk'){X=null;return}const L=tr.legs.find(l=>now<l.t1);if(!L||!L.sched||L.pts.length<2||now<L.t0){if(!L||!L.sched)X=null;return}
+  const st=legState(L,now,tr.v2?tr.endF:1);if(st.f>=(tr.v2?tr.endF:1)-1e-7)return;
+  if(st.stop){const stall=/stalled/i.test(st.stop.label||'');if(!X||X.L!==L||!X.live||X.stop!==st.stop||Math.abs(now-X.last)>6000){const from=X&&X.L===L&&X.sim&&!X.live?X.sim.F[at(st.t)]:null;X={tr,L,live:TRAF.live(env(tr,L,st,now),from,stall),stop:st.stop,last:now,left:0,stall};X.left=LANE&&LANE.left(L.pts[0][0],L.pts[0][1])?1:0;X.cars=X.live.step(.1)}
+    else if(now>X.last){X.cars=X.live.step((now-X.last)/1000);X.last=now}return}
+  if(X&&X.live){const ok=X.L===L&&now-X.last<6000;start(tr,L,st,now,ok?X.cars:null,{v0:0,pull:1,at:'go'});return}
+  if(X&&X.L===L&&X.sched!==L.sched&&X.sim){const k=at(st.t),P=X.sim.P[k],ok=Math.abs(P[0]-st.f*L.dist)<60;start(tr,L,st,now,ok?X.sim.F[k]:null,ok?{v0:P[2],y0:P[1],ln0:P[5]}:{v0:0,pull:1});return}
+  const ahead=X&&X.L===L?X.t0+X.sim.n*250-st.t:-1;
+  if(ahead<0&&!(X&&X.L===L&&X.sim.end)){const w=Math.min(700,st.t),v=w<60?0:(st.f-schedFrac(L,st.t-w))*L.dist/w*1000;start(tr,L,st,now,null,{v0:v,pull:v<.5?1:0});return}
+  if(!X.sim.end){if(ahead<95000)X.sim.more(pic?3:Math.max(0,Math.ceil((80000-ahead)/250)));if(X.sim.end||(X.sim.i0+X.sim.P.length-X.seen)>=40)commit()}
+  const k=Math.floor((st.t-X.t0)/500)-20;if(k-X.sim.i0>60&&X.seen>k)X.sim.trim(k)}
+const live=L=>X&&X.L===L?X:null;
+/* what is going on right now, in words */
+function why(L,now){const x=live(L);if(!x)return null;if(x.live)return null;const st=legState(L,now,1);if(st.stop)return null;const P=x.sim.P[at(st.t)],v=P[2],w=P[3],o=P[4],mph=Math.round(P[7]/MPH),r={w,v};
+  if(w===1)r.t=P[7]<1?(v<1?'🚗 Stopped behind another car':'🚗 Slowing for a stopped car'):(o&&o.p===0?'🐢 Behind a slow driver doing ':o&&o.p===4?'🤳 Behind someone who is not paying attention, doing ':'🚗 Behind a car doing ')+mph;
+  else if(w===2){const g=(L.sigs||[]).find(g=>g[1]==='l'&&(g[0]-st.f)*L.dist>-2),k=g&&TRAF.light(g,now,limitAt(L,g[0])>38).k;r.t=k==='g'&&v<1?(((g[0]-st.f)*L.dist)<14&&P[7]<2&&o?'🟢 No room past the light, so you keep the crossing open':'🟢 The light just turned green'):v<1?'🔴 Waiting at a red light':'🔴 Slowing for a red light'}
+  else if(w===3)r.t=v<1?'🛑 Stopped at a stop sign':'🛑 Slowing for a stop sign';else if(w===5)r.t='👀 Waiting for a gap to pull out';else if(w===6)r.t='🔴 In line at a red light';else if(w===9)r.t='🛑 In line at a stop sign';
+  else if(w===7)r.t='↖️ Passing '+(o&&o.p===0?'a slow driver':'another car');else if(w===8)r.t='↙️ Your lane ends. Merging';else r.t='';return r}
+/* ---------- the picture ---------- */
+const kOf=(z,wide)=>({15:.27,16:.4}[z]||carK(z))*(wide?.84:1);
+function geo(L,m,z,mpp){const l=lanes(L,clampN(m/L.dist,0,1)),n=Math.max(1,l[0]),o=l[1],wide=n>1||o>1,k=kOf(z,wide);return{n,o,k,lp:n===1&&o===1?Math.max(4.2/mpp,18*k+1):Math.max(3.4/mpp,18*k)}}
+function clear(){for(const i in marks)marks[i].remove();marks={};V={}}
+const lerpA=(a,b,k)=>a+(((b-a)%360+540)%360-180)*k;
+/* where everyone is this instant. Cars are drawn bigger than life, so lines of them are spread toward the back:
+   the first one stays behind the stop line, and nobody sits on top of anybody */
+function frame(L,f,now,dt){tick(now,1);const x=live(L);if(!x||!map||!ART)return null;const z=Math.round(map.getZoom()),tot=L.dist,la=L.pts[0][0],mpp=156543*Math.max(.05,Math.cos(la*Math.PI/180))/Math.pow(2,map.getZoom()),me=f*tot,sd=x.left?-1:1;let A,B,k=0,P=null,Q=null;
+  if(x.live)A=B=x.cars;else{const st=legState(L,now,1),i=at(st.t);A=x.sim.F[i];B=x.sim.F[Math.min(i+1,x.sim.F.length-1)];k=clampN((st.t-x.t0)/500-x.sim.i0-i,0,1);P=x.sim.P[i];Q=x.sim.P[Math.min(i+1,x.sim.P.length-1)]}
+  if(!x.born)x.born=now;if(x.A!==A){x.A=A;x.pair=new Map();for(const b of B)x.pair.set(b[0].id,b)}
+  if(Math.abs(z-lastZ)>.1){lastZ=z;V={}}
+  const y=P?P[1]+(Q[1]-P[1])*k:x.stall?0:-.85,mv_=P?P[2]:0,gm=geo(L,me,z,mpp),l=[{id:0,o:{len:4.7},m:me,y,v:mv_,dir:1,me:1}];
+  for(const a of A){const b=x.pair.get(a[0].id)||a,c={id:a[0].id,o:a[0],dir:a[6],v:a[3]+(b[3]-a[3])*k,y:a[2]+(b[2]-a[2])*k,br:a[8],bl:a[9],m:a[1]+(b[1]-a[1])*k,s:0,b:0,J:0};
+    const sa=a[4],sb=b[4];if(sa||sb){const J=sa?a[10]:b[10],br=sa?a[11]:b[11],pos=q=>q[4]===2?-q[5]:q[4]===1?q[5]:(q[1]-J)*q[6],p=pos(a)+(pos(b)-pos(a))*k,out=sb===1||sa===1;c.J=J;c.b=br;if(out?p>0:p<0){c.s=Math.abs(p);c.side=out?1:2}else c.m=J+p*a[6]}l.push(c)}
+  const kk=1-Math.exp(-dt/.45),lines=L._j?L._j.g:[];
+  for(const d of[1,-1]){const row=l.filter(c=>c.dir===d&&!c.side).sort((a,b)=>(b.m-a.m)*d),prev={};for(const c of row){const g=geo(L,c.m,z,mpp),vl=43*g.k*mpp+2.5,ex=Math.max(0,(vl-6)/2),ln=Math.round(c.y),pos=c.m*d;let want=0;
+      if(ex>0){for(const G of lines){const lx=d>0?G[0]:G[0]+(G[1]==='l'?31:24),q=(lx-c.m)*d;if(q>-2&&q<30)want=Math.max(want,ex*clampN((5-c.v)/4,0,1)*(1-q/30))}if(prev[ln]!=null)want=Math.max(want,Math.min(70,pos-(prev[ln]-vl)))}
+      const s=V[c.id]||(V[c.id]={sh:want,off:null,deg:null});s.sh+=(want-s.sh)*kk;s.seen=now;c.at=c.m-s.sh*d;prev[ln]=pos-s.sh}}
+  for(const i in V)if(V[i].seen!==now&&!l.some(c=>c.id===+i))delete V[i];
+  x.l=l;const g=gm,s=V[0],off=((g.n+g.o)/2-.5-y)*g.lp*sd;s.off=s.off==null?off:s.off+(off-s.off)*(1-Math.exp(-dt/.3));s.k=s.k==null?g.k:s.k+(g.k-s.k)*kk;return{shift:s.sh/tot,off:s.off,k:s.k,z,mpp,bl:P?P[6]:0}}
+function draw(L,fr,now,dt,q){const x=live(L);if(!x||!x.l||fr.z<15){clear();return}const tot=L.dist,sd=x.left?-1:1,dark=darkAt(now,S.loc,new Date(now).getHours()),sz=map.getSize(),far=(Math.hypot(sz.x,sz.y)/2+90)*fr.mpp,mx=111320*Math.cos(L.pts[0][0]*Math.PI/180),me=x.l[0].m,seen={},kd=1-Math.exp(-dt/.16),ko=1-Math.exp(-dt/.3);
+  for(const c of x.l){if(c.me)continue;let p,h,op=1;const m=c.side?c.J:c.at,g=geo(L,m,fr.z,fr.mpp);p=roadAt(L.pts,clampN(m/tot,0,1));h=(p.deg||0)+(c.dir<0?180:0);let lat=p.lat,lng=p.lng,off=((g.n+g.o)/2-.5-c.y)*g.lp*sd;
+    if(c.side){const r=c.b*Math.PI/180;lat+=Math.cos(r)*c.s/111320;lng+=Math.sin(r)*c.s/mx;h=c.side===1?c.b:c.b+180;off=g.lp*.5*sd;op=clampN((TRAF.EXT-c.s)/30,0,1)}
+    else if(m>tot||m<0){const e=m>tot?m-tot:-m,r=((p.deg||0)+(m<0?180:0))*Math.PI/180;lat+=Math.cos(r)*e/111320;lng+=Math.sin(r)*e/mx;op=clampN((TRAF.EXT-e)/45,0,1)}
+    op*=clampN((TRAF.AH-(c.m-me))/60,0,1)*clampN((TRAF.BE+(c.m-me))/50,0,1);
+    if(Math.abs(lat-q.lat)*111320>far||Math.abs(lng-q.lng)*mx>far)continue;const s=V[c.id]||(V[c.id]={sh:0});s.seen=now;if(s.deg==null){s.deg=h;s.of=off}s.deg=lerpA(s.deg,h,kd);s.of+=(off-s.of)*ko;s.op=s.op==null?(now-x.born<900?op:0):s.op+(op-s.op)*Math.min(1,dt*3);
+    let M=marks[c.id];if(!M)M=marks[c.id]=window.L.marker([lat,lng],{zIndexOffset:500,interactive:false,keyboard:false,icon:icon('<div class="vrot" style="position:absolute;width:0;height:0"></div>')}).addTo(map);put(M,lat,lng);seen[c.id]=1;const el=M._icon&&M._icon.querySelector('.vrot');if(!el)continue;
+    const key=(dark?1:0)+'|'+(c.br?1:0)+'|'+(c.bl||0);if(M._h!==key){M._h=key;el.innerHTML=ART.top(c.o.kind,c.o.color,0,c.br,dark,c.bl||0)}const r=s.deg*Math.PI/180;el.style.opacity=s.op.toFixed(2);el.style.transform='translate('+(Math.cos(r)*s.of).toFixed(2)+'px,'+(Math.sin(r)*s.of).toFixed(2)+'px) rotate('+s.deg.toFixed(1)+'deg) scale('+(g.k*.94).toFixed(3)+')'}
+  for(const i in marks)if(!seen[i]){marks[i].remove();delete marks[i]}}
+/* ---------- how you drive ---------- */
+function set(n){n=clampN(+n||0,0,3);S.dsty=n;const tr=S.trip;if(tr&&tr.mode==='drive'&&tr.v2){const c=carById(tr.carId);if(tr.plan&&c)tr.plan.rk=riskNow(c);replan(tr);tick(NOW())}toast(STYLE[n][1]);save();render()}
+const chips=()=>on()?'<div style="display:flex;gap:5px;margin-top:7px" role="group" aria-label="How you drive">'+STYLE.map((s,i)=>'<button class="chip'+(sty()===i?' on':'')+'" style="margin:0;flex:1;padding:6px 2px;font-size:12px;white-space:nowrap" onclick="G.drv('+i+')">'+s[0]+'</button>').join('')+'</div>':'';
+/* police see how you drive, not only how fast. Returns 1 when that is what you get stopped for */
+const wild=()=>sty()===3&&Math.random()<.16;
+const blink=now=>{if(!X||!X.sim)return 0;const st=legState(X.L,now,1);return X.sim.P[at(st.t)][6]||0};
+window.CFFLOW={blink,tick,why,frame,draw,clear,set,chips,wild,extra:()=>on()?FAST[sty()]:0,lanes,on:L=>!!live(L),risk:()=>RISK[sty()],wear:()=>WEAR[sty()],mpg:()=>GAS[sty()],cop:()=>COP[sty()],STYLE,state:()=>X};
+})();
