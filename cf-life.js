@@ -73,7 +73,7 @@ function drift(a,b){const m=me(),h=(b-a)/H;if(h<=0)return;const k=m.act&&m.act.k
   m.en=Math.max(0,m.en-5.5*h*(W()?W().tire():1));const wr=S.cars.some(c=>c.job&&c.job.kind==='diy'&&nearMe(c));
   /* work wears you down, an evening at home brings you back to okay, and things you like lift you above that */
   const q=k==='work'?-1:k==='friends'?9:k==='wrench'||wr?3:S.trip&&!S.trip.life?3:isHome()?(m.mood<60+(W()?W().cozy():0)?1.1:0):0;m.mood=clamp(m.mood+h*q-(m.fed<40?2*h:0),0,100)}
-function eat(){const m=me();if(m.food>=1){m.food--;m.fed=100;return}const c=dol(34*colF());if(S.cash>=c){money(-c,'Takeout, no groceries at home');m.fed=90;return}m.fed=Math.max(0,m.fed-35);log('There is no food at home and no money for takeout. You went to bed hungry.')}
+function eat(){const m=me();if(m.food>=1){m.food--;m.fed=100;return}const c=dol(34*colF());if(S.cash>=c){money(-c,'Takeout, no groceries at home');if(window.CFWHO)window.CFWHO.ate();m.fed=90;return}m.fed=Math.max(0,m.fed-35);log('There is no food at home and no money for takeout. You went to bed hungry.')}
 /* hours of sleep that count for driving, and how much likelier a crash is */
 const rested=T=>{const m=me(),up=(T-m.up)/H;return up>24?3:up>19?Math.min(m.slept,4.5):m.slept};
 function crash(T){const m=me();if(!m)return 1;const s=rested(T);return s>=7?1:s>=6?1.3:s>=5?1.9:s>=4?4.3:11.5}
@@ -97,7 +97,7 @@ function begin(ev,T){const m=me();if(ev.k==='work'&&!m.job)return;m.done[ev.key]
 const pays=j=>TR[j.tr].lv[j.lv][1];
 function finish(T){const m=me(),a=m.act;m.act=null;changed=1;m.hold=live(T)&&!isHome()?T+3*M:0;
   if(a.k==='sleep'){m.slept=+(m.sl||0).toFixed(1);m.up=T;if(m.slept<5)say('You only slept '+m.slept+' hours. Driving tired is dangerous.')}
-  else if(a.k==='work'){const j=m.job;if(!j)return;const h=(T-a.t0)/H,ph=Math.max(0,h-(h>6?.5:0)),X=TR[j.tr];j.earn=(j.earn||0)+ph*j.wage;j.hrs=(j.hrs||0)+ph;j.n=(j.n||0)+(h>2?1:0);if(X.xp)addXp(X.xp*ph);
+  else if(a.k==='work'){const j=m.job;if(!j)return;const h=(T-a.t0)/H,ph=Math.max(0,h-(h>6?.5:0)),X=TR[j.tr];j.earn=(j.earn||0)+ph*j.wage;j.hrs=(j.hrs||0)+ph;j.n=(j.n||0)+(h>2?1:0);if(window.CFWHO&&h>0)window.CFWHO.worked(j.tr,h);if(X.xp)addXp(X.xp*ph);
     j.perf=clamp(j.perf+(m.en>30?.5:-.8)+(m.mood>30?.3:-.6)+(rested(T)>=6?.2:-.4)+(m.fed>50?0:-.6),0,100);m.sum.work++;
     const nx=j.lv+1;if(X.lv[nx]&&j.perf>=70&&j.n>=STEP[nx]&&(!X.sk||S.skill>=X.sk[nx])){j.lv=nx;j.wage=Math.round(X.lv[nx][1]*j.f*4)/4;m.cv[j.tr]=nx;say('You were promoted at '+j.co+': '+X.lv[nx][0]+', '+fmt2(j.wage)+' an hour.')}}
   else if(a.k==='shop')groceries(1);
@@ -125,6 +125,8 @@ function step(T){const m=me();
   if(T>=add(m.day,1)){{const j=m.job,d=m.day,w=j&&offOn(m,d)&&workOn(m,d),y=new Date(d).getFullYear();if(w){if(j.py!==y){j.py=y;j.pto=0}if(T-j.t>90*D&&j.pto<10){j.pto++;const h=j.h1-j.h0;j.earn+=(h-(h>6?.5:0))*j.wage}else j.perf=Math.max(0,j.perf-2)}}m.day=day(T);eat();if(W())W().daily(T);for(const o of[m.done,m.skip])for(const k in o)if(o[k]<T-15*D)delete o[k];m.cal=m.cal.filter(e=>e.rep||e.k==='off'||e.t>T-40*D)}
   news(T);const j=m.job;if(j&&T>=j.payT)pay(T);if(j&&T-(j.rise||j.t)>365*D){j.rise=(j.rise||j.t)+365*D;j.f*=1.03;j.wage=Math.round(pays(j)*j.f*4)/4;say('Yearly raise at '+j.co+': '+fmt2(j.wage)+' an hour.')}
   missed(T);if(S.trip){if(!S.trip.life){m.go=null;m.out=0}return}
+  /* you are doing it yourself right now. The clock and the boss do not stop */
+  if(S.ctl){m.out=1;return}
   if(m.go)arrived(T);
   if(m.act){if(T<m.act.t1)return;finish(T)}
   if(S.trip||S.shift||S.race||S.away||T<m.free)return;

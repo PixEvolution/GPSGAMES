@@ -10,6 +10,7 @@ const HOW={
  left:[10,1,0,'You turned left and a car coming the other way hit you.','A left turn has to wait for everyone coming straight. If you are not sure you have time, you do not.'],
  pull:[8,1,0,'You pulled out from a stop sign in front of a car you did not see.','Look left, right, then left again. The roof post next to the windshield can hide a whole car, so move your head.'],
  lane:[8,1,0,'You changed lanes into a car in your blind spot.','Mirrors do not show everything. Look over your shoulder every time.'],
+ wall:[0,1,1,'You hit something solid at the side of the road.','Look where you want to go, not at what you are afraid of hitting. Your hands follow your eyes. If you cannot stop in time, brake hard and straight first, then steer.'],
  slide:[6,1,1,'You came into a curve too fast, slid off the road and hit a pole.','Slow down before the curve, not in it. If the car slides, look and steer where you want to go and stay off the brake.'],
  drift:[4,1,1,'You drifted off the road and hit a guardrail.','Being tired is like being drunk. If you cannot remember the last few miles, stop and sleep.'],
  hit:[22,0,0,'You were stopped in traffic and someone ran into you from behind.','Leave room in front of you when you stop. You should see the tires of the car ahead. Then a hit does not push you into it.',.2],
@@ -31,8 +32,9 @@ const ageRisk=()=>{const a=myAge();return!a||a>=25?1:a>=20?1.6:3};
 const upCost=()=>{const s=S.cars.reduce((a,c)=>a+insCost(c,c.ins),0),full=S.cars.reduce((a,c)=>a+(c.ins==='full'?trueValue(c)*.024/12*fullF():0),0);return Math.round((s-full)/record()*UP*36)};
 const say=t=>log(t),quiet=()=>LIFE&&LIFE.catching();
 /* a crash or a deer just happened. v0: what the car was worth right before */
-function start(car,e,v0){const deer=e.type==='deer',sev=e.wreck?2:e.strand?1:0,bad=WX[weather()].cr>1,me=LIFE&&LIFE.me(),tired=me&&LIFE.crash(NOW())>1.5;let key='deer';
-  if(!deer){const BK=window.CFBIKE,bk=car.spec.bike&&BK,w=Object.keys(HOW).filter(k=>bk?/^(b_|rear|hit|red|merge|lane)/.test(k):!/^b_/.test(k)).map(k=>[k,HOW[k][0]*(k==='slide'&&bad?5:k==='drift'&&tired?6:k==='rear'&&bad?1.5:1)]);let x=Math.random()*w.reduce((a,y)=>a+y[1],0);key=w[0][0];for(const y of w){x-=y[1];if(x<=0){key=y[0];break}}}
+function start(car,e,v0){const how=e.key;const deer=e.type==='deer',sev=e.wreck?2:e.strand?1:0,bad=WX[weather()].cr>1,me=LIFE&&LIFE.me(),tired=me&&LIFE.crash(NOW())>1.5;let key='deer';
+  if(!deer){const BK=window.CFBIKE,bk=car.spec.bike&&BK,w=Object.keys(HOW).filter(k=>bk?/^(b_|rear|hit|red|merge|lane)/.test(k):!/^b_/.test(k)).map(k=>[k,HOW[k][0]*(k==='slide'&&bad?5:k==='drift'&&tired?6:k==='rear'&&bad?1.5:1)]);let x=Math.random()*w.reduce((a,y)=>a+y[1],0);key=w[0][0];for(const y of w){x-=y[1];if(x<=0){key=y[0];break}}if(how&&HOW[how])key=how}
+  {const l=[.45,.8,1][sev],z=/^(rear|slide|wall|drift|deer|left|red)$/.test(key)?'f':key==='hit'?'r':'s',b=car.bmp&&(car.fl||[]).some(x=>/^(dents|smash|frame)$/.test(x[0]))?car.bmp:car.bmp={};b[z]=Math.max(b[z]||0,l);if(z!=='s')b.s=Math.max(b.s||0,l*.4)}
   const h=HOW[key],size=clamp(newPrice0(car.spec)/INF()/35000,.6,2.5),sh=S.shift,work=sh&&sh.carId===car.id?(sh.type==='ride'||sh.type==='taxi'?'ride':/haul|long/.test(sh.type)?'':'food'):'';
   const k={id:S.nextId++,t:NOW(),car:car.id,name:carName(car.spec),key,sev,fault:deer?0:h[1],one:deer||h[2]?1:0,acv:Math.round(v0),dmg:0,ins:car.ins||'none',work,did:{},st:'scene',pol:Object.assign({},pol())};
   if(car.acc&&car.acc.cam)k.did.cam=1;

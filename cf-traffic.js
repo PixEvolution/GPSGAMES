@@ -28,8 +28,10 @@ const hash=x=>{let h=2166136261;x=String(x);for(let i=0;i<x.length;i++){h^=x.cha
 /* a traffic light runs on its own clock, the same for everyone. t is the time in ms */
 function light(g,t,big){const h=hash(g[3]+'|'+g[4]),C=66+Math.round(h*40),G=Math.round(C*(big?.56:.47)),x=((t/1000+h*9973)%C+C)%C;return x<G?{k:'g',left:G-x}:x<G+3.6?{k:'y',left:G+3.6-x,red:C-G-3.6}:{k:'r',left:C-x,on:x-G-3.6}}
 const pickKind=(q,hr)=>{const r=Math.random(),n=hr>=22||hr<5;return r<(n?.08:.16)?0:r<.70?1:r<.87?2:r<(n?.96:.92)?3:4};
+/* what shape the car is in, 0 to 100. The average car on the road is over 12 years old, and one in seven is a beater (est) */
+const HPS=()=>{const r=Math.random();return Math.round(r<.3?85+Math.random()*15:r<.86?42+Math.random()*43:6+Math.random()*32)};
 function driver(old,hr,q,truck){const r=Math.random(),k=old?(r<.72?'sedan':r<.9?'pickup':r<.97?'van':'suv'):(r<.42?'sedan':r<.75?'suv':r<.93?'pickup':'van'),p=pickKind(q,hr),d=DRV[p];
-  return{id:++id,kind:k,color:pick(PAINT),p,u:d[0]+Math.random()*d[1],T:d[2]*(.85+Math.random()*.3),a:d[3],b:d[4],ph:Math.random()*99,len:k==='van'?5.6:k==='pickup'?5.5:4.7}}
+  return{id:++id,kind:k,color:pick(PAINT),p,u:d[0]+Math.random()*d[1],T:d[2]*(.85+Math.random()*.3),a:d[3],b:d[4],ph:Math.random()*99,hp:HPS(),len:k==='van'?5.6:k==='pickup'?5.5:4.7}}
 /* cars bunch up: many short gaps and a few long ones */
 const room=q=>1000/(2+16*Math.pow(q,1.15))*(.12-.88*Math.log(1-Math.random()*.97));
 const idm=(v,v0,gap,dv,T,a,b,s0)=>{let x=v>v0?-Math.min(b,.4+(v-v0)*.9):a*(1-Math.pow(v/Math.max(.5,v0),4));if(gap<1e8){const s=s0+Math.max(0,v*T+v*dv/(2*Math.sqrt(a*b)));x-=a*Math.pow(s/Math.max(.3,gap),2)}return Math.max(-8.5,Math.min(a,x))};
