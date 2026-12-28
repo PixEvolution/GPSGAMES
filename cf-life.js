@@ -57,20 +57,22 @@ const offOn=(m,d)=>m.cal.find(e=>e.k==='off'&&hits(e,d));
 function planDay(d){const m=me()||S.me;if(!m)return[];const out=[],w0=workOn(m,d),off=offOn(m,d),w=w0&&!off?w0:null;if(w)out.push(w);if(off)out.push({k:'off',key:'o'+off.id+'|'+d,t0:d,t1:d,label:'Day off',id:off.id,info:1});
   for(const e of m.cal)if(e.k!=='off'&&hits(e,d)){const x=new Date(e.t),t0=at(d,x.getHours()+x.getMinutes()/60);out.push({k:e.k,key:'c'+e.id+'|'+d,t0,t1:t0+e.dur*M,id:e.id,label:e.label||EV[e.k][0],place:e.k==='go'?e.arg:null,rep:e.rep})}
   if(m.shop.on&&new Date(d).getDay()===m.shop.day){let t0=at(d,m.shop.h);const y=sleepOf(m,add(d,-1));if(y)t0=Math.max(t0,y.t1+30*M);if(w&&t0<w.t1+20*M&&t0+60*M>w.t0-30*M)t0=w.t1+20*M;out.push({k:'shop',key:'s'+d,t0,t1:t0+40*M,label:'Groceries',auto:1})}
+  if(W()&&W().wantWash()&&new Date(d).getDay()===(m.shop.day+1)%7){let t0=at(d,13);if(w&&t0<w.t1+20*M&&t0+90*M>w.t0-30*M)t0=w.t1+20*M;if(new Date(t0).getHours()<21&&day(t0)===d)out.push({k:'laundry',key:'l'+d,t0,t1:t0+90*M,label:'Laundry',auto:1})}
   const z=sleepOf(m,d);if(z)out.push(z);
   return out.sort((a,b)=>a.t0-b.t0)}
+const W=()=>window.CFOWN||null;
 const PR={work:0,off:9,service:1,go:2,cruise:2,friends:2,wrench:3,shop:4,sleep:5};
 function open(T){const m=me(),d=day(T),l=[];for(let i=-1;i<2;i++)l.push(...planDay(add(d,i)));return l.filter(b=>!b.info&&!m.done[b.key]&&!m.skip[b.key]&&b.t1>T&&!(b.k==='sleep'&&(T<m.since+6*H&&b.t0<m.since+6*H||T<(m.late||0))))}
-const place=b=>b.k==='shop'?store():b.k==='friends'?hang(b.key):b.k==='wrench'?home():b.k==='cruise'||b.k==='service'?null:b.place||null;
+const place=b=>b.k==='shop'?store():b.k==='friends'?hang(b.key):b.k==='wrench'?home():b.k==='cruise'||b.k==='service'?null:W()&&W().is(b.k)?W().place(b.k,b.key,b.t0):b.place||null;
 const leave=b=>{const p=place(b);return b.t0-(p?travelMs(S.loc,p):0)-(b.k==='work'?8*M:0)};
 /* ---------- time passes ---------- */
 const KN={work:'At work',sleep:'Asleep',shop:'Buying groceries',friends:'Out with friends',wrench:'Working on the car',go:'Out',cruise:'Taking a break on a cruise',tow:'Waiting for the tow truck',gas:'Getting a can of gas'};
 const busy=()=>{const m=me();return!!(m&&m.act&&m.act.k!=='wrench'&&m.act.k!=='go')};
 function drift(a,b){const m=me(),h=(b-a)/H;if(h<=0)return;const k=m.act&&m.act.k;
-  if(k==='sleep'){m.en=Math.min(100,m.en+13*h);m.sl=(m.sl||0)+h;return}
-  m.en=Math.max(0,m.en-5.5*h);const wr=S.cars.some(c=>c.job&&c.job.kind==='diy'&&nearMe(c));
+  if(k==='sleep'){m.en=Math.min(100,m.en+13*h*(W()?W().rest():1));m.sl=(m.sl||0)+h;return}
+  m.en=Math.max(0,m.en-5.5*h*(W()?W().tire():1));const wr=S.cars.some(c=>c.job&&c.job.kind==='diy'&&nearMe(c));
   /* work wears you down, an evening at home brings you back to okay, and things you like lift you above that */
-  const q=k==='work'?-1:k==='friends'?9:k==='wrench'||wr?3:S.trip&&!S.trip.life?3:isHome()?(m.mood<60?1.1:0):0;m.mood=clamp(m.mood+h*q-(m.fed<40?2*h:0),0,100)}
+  const q=k==='work'?-1:k==='friends'?9:k==='wrench'||wr?3:S.trip&&!S.trip.life?3:isHome()?(m.mood<60+(W()?W().cozy():0)?1.1:0):0;m.mood=clamp(m.mood+h*q-(m.fed<40?2*h:0),0,100)}
 function eat(){const m=me();if(m.food>=1){m.food--;m.fed=100;return}const c=dol(34*colF());if(S.cash>=c){money(-c,'Takeout, no groceries at home');m.fed=90;return}m.fed=Math.max(0,m.fed-35);log('There is no food at home and no money for takeout. You went to bed hungry.')}
 /* hours of sleep that count for driving, and how much likelier a crash is */
 const rested=T=>{const m=me(),up=(T-m.up)/H;return up>24?3:up>19?Math.min(m.slept,4.5):m.slept};
@@ -78,7 +80,7 @@ function crash(T){const m=me();if(!m)return 1;const s=rested(T);return s>=7?1:s>
 let catching=0,changed=0;
 const say=x=>{log(x);changed=1};
 /* start moving toward a place. Returns 1 when under way, 0 when waiting on the map, -1 when there is no way to get there */
-function travel(to,T,ev){const m=me(),a=S.loc,k=rk(a,to);let r=m.rt[k];const want=ev&&ev.place&&ev.place.car&&carById(ev.place.car),own=want&&canDrive(want)?want:null,how=own||ev&&ev.k==='cruise'?'car':mode(a,to),c=how==='car'?own||wheels():null,kind=to.home?'garage':'point',id=to.home?undefined:{lat:to.lat,lng:to.lng,label:to.label};
+function travel(to,T,ev){const m=me(),a=S.loc,k=rk(a,to);let r=m.rt[k];const want=ev&&ev.place&&ev.place.car&&carById(ev.place.car),own=want&&canDrive(want)?want:null,how=own||ev&&(ev.k==='cruise'||W()&&W().needsCar(ev.k)&&wheels())?'car':mode(a,to),c=how==='car'?own||wheels():null,kind=to.home?'garage':'point',id=to.home?undefined:{lat:to.lat,lng:to.lng,label:to.label};
   if(how==='ride'&&S.cash<dol(12)&&hav(a,to)>9000)return-1;
   if(!r&&live(T)){if(!fetching){fetching=1;(window.CFCITY?window.CFCITY.look(to):Promise.resolve()).then(()=>route(a,to)).then(x=>{keep(k,x)}).catch(()=>{keep(k,guess(a,to))}).then(()=>{fetching=0})}return 0}
   if(r&&r.real===false)delete m.rt[k];r=r||guess(a,to);m.go={k:ev?ev.k:'home',ev,to,car:c?c.id:0};changed=1;ui.pt=null;
@@ -101,6 +103,7 @@ function finish(T){const m=me(),a=m.act;m.act=null;changed=1;m.hold=live(T)&&!is
   else if(a.k==='shop')groceries(1);
   else if(a.k==='friends'){const c=dol(25*colF());if(S.cash>=c)money(-c,'Out with friends')}
   else if(a.k==='cruise')m.mood=Math.min(100,m.mood+12);
+  else if(W()&&(a.ow||W().is(a.k)))W().finish(a,T);
   else if(a.k==='tow'||a.k==='gas'){const c=carById(a.car);if(c&&a.k==='tow'){parkAt(c,homeProp());S.loc=homeLoc();m.out=0;say('The tow truck dropped you and the '+carName(c.spec)+' at home.')}else if(c)c.fuel=2}}
 function groceries(trip){const m=me(),want=Math.max(0,14-m.food),days=Math.min(want,m.food<4?10:7);if(days<1)return;const per=dol(735*colF())/70,n=Math.min(days,Math.floor(S.cash/per));if(n<1){say('You could not pay for groceries.');return}money(-Math.round(n*per),'Groceries for '+Math.round(n)+' days');m.food+=n;m.sum.shop++}
 /* the trip is over: did it get there? */
@@ -117,17 +120,18 @@ function noShow(T,why){const m=me(),j=m.job;j.perf=Math.max(0,j.perf-12);j.miss=
 function missed(T){const m=me(),j=m.job;if(!j)return;for(let i=-1;i<1;i++){const d=add(day(T),i),w=offOn(m,d)?null:workOn(m,d);if(!w||w.t1>T||w.t0<j.t||m.done[w.key]||m.skip[w.key]||w.t1<m.since)continue;m.done[w.key]=w.t1;noShow(T,'You did not show up for work at '+j.co+'.');if(!m.job)return}}
 function pay(T){const m=me(),j=m.job,g=Math.round(j.earn||0);j.payT+=14*D;if(!g)return;const L=life();taxRoll(T);const fica=Math.round(g*.0765),wh=Math.round(Math.max(0,g-dol(14000)/26)*.22);j.earn=0;j.hrs=0;L.tax.inc+=g;L.tax.wh=(L.tax.wh||0)+wh;money(g-fica-wh,'Paycheck, '+j.co+' ('+fmt(g)+' before taxes)');m.sum.pay+=g-fica-wh;m.paid=1;j.last=[g,fica,wh]}
 function quit(fired){const m=me(),j=m.job;if(!j)return;if(j.earn>1){j.payT=0;pay(NOW())}if(m.act&&m.act.k==='work')m.act=null;m.job=null;say(fired?'You were fired from '+j.co+' for '+fired+'.':'You quit your job at '+j.co+'. Your last pay came in.')}
-function news(T){const m=me();for(const a of m.apps.slice())if(T>=a.at){m.apps.splice(m.apps.indexOf(a),1);const p=.55+.05*Math.min(4,S.skill)*(a.o.tr==='wrench'?1.5:.5)+(m.cv[a.o.tr]?.2:0)+(a.o.lv?-.1:.1);if(a.r<p){m.offers.push({o:a.o,exp:T+4*D});say(a.o.co+' wants to hire you. Answer them under Career, Job.')}else say(a.o.co+' went with someone else.')}m.offers=m.offers.filter(x=>x.exp>T)}
+function news(T){const m=me();for(const a of m.apps.slice())if(T>=a.at){m.apps.splice(m.apps.indexOf(a),1);const p=.55+.05*Math.min(4,S.skill)*(a.o.tr==='wrench'?1.5:.5)+(m.cv[a.o.tr]?.2:0)+(W()?W().hire():0)+(a.o.lv?-.1:.1);if(a.r<p){m.offers.push({o:a.o,exp:T+4*D});say(a.o.co+' wants to hire you. Answer them under Career, Job.')}else say(a.o.co+' went with someone else.')}m.offers=m.offers.filter(x=>x.exp>T)}
 function step(T){const m=me();
-  if(T>=add(m.day,1)){{const j=m.job,d=m.day,w=j&&offOn(m,d)&&workOn(m,d),y=new Date(d).getFullYear();if(w){if(j.py!==y){j.py=y;j.pto=0}if(T-j.t>90*D&&j.pto<10){j.pto++;const h=j.h1-j.h0;j.earn+=(h-(h>6?.5:0))*j.wage}else j.perf=Math.max(0,j.perf-2)}}m.day=day(T);eat();for(const o of[m.done,m.skip])for(const k in o)if(o[k]<T-15*D)delete o[k];m.cal=m.cal.filter(e=>e.rep||e.k==='off'||e.t>T-40*D)}
+  if(T>=add(m.day,1)){{const j=m.job,d=m.day,w=j&&offOn(m,d)&&workOn(m,d),y=new Date(d).getFullYear();if(w){if(j.py!==y){j.py=y;j.pto=0}if(T-j.t>90*D&&j.pto<10){j.pto++;const h=j.h1-j.h0;j.earn+=(h-(h>6?.5:0))*j.wage}else j.perf=Math.max(0,j.perf-2)}}m.day=day(T);eat();if(W())W().daily(T);for(const o of[m.done,m.skip])for(const k in o)if(o[k]<T-15*D)delete o[k];m.cal=m.cal.filter(e=>e.rep||e.k==='off'||e.t>T-40*D)}
   news(T);const j=m.job;if(j&&T>=j.payT)pay(T);if(j&&T-(j.rise||j.t)>365*D){j.rise=(j.rise||j.t)+365*D;j.f*=1.03;j.wage=Math.round(pays(j)*j.f*4)/4;say('Yearly raise at '+j.co+': '+fmt2(j.wage)+' an hour.')}
   missed(T);if(S.trip){if(!S.trip.life){m.go=null;m.out=0}return}
   if(m.go)arrived(T);
   if(m.act){if(T<m.act.t1)return;finish(T)}
   if(S.trip||S.shift||S.race||S.away||T<m.free)return;
-  const l=open(T).map(b=>[b,leave(b)]).filter(x=>x[1]<=T).sort((a,b)=>PR[a[0].k]-PR[b[0].k]),ev=l.length&&l[0][0];
+  const l=open(T).map(b=>[b,leave(b)]).filter(x=>x[1]<=T).sort((a,b)=>(PR[a[0].k]==null?3:PR[a[0].k])-(PR[b[0].k]==null?3:PR[b[0].k])),ev=l.length&&l[0][0];
   if(ev){if(ev.k==='shop'&&ev.auto&&m.food>=9){m.done[ev.key]=ev.t1;return}
-    let p=place(ev);if(ev.k==='cruise'){if(!wheels()){m.done[ev.key]=ev.t1;if(!catching)say('No cruise today. There is no car to take.');return}const q=offset(S.garage,(5+srand(ev.key)()*9)*1609,srand(ev.key+'a')()*360);p={lat:+q.lat.toFixed(5),lng:+q.lng.toFixed(5),label:'nowhere in particular'}}
+    if(ev.k==='laundry'&&ev.auto&&W()&&W().enough()){m.done[ev.key]=ev.t1;return}
+    let p=place(ev);if(W()&&W().is(ev.k)){const no=!p?'there is no such place near you on the map':ev.k==='wash'&&!wheels()?'there is no car to take':!W().isOpen(ev.k,Math.max(T,ev.t0))?'it is closed then':'';if(no){m.done[ev.key]=ev.t1;say(EV[ev.k][0]+' did not happen: '+no+'.');return}}if(ev.k==='cruise'){if(!wheels()){m.done[ev.key]=ev.t1;if(!catching)say('No cruise today. There is no car to take.');return}const q=offset(S.garage,(5+srand(ev.key)()*9)*1609,srand(ev.key+'a')()*360);p={lat:+q.lat.toFixed(5),lng:+q.lng.toFixed(5),label:'nowhere in particular'}}
     if(!p||near(S.loc,p)&&(!p.home||isHome())){if(ev.k==='shop'&&!p){m.done[ev.key]=ev.t1;money(-dol(8),'Grocery delivery fee');groceries();return}if(T>=ev.t0-10*M||ev.k==='sleep')begin(ev,T);return}
     const g=travel(p,T,ev);if(g<0){m.done[ev.key]=ev.t1;if(ev.k==='work')noShow(T,'You had no way to get to work today.')}return}
   if(m.out&&!isHome()&&T>=m.hold)travel(home(),T,null)}
@@ -168,6 +172,7 @@ function auto(days){tickCars(NOW());const m=me(),T=NOW(),to=days?add(day(T),days
     if(!broke||w%2===0)first(wk.slice().sort((a,b)=>late(a)-late(b)),'friends',18.5);
     if(cars.length){first(free.concat(busyD).filter(hasCar),'wrench',13);if(busyD.length)first(busyD.slice(1).filter(hasCar),'wrench',18)}
     if(run)first(free.slice().reverse().concat(busyD).filter(hasCar),'cruise',16)}
+  if(W()){let w=0;for(let d=day(T);d<to;d=add(d,7),w++)W().auto(w,(k,dy,h)=>{for(let i=0;i<7;i++){const x=add(d,i);if(x<to&&new Date(x).getDay()===dy&&W().place(k,'',at(x,h))){const t8=at(x,h),t=k==='meet'?(t8>T&&!planDay(x).some(b=>!b.info&&b.k!=='sleep'&&b.t0<t8+50*M&&b.t1>t8-30*M)?t8:0):slot(x,EV[k][2],h);if(t&&W().isOpen(k,t)){m.cal.push({id:S.nextId++,k,t,dur:EV[k][2],rep:0,auto:1});n[k]=(n[k]||0)+1}}}},run)}
   const x=Object.keys(n).map(k=>n[k]+'x '+EV[k][0].toLowerCase());toast(x.length?'Planned through '+fmtD(add(to,-1)+12*H)+': '+x.join(', ')+'.':'There was no free time to fill.')}
 function autoHtml(){const m=me(),T=NOW(),mine=m.cal.filter(e=>e.t>T||e.rep||e.k==='off').length;return'<h3>Plan it for me</h3><div class="card"><div class="dim">Fills your free time around work and sleep: friends, time on your car, cruises and oil changes. It also sets a bedtime that fits your job. Your own plans stay. You can change or remove anything after.</div><div style="margin-top:6px">'+[[7,'1 week'],[14,'2 weeks'],[30,'1 month'],[91,'3 months'],[182,'6 months']].map(x=>'<button class="chip" onclick="G.lf(\'auto\','+x[0]+')">'+x[1]+'</button>').join('')+'</div>'+(m.auto>T?'<div class="good" style="margin-top:6px">Planned through '+fmtD(add(m.auto,-1)+12*H)+'.</div>':'')+(cars0()?'':'<div class="dim" style="margin-top:6px">You have no car yet, so it leaves out cruises and wrenching. Run it again once you do.</div>')+(m.cal.some(e=>e.auto&&e.t>T)?btn('Clear the auto plan',['noauto'],1):'')+(mine?btn('Clear the whole calendar',['clear'],1):'')+'</div>'}
 const cars0=()=>S.cars.some(c=>!c.trailer);
@@ -177,7 +182,7 @@ const needsHtml=()=>{const m=me(),s=rested(NOW());return bar('Energy',m.en,m.en<
 const soon=()=>{const T=NOW();return open(T).filter(b=>b.t0>T-H).sort((a,b)=>a.t0-b.t0)};
 function doing(){const m=me();if(!m)return'';if(S.trip&&S.trip.life&&m.go)return m.go.to.home?'Heading home':'On the way: '+(m.go.k==='cruise'?'cruising':m.go.to.label);if(m.act)return m.act.label+' until '+tm(m.act.t1);return''}
 const btn=(t,c,g)=>'<button class="b'+(g?' g':'')+'" onclick="G.lf(\''+c.join("','")+'\')">'+t+'</button>';
-function actBtns(){const m=me(),a=m.act;if(!a){if(m.out&&m.hold>NOW()&&!S.trip)return btn('Head home now',['home'])+btn('Stay out',['stay'],1);return''}return a.k==='work'?btn('Leave work early',['stop'],1):a.k==='sleep'?btn('Stay up 2 more hours',['up'],1):a.k==='tow'||a.k==='gas'?'':btn('Stop',['stop'],1)}
+function actBtns(){const m=me(),a=m.act;if(!a){if(m.out&&m.hold>NOW()&&!S.trip)return btn('Head home now',['home'])+btn('Stay out',['stay'],1);return''}return a.k==='work'?btn('Leave work early',['stop'],1):a.k==='sleep'?btn('Stay up 2 more hours',['up'],1):a.k==='tow'||a.k==='gas'?'':(a.ow&&W()?W().actHtml(a):'')+btn('Stop',['stop'],1)}
 function card(){const m=me();if(!m)return'';const d=doing(),n=soon()[0],T0=NOW();return'<div class="card"><div class="t">'+(d?esc(d):'Free time')+'</div>'+(m.act&&busy()?'<div class="dim">You can still message sellers and browse.</div>':'')+(!d&&n?'<div class="dim">Next: '+esc(n.label)+', '+when(n.t0)+(leave(n)<n.t0-3*M?'. Leaves around '+tm(leave(n)):'')+'</div>':'')+(m.out&&!m.act&&!S.trip&&m.hold>NOW()?'<div class="dim">Heading home at '+tm(m.hold)+'.</div>':'')+actBtns()+(m.act&&canFF()?btn('⏩ Skip to the end of this',['ff'],1):'')+(!m.act&&n&&n.k==='sleep'&&n.t0-T0<H?btn('Stay up 2 more hours',['up'],1):'')+'</div>'}
 const when=t=>{const n=Math.round((day(t)-day(NOW()))/D);return(n===0?'today':n===1?'tomorrow':n<7?DN[new Date(t).getDay()]:fmtD(t))+' '+tm(t)};
 const ic=b=>b.k==='work'?'💼':b.k==='sleep'?'😴':EV[b.k][1];
@@ -213,9 +218,10 @@ function cmd(c,a,b){const m=me(),T=NOW();if(c==='on'){const o=S.me;S.me=Object.a
     if(k!=='off'){const clash=planDay(d).find(x=>x.k==='work'&&x.t0<t+e.dur*M&&x.t1>t);if(clash&&!e.rep){toast('You are at work then. Pick another time or take the day off.');return}}if(ui.lf.ed){m.cal=m.cal.filter(x=>x.id!==ui.lf.ed);Object.assign(ui.lf,{ed:0,dur:0,r:0})}m.cal.push(e);toast('On the calendar: '+(e.label||EV[k][0])+', '+when(t)+'.')}
   else if(c==='pin'){const p=ui.pt;if(!p)return;ui.lf=Object.assign(ui.lf||{},{pin:{lat:p.lat,lng:p.lng,label:p.label||''},k:'go'});ui.pt=null;ui.tab='log';ui.ph='life'}
   else if(c==='apply')apply(a);else if(c==='take')accept(+a);else if(c==='quit'){modal('<h2>Quit your job?</h2><p>You get the pay you earned so far.</p>'+btn('Quit',['quit2'])+'<button class="b g" onclick="G.close()">Cancel</button>');return}else if(c==='quit2'){quit();G.close()}
-  else if(c==='stop'&&m.act){const k=m.act.k;if(k==='work'){m.job.perf-=6;log('You left work early.')}finish(T);m.hold=T+10*M}
+  else if(c==='stop'&&m.act){const k=m.act.k;if(k==='work'){m.job.perf-=6;log('You left work early.')}finish(T);if(!isHome()&&m.out)m.hold=T+10*M}
   else if(c==='up'){if(m.act&&m.act.k==='sleep'){const z=m.act.key,s=m.sl||0;if(s>1)finish(T);else m.act=null;delete m.done[z]}m.late=Math.max(T,m.late||0)+2*H}
   else if(c==='ff'){if(m.act)skipAhead(m.act.t1-T+1000);return}
   else if(c==='stay'){m.out=0;m.hold=0}else if(c==='home')m.hold=T;save();render()}
-window.CFLIFE={me,fresh,run,busy,crash,card,doing,vLife,vJob,cmd,planDay,TR,EV,jobs,travelMs,catching:()=>catching,msg:()=>{const a=me().act;return a.label+' until '+tm(a.t1)+'. You can still message and browse.'}};
+const mustLeave=T=>open(T).filter(b=>b.k==='work').reduce((a,b)=>Math.min(a,leave(b)),Infinity);
+window.CFLIFE={mustLeave,me,fresh,run,busy,crash,card,doing,vLife,vJob,cmd,planDay,TR,EV,jobs,travelMs,catching:()=>catching,msg:()=>{const a=me().act;return a.label+' until '+tm(a.t1)+'. You can still message and browse.'}};
 })();
