@@ -49,7 +49,7 @@ function travelMs(a,b){if(near(a,b))return 0;const m=me(),r=m.rt[rk(a,b)]||guess
 /* the sleep that starts on this day. After a late or night shift it moves to when you get home */
 function sleepOf(m,d){const w=offOn(m,d)?null:workOn(m,d),n=add(d,1),nw=offOn(m,n)?null:workOn(m,n),h=home();let bed=m.bed<12?at(n,m.bed):at(d,m.bed),wake=at(n,m.wake);const up=nw?nw.t0-travelMs(h,nw.place)-60*M:Infinity;wake=Math.min(wake,up);
   if(w)bed=Math.max(bed,w.t1+travelMs(w.place,h)+45*M);if(w&&wake-bed<5*H)wake=Math.min(bed+8*H,up);return wake-bed>2*H?{k:'sleep',key:'z'+d,t0:bed,t1:wake,label:'Sleep',place:h}:null}
-function store(){const h=S.garage,l=nearPois(h,['store'],0,16000).sort((a,b)=>a.d-b.d)[0];return l?{lat:l.p.lat,lng:l.p.lng,label:l.p.n}:null}
+function store(t){const h=S.garage,R=window.CFREAL,a=nearPois(h,['store'],0,16000).sort((a,b)=>a.d-b.d),l=t&&R&&a.find(x=>R.at(x.p,t,[7,22]).o)||a[0];return l?{lat:l.p.lat,lng:l.p.lng,label:l.p.n}:null}
 function hang(d){const l=nearPois(S.garage,['food'],200,14000);if(!l.length)return null;const x=l[Math.floor(srand('hang'+d)()*l.length)].p;return{lat:x.lat,lng:x.lng,label:x.n}}
 const hits=(e,d)=>{const d0=day(e.t);if(d<d0)return false;if(e.k==='off')return d<add(d0,e.n||1);if(!e.rep)return d===d0;if(e.rep==='m')return new Date(d).getDate()===new Date(d0).getDate();return Math.round((d-d0)/D)%e.rep===0};
 const workOn=(m,d)=>{const j=m.job;return j&&d>=j.from&&j.days.includes(new Date(d).getDay())?{k:'work',key:'w'+d,t0:at(d,j.h0),t1:at(d,j.h1),place:{lat:j.lat,lng:j.lng,label:j.co},label:'Work, '+j.co}:null};
@@ -63,7 +63,7 @@ function planDay(d){const m=me()||S.me;if(!m)return[];const out=[],w0=workOn(m,d
 const W=()=>window.CFOWN||null;
 const PR={work:0,off:9,service:1,go:2,cruise:2,friends:2,wrench:3,shop:4,sleep:5};
 function open(T){const m=me(),d=day(T),l=[];for(let i=-1;i<2;i++)l.push(...planDay(add(d,i)));return l.filter(b=>!b.info&&!m.done[b.key]&&!m.skip[b.key]&&b.t1>T&&!(b.k==='sleep'&&(T<m.since+6*H&&b.t0<m.since+6*H||T<(m.late||0))))}
-const place=b=>b.k==='shop'?store():b.k==='friends'?hang(b.key):b.k==='wrench'?home():b.k==='cruise'||b.k==='service'?null:W()&&W().is(b.k)?W().place(b.k,b.key,b.t0):b.place||null;
+const place=b=>b.k==='shop'?store(b.t0):b.k==='friends'?hang(b.key):b.k==='wrench'?home():b.k==='cruise'||b.k==='service'?null:W()&&W().is(b.k)?W().place(b.k,b.key,b.t0):b.place||null;
 const leave=b=>{const p=place(b);return b.t0-(p?travelMs(S.loc,p):0)-(b.k==='work'?8*M:0)};
 /* ---------- time passes ---------- */
 const KN={work:'At work',sleep:'Asleep',shop:'Buying groceries',friends:'Out with friends',wrench:'Working on the car',go:'Out',cruise:'Taking a break on a cruise',tow:'Waiting for the tow truck',gas:'Getting a can of gas'};
