@@ -184,7 +184,7 @@ function step(e){const S=SC(),O=e.O;if(!S||!O)return PP;if(PO!==O){PO=O;PP=[];PT
 function safe(e,ax,az,bx,bz,T,lit){const mx=(ax+bx)/2,mz=(az+bz)/2,h=Math.hypot(bx-ax,bz-az)/2;for(const c of e.cars){const dx=mx-c.x,dz=mz-c.z,D=Math.hypot(dx,dz);if(D>170)continue;const fx=Math.sin(c.r),fz=-Math.cos(c.r),al=dx*fx+dz*fz,la=Math.abs(dx*fz-dz*fx),v=c.v||0,cross=Math.abs((bx-ax)*fz-(bz-az)*fx)/(2*h||1);if(al<-h-3)continue;const wide=cross>.5?h+2:4;if(D<4.5)return false;if(la<wide&&v>.6&&al<v*(lit?3.2:T)+5)return false}return true}
 function move(p,e,dt){const r=p.e,L=p.ld;p.t+=dt;let v=p.v,tl,stop=0;
   if(L&&L.e===r&&L.D<999){/* walking with somebody: next to them, step for step */p.u=L.u;p.sd=L.sd;p.dir=L.dir;p.lat=L.lat+(L.sd||1)*.62;p.am=L.am;p.ph=L.ph+.5;p.mode=L.mode}
-  else{
+  else{/* the person they walked with is gone */if((p.mode==='wait'||p.mode==='cross')&&!p.plan)p.mode='walk';
     if(p.mode==='walk'){/* the next corner */let n=null;for(const x of r.x){const a=(x.at-p.u)*p.dir;if(a>-.2&&a<34&&x!==p.done&&(!n||a<n.a))n={x,a}}
       if(n&&!p.plan){const x=n.x,own=x.own[-p.dir],end=x.at<8||x.at>r.len-8,k=Math.random(),q=own!=null?own:x.at-p.dir*(Math.max(x.mw,3)+2.4);if((q-p.u)*p.dir>.3&&(k<(own!=null||x.lit?.34:.1)||end&&k<.9))p.plan={x,k:'own',u:q,back:end};else p.plan={x,k:x.w[p.sd]?'side':'on',u:x.at-p.dir*((x.w[p.sd]||0)+1.3)}}
       if(p.plan){const a=(p.plan.u-p.u)*p.dir;if(a<=.12){if(p.plan.k==='on'){p.done=p.plan.x;p.plan=null}else{p.mode='wait';p.w=0;p.lk=0}}}
