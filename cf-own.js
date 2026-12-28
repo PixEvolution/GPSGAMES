@@ -68,7 +68,7 @@ const myCar=()=>S.cars.filter(c=>ok(c)&&nearMe(c)).sort((a,b)=>hav(a.loc,S.loc)-
 function begin(k,cid,x){const o=DO[k],m=me(),now=NOW(),c=cid?car(cid):null;if(!o||S.trip||S.shift||S.race||S.away)return;if(cur()||LIFE&&LIFE.busy()){toast(LIFE&&LIFE.busy()?LIFE.msg():'You are already doing something.');return}
   if(c&&(!nearMe(c)||c.job&&c.job.kind!=='diy'||c.lookT1)){toast('The car has to be here and free.');return}
   if(!open(o)){toast('Closed now. Open '+hours(o)+'.');return}const p=o.$?cost(o.$):0;if(S.cash<p){toast('You need '+money2(p)+'.');return}
-  if(k==='hand'){if(!yard()){toast('There is no hose at an apartment. Use a self-serve bay.');return}if(!B().washkit){toast('You need a wash kit.');return}const w=realWx();if(w&&w.T<35){toast('It is freezing. The water would turn to ice on the car. Go to a car wash.');return}B().washkit--}
+  if(k==='hand'){if(!yard()){toast('There is no hose at an apartment. Use a self-serve bay.');return}if(!B().washkit){toast('You need a wash kit.');return}const w=realWx();if(w&&w.temp<35){toast('It is freezing. The water would turn to ice on the car. Go to a car wash.');return}B().washkit--}
   if(k==='hwax'){if(!B().wax)return;if(dirt(c)>15){toast('Wash it first. Wax over dirt scratches the paint.');return}B().wax--}
   const ms=(k==='fit'?T[x][6]:o.m)*M,lv=m&&LIFE.mustLeave?LIFE.mustLeave(now):Infinity;if(now+ms>lv){if(k==='hand')B().washkit++;if(k==='hwax')B().wax++;toast('There is no time. You have to leave for work at '+clock(lv)+'.');return}
   if(p)money(-p,o.n);if(k==='fit')B()[x]--;
@@ -84,7 +84,7 @@ function daily(t){const o=O(),m=me(),n=lim(Math.round((t-o.d)/D),0,400);if(n<1)r
   if(m.cl<=0){m.mood=Math.max(10,m.mood-4);if(m.job)m.job.perf=Math.max(0,m.job.perf-.8);if(m.cl===0||m.cl%5===0)log('You are out of clean clothes. The laundromat is on your list.')}m.cl=Math.max(-9,m.cl)}
 /* miles make a car dirty. Rain and snow make it worse, and winter roads leave salt (est) */
 function drove(c,mi){if(!ok(c)||!(mi>0))return;const w=realWx(),k=w?w.k:weather(),wet=/rain|wet|snow|ice/.test(k),wx=(c.wax||0)>NOW();c.dirt=+lim(dirt(c)+mi*.075*(wet?2.4:1)*(wx?.7:1),0,100).toFixed(2);c.cab=+lim(cab(c)+mi*.03*(wet?1.6:1)*(acc(c,'mats')?.5:1),0,100).toFixed(2);
-  if(saltF()>.8&&(k==='snow'||k==='ice'||w&&w.snowIn>.3&&w.T<38))c.salt=+lim((c.salt||0)+mi/140*saltF(),0,1).toFixed(3);const m=me();if(m&&(acc(c,'stereo')||c.spec.y>=2012))m.mood=Math.min(100,m.mood+Math.min(1.5,mi*.04))}
+  if(saltF()>.8&&(k==='snow'||k==='ice'||w&&w.snowIn>.3&&w.temp<38))c.salt=+lim((c.salt||0)+mi/140*saltF(),0,1).toFixed(3);const m=me();if(m&&(acc(c,'stereo')||c.spec.y>=2012))m.mood=Math.min(100,m.mood+Math.min(1.5,mi*.04))}
 const washCar=(c,q,salt)=>{c.dirt=+(dirt(c)*(1-q)).toFixed(1);if(salt)c.salt=+((c.salt||0)*(1-salt)).toFixed(3)};
 /* ---------- it is done ---------- */
 function finish(a,t){const k=a.k,o=DO[EVD[k]&&!a.ow?EVD[k]:k],m=me(),sh=lim((t-a.t0)/Math.max(1,a.t1-a.t0),0,1),sch=!a.ow;if(!o)return;const id=sch?EVD[k]:k;
