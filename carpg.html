@@ -174,7 +174,9 @@ const carHero=(o,opt,p)=>ART?ART.hero(o,opt,p?skyAt(p):{alt:30}):'';
 function placeHtml(){if(!ART)return'';const pp=curProp()||homeProp();if(!pp)return'';const all=S.cars.filter(c=>c.at==='garage'&&c.prop===pp.id&&!c.onTrl),mk=c=>({id:c.id,name:esc(carName(c.spec)),car:c,opt:ownLook(c),busy:c.lookT1?'being looked over':c.job?'being worked on':''});
   return'<div class="card" style="padding:8px"><div class="row" style="margin:0 4px 6px"><span class="t">'+esc(propName(pp).charAt(0).toUpperCase()+propName(pp).slice(1))+'</span><span class="dim">'+(S.cars.length?'tap a car to open it':'')+'</span></div>'+ART.place({type:pp.rent&&{studio:'apt',apt:'apt',mobile:'mobile'}[pp.kind]||pp.type,bays:pp.indoor,skill:S.skill,seed:pp.bid||pp.cell||pp.id,sc:skyAt(pp),in:all.filter(c=>c.inside).map(mk),out:all.filter(c=>!c.inside).map(mk)})+'</div>'+(LOT&&pp.site?lotHtml(pp,all.filter(c=>!c.inside&&!c.trailer)):'')}
 /* your acre from above, with your cars where they stand */
-function lotHtml(pp,out){const sp=pp.sp||[];return'<div class="card"><div class="row"><span class="t">Your acre from above</span><span class="dim">'+out.length+' of '+pp.outdoor+' outside</span></div>'+LOT.draw(pp.site,{me:pp.bid,sp,cars:out.map(c=>ART.paint(c)[1])})+'<div class="dim">'+(pp.site.gen?'The map has no buildings here, so the house is made up.':'Shapes from OpenStreetMap. The trees are made up.')+(sp.length?'':' You park on the street.')+'</div></div>'}
+/* saves from before 3.26 kept spots on the grass. Work them out again once */
+function spotsOf(pp){if(!LOT||!pp||!pp.site)return[];if(!pp.site.pk&&LOT.spotsFor){pp.site.d=(pp.site.d||[]).slice();LOT.fit(pp.site);pp.sp=LOT.spotsFor(pp.site,pp.bid&&pp.site.b.find(b=>b.id===pp.bid),pp.outdoor);pp.site.sp=[]}return pp.sp||[]}
+function lotHtml(pp,out){const sp=spotsOf(pp);return'<div class="card"><div class="row"><span class="t">Your acre from above</span><span class="dim">'+out.length+' of '+pp.outdoor+' outside</span></div>'+LOT.draw(pp.site,{me:pp.bid,sp,cars:out.map(c=>ART.paint(c)[1])})+'<div class="dim">'+(pp.site.gen?'The map has no buildings here, so the house is made up.':'Shapes from OpenStreetMap. '+(pp.site.d.some(q=>q[3])?'The trees and the driveway are':'The trees are')+' made up.')+(sp.length?'':' You park on the street.')+'</div></div>'}
 
 /* ---------- save slots ---------- */
 const slotKey=n=>n===1?'cf_save_v1':'cf_save_v1_s'+n;
@@ -2162,7 +2164,7 @@ const icon=(html)=>L.divIcon({html,className:'',iconSize:[0,0]});
 function initMap(){map=L.map('map',{zoomControl:false,attributionControl:true,renderer:L.svg({padding:.6})}).setView([39.5,-98.35],4);
   streetTiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,updateWhenIdle:false,updateInterval:250,attribution:'&copy; OpenStreetMap contributors'});
   satTiles=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,updateWhenIdle:false,updateInterval:250,attribution:'Imagery &copy; Esri'});
-  if(SCENE)try{SCENE.start(map,{pois:()=>S&&S.pois?S.pois.list:null,cars:parkedCars,placed:()=>setTimeout(()=>{if(S&&S.garage&&!S.trip)drawMap()},0)})}catch(e){}
+  if(SCENE)try{SCENE.start(map,{pois:()=>S&&S.pois?S.pois.list:null,cars:parkedCars,drives:ownDrives,placed:()=>setTimeout(()=>{if(S&&S.garage&&!S.trip)drawMap()},0)})}catch(e){}
   setTiles();map.on('dragstart',()=>{if(ui.follow){ui.follow=false;drawBtns()}});
   gridLayer=L.layerGroup().addTo(map);layer=L.layerGroup().addTo(map);tripLayer=L.layerGroup().addTo(map);copLayer=L.layerGroup().addTo(map);map.on('moveend zoomend',drawGrid);
   map.on('zoomend moveend',()=>{if(!glide&&S&&S.garage&&S.pois)drawMap()});
@@ -2248,7 +2250,7 @@ function moveFrame(now,ts){if(zooming())return;let q=null;const dt=clamp((ts-(mv
     put(vehMarker,p.lat,p.lng);if(!L0.pickup&&meMarker)put(meMarker,p.lat,p.lng);q=p;
     const e=vehMarker._icon&&vehMarker._icon.querySelector('.vrot');
     if(e){const deg=mv.deg||0,z=map.getZoom(),k=tr.mode+z+'|'+Math.round(p.lat*20)+'|'+Math.round(p.lng*20);if(mv.k!==k){mv.k=k;mv.off=(tr.mode==='walk'?walkOff:laneOff)(p.lat,p.lng)}const o=mv.off,g=deg*Math.PI/180;
-      e.style.transform='translate('+(Math.cos(g)*o).toFixed(2)+'px,'+(Math.sin(g)*o).toFixed(2)+'px)'+(e.dataset.turn?' rotate('+deg.toFixed(1)+'deg) scale('+carK(z)+')':'')}
+      e.style.transform='translate('+(Math.cos(g)*o).toFixed(2)+'px,'+(Math.sin(g)*o).toFixed(2)+'px)'+(e.dataset.turn?' rotate('+deg.toFixed(1)+'deg) scale('+(tr.mode==='walk'?z>=18?1:z>=16?.85:.75:carK(z))+')':'')}
     try{drawTraffic(L0,f,now,dt,carK(map.getZoom()))}catch(e){clearTraffic()}}
   if(q&&ui.follow&&ui.tab==='map')follow(q,dt,ts)}
 /* keep you in the middle of the part of the map the card does not cover */
@@ -2263,9 +2265,9 @@ function frame(ts){frameId=0;if(!gliding()||ui.tab!=='map')return;try{moveFrame(
 /* a sign or a light stands beside the road where you stop, not in the middle of the crossing */
 function signAt(L0,g){if(g._c)return g._c;const p=roadAt(L0.pts,g[0]);let o=[g[3],g[4]];if(p.deg!=null){const a=(p.deg+(LANE&&LANE.left(p.lat,p.lng)?-90:90))*Math.PI/180,k=8/111320;o=[p.lat+Math.cos(a)*k,p.lng+Math.sin(a)*k/Math.max(.05,Math.cos(p.lat*Math.PI/180))]}Object.defineProperty(g,'_c',{value:o});return o}
 function drawMoving(now){if(!map||!S.garage||!S.loc)return;const p=playerPos(now);
-  if(!meMarker)meMarker=L.marker([p.me.lat,p.me.lng],{icon:icon('<span class="pin me">🧍</span>'),zIndexOffset:900}).addTo(map).on('click',followOn);
+  if(!meMarker)meMarker=L.marker([p.me.lat,p.me.lng],{icon:icon(ART&&ART.walker?'<div style="position:absolute;width:0;height:0"><i class="you"></i>'+ART.walker(0)+'</div>':'<span class="pin me">🧍</span>'),zIndexOffset:900}).addTo(map).on('click',followOn);
   if(!p.riding)meMarker.setLatLng([p.me.lat,p.me.lng]);meMarker.setOpacity(p.riding||S.race?0:1);
-  if(p.veh){const m=S.trip.mode,e=m==='walk'?'🚶':m==='tow'?'🚛':m==='drive'?'🚗':'🚕',art=ART&&m!=='walk',h='<div class="vrot"'+(art?' data-turn="1"':'')+' style="position:absolute;width:0;height:0">'+(art?'<i class="you"></i>'+vehArt(now):'<span class="emo">'+e+'</span>')+'</div>';
+  if(p.veh){const m=S.trip.mode,e=m==='walk'?'🚶':m==='tow'?'🚛':m==='drive'?'🚗':'🚕',art=ART&&(m!=='walk'||ART.walker),h='<div class="vrot"'+(art?' data-turn="1"':'')+' style="position:absolute;width:0;height:0">'+(art?'<i class="you"></i>'+(m==='walk'?ART.walker(1):vehArt(now)):'<span class="emo">'+e+'</span>')+'</div>';
     if(!vehMarker){vehMarker=L.marker([p.veh.lat,p.veh.lng],{zIndexOffset:1000}).addTo(map).on('click',followOn);mv={}}if(mv.html!==h){vehMarker.setIcon(icon(h));mv.html=h}}
   else if(vehMarker){vehMarker.remove();vehMarker=null;mv={};clearTraffic()}
   const near=[],tr=S.trip,st=tr&&tr.mode!=='walk'?tripNow(now):null;
@@ -2276,13 +2278,17 @@ function drawMoving(now){if(!map||!S.garage||!S.loc)return;const p=playerPos(now
   if(rc&&!raceMe){const o=rc.pts[0];raceOp=L.marker(o,{icon:icon('<span class="pin">'+rc.opp.ic+' '+esc(rc.opp.name)+'</span>'),zIndexOffset:950}).addTo(map);raceMe=L.marker(o,{icon:icon('<span class="pin me">🏁 you</span>'),zIndexOffset:1000}).addTo(map);raceMe._rc=rc.t0;mv={}}
   if(gliding()){mv.card=cardPx();if(!frameId){moveFrame(now,performance.now());if(ui.tab==='map')frameId=requestAnimationFrame(frame)}}
   else if(ui.follow&&ui.tab==='map'){const z=map.getZoom();map.panTo(map.unproject(map.project([p.me.lat,p.me.lng],z).add([0,Math.round(cardPx()/2)]),z),{animate:true,duration:.8})}}
+/* a point on your acre, in meters from its north west corner, as a place on the map */
+const lotAt=(pp,q)=>({lat:pp.n-q[1]/111320,lng:pp.w+q[0]/(111320*Math.cos(pp.lat*Math.PI/180))});
+/* driveways the map does not have, drawn on the close-up map too */
+function ownDrives(){const o=[];for(const pp of S&&S.props||[])if(pp.site&&pp.n!=null){spotsOf(pp);for(const d of pp.site.d)if(d[3])o.push([d[0],d[1].map(q=>{const a=lotAt(pp,q);return[+a.lat.toFixed(6),+a.lng.toFixed(6)]})])}return o}
 /* every car standing somewhere: yours and the ones you are going to look at. The close-up map finds each one a real place to park */
 function parkedCars(){if(!S||!S.garage||!ART)return[];const l=[],add=(id,o,p,home,own)=>{if(!o.spec.trl&&p&&p.lat!=null)l.push({id,lat:p.lat,lng:p.lng,home,own,color:ART.paint(o)[1],kind:ART.bodyOf(o.spec),bike:isBike(o)?1:0})};
-  for(const c of S.cars){if(S.trip&&S.trip.carId===c.id&&S.trip.mode==='drive'||c.onTrl)continue;if(c.at==='garage'&&!c.inside)add('c'+c.id,c,S.props.find(p=>p.id===c.prop),1,1);else if(c.at==='seller'||c.at==='road')add('c'+c.id,c,c.loc,0,1)}
+  const nth={};for(const c of S.cars){if(c.onTrl)continue;const gone=S.trip&&S.trip.carId===c.id&&S.trip.mode==='drive';if(c.at==='garage'&&!c.inside&&!c.trailer){const pp=S.props.find(p=>p.id===c.prop);if(!pp)continue;const i=nth[pp.id]=(nth[pp.id]||0)+1,q=spotsOf(pp)[i-1];if(gone)continue;add('c'+c.id,c,q?lotAt(pp,q):pp,1,1);if(q&&l.length&&l[l.length-1].id==='c'+c.id)l[l.length-1].deg=q[3]||0}else if(gone)continue;else if(c.at==='seller'||c.at==='road')add('c'+c.id,c,c.loc,0,1)}
   for(const x of S.listings)if(x.addr&&x.meet&&!x.deliv)add('l'+x.id,x,x.meet,1,0);return l}
 const parkedAt=(id,p)=>{const w=SCENE&&SCENE.where?SCENE.where(id):null;return w||[p.lat,p.lng]},parkUp=id=>SCENE&&SCENE.where&&SCENE.where(id)?' style="position:relative;top:-'+(map.getZoom()>18?34:24)+'px"':'';
 function drawMap(){if(!map||!S.garage)return;layer.clearLayers();tripLayer.clearLayers();
-  for(const pp of S.props){if(pp.s!=null)L.rectangle([[pp.s,pp.w],[pp.n,pp.e]],{color:'#5fd38d',weight:2,fillOpacity:.25,interactive:false}).addTo(layer);L.marker([pp.lat,pp.lng],{icon:icon('<span class="emo">'+BUILD[pp.type].ic+'</span>')}).addTo(layer).on('click',()=>G.tab('garage'))}
+  for(const pp of S.props){if(pp.s!=null)L.rectangle([[pp.s,pp.w],[pp.n,pp.e]],{color:'#5fd38d',weight:2,fillOpacity:map.getZoom()>16?.06:.25,interactive:false}).addTo(layer);L.marker([pp.lat,pp.lng],{icon:icon('<span class="emo">'+BUILD[pp.type].ic+'</span>')}).addTo(layer).on('click',()=>G.tab('garage'))}
   try{drawStaff()}catch(e){}
   if(S.pois&&map.getZoom()>=12){const ctr=map.getCenter(),cc={lat:ctr.lat,lng:ctr.lng};S.pois.list.filter(q=>q.k==='fuel'||q.k==='parts'||q.k==='dealer').map(q=>({q,d:hav(cc,q)})).sort((a,b)=>a.d-b.d).slice(0,60).forEach(x=>L.marker([x.q.lat,x.q.lng],{icon:icon('<span class="emo" style="font-size:18px">'+(x.q.k==='fuel'?'⛽':x.q.k==='parts'?'🔩':'🚘')+'</span>')}).addTo(layer).on('click',()=>{if(S.trip||S.shift||S.race)return;ui.pt={lat:x.q.lat,lng:x.q.lng,label:x.q.n,k:x.q.k,h:x.q.h};render()}))}
   if(S.shift&&S.shift.job){const jb=S.shift.job;L.marker([jb.pick.lat,jb.pick.lng],{icon:icon('<span class="pin">📦 '+esc(jb.pick.label)+'</span>')}).addTo(layer);L.marker([jb.drop.lat,jb.drop.lng],{icon:icon('<span class="pin car">🏁 '+esc(jb.drop.label)+'</span>')}).addTo(layer)}
