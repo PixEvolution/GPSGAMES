@@ -11,6 +11,6 @@ function at(lat,lng){if(!D)return null;const la=x=>15+V.getUint16(x*R,true)*60/6
   /* rows go from south to north, so jump to the right band first */
   const seek=v=>{let a=0,b=H.n;while(a<b){const m=a+b>>1;if(la(m)<v)a=m+1;else b=m}return a};let best=null,bd=1e9;
   for(let i=seek(lat-.6),z=seek(lat+.6);i<z;i++){const y=(la(i)-lat)*111.32,x=(-180+V.getUint16(i*R+2,true)*120/65535-lng)*kx,km=V.getUint8(i*R+4)/4,d=Math.hypot(x,y);if(d>60+km)continue;const s=d/(km+.4);if(s<bd){bd=s;best=i}}
-  if(best==null)return null;const o=best*R;return{r:[0,1,2,3,4].map(k=>150*Math.exp(V.getUint8(o+7+k)/75)),c:H.c[V.getUint16(o+5,true)],y:H.y}}
+  if(best==null)return null;const o=best*R;return{s:bd,r:[0,1,2,3,4].map(k=>150*Math.exp(V.getUint8(o+7+k)/75)),c:H.c[V.getUint16(o+5,true)],y:H.y}}
 window.CFRENT={load,at,ready:()=>!!D};
 })();

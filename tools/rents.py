@@ -23,7 +23,7 @@ def cell(e, m):
     e, m = float(e or -1), float(m or -1)
     if e <= 0:
         return None
-    se = m / 1.645 / e if m > 0 else .05 if e > 3400 else .3
+    se = m / 1.645 / e if m > 0 else .25      # no error given, for example at the $3,500 limit: do not trust it much
     return math.log(e), max(se, .01)
 
 tab = {}
