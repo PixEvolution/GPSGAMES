@@ -69,14 +69,13 @@ function lines(W,e,R,c,L,dt,lead){let d=1e9,why=0;
 /* seconds to gain d meters on somebody when you are dv faster now, pull da, and top out vm faster */
 const gainT=(d,dv,da,vm)=>{if(d<=0)return 0;dv=Math.max(0,dv);if(dv>=vm)return d/Math.max(1,dv);const ta=(vm-dv)/da,da2=dv*ta+.5*da*ta*ta;return d<da2?(-dv+Math.sqrt(dv*dv+2*da*d))/da:ta+(d-da2)/vm};
 const vs0=(FW,BW,c)=>c.dir>0?BW:FW;
-function plan(W,e,R,c,dt,FW,BW){const L=c.dir>0?FW:BW,i=R.at(c.m),n=Math.max(1,c.dir>0?R.N[i]:R.O[i]),v0=want(W,e,R,c);let o=ahead(L,c,c.ln,c.y),why=0,hold=null;
+function plan(W,e,R,c,dt,FW,BW){const L=c.dir>0?FW:BW,i=R.at(c.m),/* 0 the other way = a divided road: they have their own half there, and keep the lane they are in */LN=k=>c.dir>0?R.N[k]:R.O[k]||c.ln+1,n=Math.max(1,LN(i)),v0=want(W,e,R,c);let o=ahead(L,c,c.ln,c.y),why=0,hold=null;
   if(c.ps&&o===c.ps&&c.ln>0)o=null;let a=follow1(W,e,R,c,o,v0);const free=follow1(W,e,R,c,null,v0);
   /* leaving the road at the next corner */
-  if(!c.me&&!c.ps){const J=e.junc;if(!c.j||(c.j.m-c.m)*c.dir<0){c.j=null;const k=nextOf(J,c.m,c.dir);if(k&&c.seen!==k){const x=(k[0]-c.m)*c.dir;if(x<190&&x>45){c.seen=k;const h=k[2]+(c.dir<0?180:0),op=k[1].map(b=>({b,r:((b-h)%360+540)%360-180})).filter(z=>Math.abs(z.r)<150),turn=e.turns.some(t=>Math.abs(t[0]-k[0])<25&&t[1]<9),st=op.find(z=>Math.abs(z.r)<38),lit=e.sigs.some(g=>Math.abs(g[0]-k[0])<40);
+  if(!c.me&&!c.ps){const J=e.junc;if(!c.j||(c.j.m-c.m)*c.dir<0){c.j=null;const k=nextOf(J,c.m,c.dir);if(k&&c.seen!==k){const x=(k[0]-c.m)*c.dir;if(x<190&&x>45){c.seen=k;const h=k[2]+(c.dir<0?180:0),op=k[1].filter(b=>!(k[3]||[]).includes(b)).map(b=>({b,r:((b-h)%360+540)%360-180})).filter(z=>Math.abs(z.r)<150),turn=e.turns.some(t=>Math.abs(t[0]-k[0])<25&&t[1]<9),st=op.find(z=>Math.abs(z.r)<38),lit=e.sigs.some(g=>Math.abs(g[0]-k[0])<40);
       if(op.length&&Math.random()<(turn?(st?.72:.5):st?.3:lit?.34:.085)){const z=turn&&st?st:op[Math.floor(Math.random()*op.length)],fr=e.left?z.r>0:z.r<0;if(st&&z===st||!fr||Math.random()>R.q[i]*(lit?.5:1.1))c.j={m:k[0],b:z.b,r:z.r,far:fr,lit,wide:lit||R.lim[i]>17,straight:Math.abs(z.r)<38}}}}}
     if(c.j&&!c.j.straight){const x=(c.j.m-c.m)*c.dir,cap=Math.sqrt(38+2*1.9*Math.max(0,x-3));a=Math.min(a,idm(c.v,Math.min(v0,cap),1e9,0,1,c.o.a,c.o.b,2));if(x<60)c.bl=c.j.r<0===!e.left?1:0,c.bl=c.j.r<0?-1:1;
-      if(c.j.far&&(c.dir>0?R.O[i]:R.N[i])){/* across the oncoming cars: pull into the turn pocket and wait behind the line for a gap */
-        if(c.j.wide&&x<62&&x>8&&!c.pk&&c.ln===n-1&&!L.some(q=>q.pk===c.j.m&&Math.abs(q.m-c.m)<7.5)){c.pk=c.j.m;c.ln=n-.5}
+      if(c.j.far&&(c.dir>0?R.O[i]:R.N[i])){/* across the oncoming cars: wait in the inside lane, behind the line, for a gap. No turn pocket is painted, so nobody sits on the center line */
         const hold=x-(c.j.lit?15:5);if(x<60&&hold>-2){const t0=x/Math.max(5,c.v+1.5),z0=c.o.p===4||c.o.p===3||c.lw>9?1.4:3.2;if(vs0(FW,BW,c).some(q=>{if(q.j&&q.j.far&&q.j.m===c.j.m)return false;const z=(q.m-c.j.m)*c.dir;if(q.v<.6&&z>6)return false;return z>-4&&z<Math.max(9,q.v*(t0+z0))})){if(c.v<1)c.lw=(c.lw||0)+dt;if(c.lw<22)a=Math.min(a,idm(c.v,v0,Math.max(.05,hold+.6),c.v,.8,c.o.a,c.o.b,.7))}}}}}
   const[d,w]=lines(W,e,R,c,L,dt,o);if(d<1e8){const x=idm(c.v,v0,d+.6,c.v,.6,c.o.a,c.o.b,.7);if(x<a){a=x;why=w}}
   /* a car pulling out of a side street */
@@ -86,8 +85,8 @@ function plan(W,e,R,c,dt,FW,BW){const L=c.dir>0?FW:BW,i=R.at(c.m),n=Math.max(1,c
   const vs=c.dir>0?BW:FW;for(const q of vs)if(q.ps&&(q.m-c.m)*c.dir>0){const x=(q.m-c.m)*c.dir,t=x/Math.max(1,c.v+q.v);if(t<4)a=Math.min(a,-3.2)}
   /* more than one lane */
   c.cd-=dt;const sty=c.me?STY[e.sty]:null,gain=sty?sty[3]:DRV[c.o.p][5],care=sty?sty[4]:c.o.p===3?0:c.o.p===2?.2:.5;
-  const k2=R.at(c.m+c.dir*Math.max(60,c.v*7)),n2=Math.max(1,c.dir>0?R.N[k2]:R.O[k2]),must=!c.ps&&!c.pk&&c.ln>=Math.min(n,n2)&&c.ln>0;
-  if(must){let z=c.m,g=0;while(g<260){g+=5;const h=R.at(z+c.dir*g);if(c.ln>=(c.dir>0?R.N[h]:R.O[h]))break}const x=idm(c.v,v0,Math.max(1,g-4),c.v*.8,.8,c.o.a,c.o.b,1);if(x<a){a=x;why=8}}
+  const k2=R.at(c.m+c.dir*Math.max(60,c.v*7)),n2=Math.max(1,LN(k2)),must=!c.ps&&!c.pk&&c.ln>=Math.min(n,n2)&&c.ln>0;
+  if(must){let z=c.m,g=0;while(g<260){g+=5;const h=R.at(z+c.dir*g);if(c.ln>=LN(h))break}const x=idm(c.v,v0,Math.max(1,g-4),c.v*.8,.8,c.o.a,c.o.b,1);if(x<a){a=x;why=8}}
   let need=0;if(c.me){for(const t of e.turns){const x=t[0]-c.m;if(x>0&&x<260&&t[1]<9&&t[3]){need=(e.left?-t[3]:t[3])>0?-1:1;break}}}else if(c.j&&(c.j.m-c.m)*c.dir<200&&!c.j.straight)need=(e.left?-c.j.r:c.j.r)>0?-1:1;
   if(!c.ps&&!c.pk&&(n>1||must)&&Math.abs(c.y-c.ln)<.12&&(c.cd<=0||must)){let best=null,bs=0;for(const s of[-1,1]){const t=c.ln+s;if(t<0||t>=Math.max(1,Math.min(n,must?n:n2)))continue;const f=ahead(L,c,t,t),r=behind(L,c,t);if(f&&gapTo(c,f)<1.5+c.v*(c.o.p===3||c.sty===3?.18:.4))continue;if(r){const q=follow1(W,e,R,r,{m:c.m,v:c.v,o:c.o},want(W,e,R,r));if(gapTo(c,r)<1.5+Math.max(0,r.v-c.v)*1.2||q<-(must?4.5:c.o.p===3||c.sty===3?4:2))continue}
       const an=Math.min(follow1(W,e,R,c,f,v0),free);let g=an-Math.min(a,follow1(W,e,R,c,o,v0));if(r)g-=care*Math.max(0,r.ac-follow1(W,e,R,r,{m:c.m,v:c.v,o:c.o},want(W,e,R,r)));
@@ -110,7 +109,7 @@ function stepW(W,e,R,dt){const FW=[],BW=[];for(const c of W.cars)if(!c.st)(c.dir
   for(const c of FW)move(c);for(const c of BW)move(c);
   /* turning off, pulling out, and the ends of what you can see */
   for(const c of W.cars){if(!c.st&&c.j&&(c.m-c.j.m)*c.dir>=0){c.st=1;c.pk=0;c.s=Math.abs(c.m-c.j.m);c.ej=c.j}
-    else if(c.st===1){c.v=Math.min(c.j.straight?R.lim[R.at(c.j.m)]:11,c.v+1.5*dt);c.s+=c.v*dt}
+    else if(c.st===1){c.v=Math.min(c.j.straight?R.lim[R.at(c.j.m)]:11,c.v+1.5*dt);/* keep behind whoever took the same street first */for(const q of W.cars)if(q!==c&&q.st===1&&q.ej.m===c.ej.m&&q.ej.b===c.ej.b&&(q.s>c.s||q.s===c.s&&q.o.id<c.o.id)){const g=q.s-c.s-(q.o.len+c.o.len)/2;if(g<20)c.v=Math.max(0,Math.min(c.v,q.v+(g-3)*.6))}c.s+=c.v*dt}
     else if(c.st===2){const L=(c.dir>0?FW:BW),rp=c.ramp,near=c.s<(rp?90:16);if(!c.go&&near&&!W.cars.some(q=>q!==c&&q.st===2&&q.go&&q.nj===c.nj&&q.dir===c.dir)){const tj=rp?c.s/Math.max(5,c.v):2.4,ok=!L.some(q=>{if(q.ln>c.ln+.5&&q.y>c.ln+.6)return false;const z=(c.nj-q.m)*c.dir,at=z-q.v*tj;return Math.abs(at)<(rp?9:7)||(at>0&&at<(rp?1.1:c.o.p===4||c.o.p===3?1.7:3.4)*q.v)||(z<0&&z>-9)});if(ok)c.go=1}
       const lim=R.lim[R.at(c.nj)];c.v=c.go?Math.min(rp?lim*.92:6.5,c.v+2*dt):Math.max(0,Math.min(c.v,Math.sqrt(2*2.2*Math.max(0,c.s-(rp?14:9)))));if(c.go&&!rp&&c.s<9&&L.some(q=>q.ln===c.ln&&(q.m-c.nj)*c.dir>-2.5&&(q.m-c.nj)*c.dir<7.5))c.v=0;c.s-=c.v*dt;if(c.s<=0){c.st=0;c.m=c.nj-c.s*c.dir;c.seen=e.junc.find(k=>k[0]===c.nj);c.s=0}}}
   const M=W.m;W.cars=W.cars.filter(c=>c.st===1?c.s<EXT+20:Math.abs(c.m-M)<9999&&(c.m-M)<AH+90&&(c.m-M)>-BE-90&&c.m<e.tot+EXT&&c.m>-EXT);

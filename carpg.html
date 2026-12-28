@@ -139,7 +139,7 @@ details.gd{border-bottom:1px solid var(--line)}details.gd summary{padding:13px 2
 
 <script>
 /* CARPG — Redline Digital. Engine file. Car table lives in cf-cars.js. */
-const CF_VERSION='3.34.0';
+const CF_VERSION='3.34.1';
 const MIN=60000, HOUR=3600000, DAY=86400000, MI=1609.34;
 const REAL_Y=new Date().getFullYear();
 const START_CASH=6500, GAS_PRICE=3.30, TAX=0.06, TITLE_FEE=15;
@@ -740,10 +740,10 @@ function roadInfo(coords,an){ // coords are [lng,lat]
   const cap=200;if(turns.length>cap)turns=turns.slice().sort((a,b)=>a[1]-b[1]).slice(0,cap).sort((a,b)=>a[0]-b[0]);return{runs:runs.map(r=>[+r[0].toFixed(6),r[1]]),turns}}
 /* every crossing on a route, from the road service: where it is, and which way the cross street runs [lat, lng, turn, 1 if one way] */
 function crossings(steps){const o=[];for(const s of steps||[])for(const x of s.intersections||[]){const b=x.bearings,e=x.entry||[];if(!x.location||!b||b.length<3)continue;const g={lat:x.location[1],lng:x.location[0]},af=(p,q)=>Math.abs(((p-q)%360+540)%360-180),i=x.in;if(i!=null){const h=(b[i]+180)%360;let best=null;for(let p=0;p<b.length;p++)for(let q=p+1;q<b.length;q++){if(p===i||q===i||af(b[p],b[q])<140)continue;const k=af(b[p],h),d=Math.min(k,180-k);if(d>40&&(!best||d>best.d))best={d,p,q}}
-    if(best){const{p,q}=best;g.x=e[p]&&e[q]!==false||!e[p]&&!e[q]?[b[p],0]:e[p]?[b[p],1]:[b[q],1]}g.one=g.x&&g.x[1]||b.some((_,p)=>p!==i&&p!==x.out&&e[p]===false)?1:0}g.br=b.filter((_,p)=>p!==i&&p!==x.out);o.push(g)}return o}
+    if(best){const{p,q}=best;g.x=e[p]&&e[q]!==false||!e[p]&&!e[q]?[b[p],0]:e[p]?[b[p],1]:[b[q],1]}g.one=g.x&&g.x[1]||b.some((_,p)=>p!==i&&p!==x.out&&e[p]===false)?1:0}g.br=b.filter((_,p)=>p!==i&&p!==x.out);/* streets you may not turn into: one-way, coming at you */const no=b.filter((_,p)=>p!==i&&p!==x.out&&e[p]===false);if(no.length)g.no=no;o.push(g)}return o}
 /* where side streets meet your route, and which way they run: [share of the route, [compass bearings]] */
 function sideStreets(co,dist,jn){const la=co[0][1],kx=111320*Math.cos(la*Math.PI/180),P=co.map(c=>[(c[0]-co[0][0])*kx,(c[1]-la)*111320]),cum=[0];for(let i=1;i<P.length;i++)cum.push(cum[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));const tot=cum[cum.length-1];let i0=1,o=[];if(!(tot>0))return o;
-  for(const n of jn||[]){if(!n.br||!n.br.length)continue;const x=(n.lng-co[0][0])*kx,y=(n.lat-la)*111320;let bd=1e9,ba=0,bi=i0;for(let i=i0;i<Math.min(P.length,i0+90);i++){const ax=P[i-1][0],ay=P[i-1][1],dx=P[i][0]-ax,dy=P[i][1]-ay,l2=dx*dx+dy*dy,t=l2?clamp(((x-ax)*dx+(y-ay)*dy)/l2,0,1):0,d=Math.hypot(x-ax-dx*t,y-ay-dy*t);if(d<bd){bd=d;ba=cum[i-1]+Math.sqrt(l2)*t;bi=i}}if(bd<9&&ba>12&&ba<tot-12){i0=bi;const l=o[o.length-1],f=+(ba/tot).toFixed(6);if(!l||(f-l[0])*dist>9)o.push([f,n.br])}}
+  for(const n of jn||[]){if(!n.br||!n.br.length)continue;const x=(n.lng-co[0][0])*kx,y=(n.lat-la)*111320;let bd=1e9,ba=0,bi=i0;for(let i=i0;i<Math.min(P.length,i0+90);i++){const ax=P[i-1][0],ay=P[i-1][1],dx=P[i][0]-ax,dy=P[i][1]-ay,l2=dx*dx+dy*dy,t=l2?clamp(((x-ax)*dx+(y-ay)*dy)/l2,0,1):0,d=Math.hypot(x-ax-dx*t,y-ay-dy*t);if(d<bd){bd=d;ba=cum[i-1]+Math.sqrt(l2)*t;bi=i}}if(bd<9&&ba>12&&ba<tot-12){i0=bi;const l=o[o.length-1],f=+(ba/tot).toFixed(6);if(!l||(f-l[0])*dist>9)o.push(n.no?[f,n.br,n.no]:[f,n.br])}}
   while(o.length>700)o=o.filter((_,i)=>i%2);return o}
 /* real stop signs and traffic lights along a route, read from the map.
    Returns [share of the route, 's' stop sign or 'l' light, wait in ms, lat, lng]. Every stop sign is a full stop.
@@ -1132,7 +1132,7 @@ function planFills(car,gpm,mi,f0,fuel,pre){const tank=tankOf(car.spec),res=Math.
   return out}
 /* Not enough gas for the whole drive: find a real gas station the car can still reach, drive straight to it, fill up, then carry on to where you were going. */
 function joinRoutes(r1,r2){const D=r1.dist+r2.dist,k=r1.dist/D,sc1=x=>[x[0]*k].concat(x.slice(1)),sc2=x=>[k+x[0]*(1-k)].concat(x.slice(1));
-  return{pts:r1.pts.concat(r2.pts.slice(1)),dist:D,dur:r1.dur+r2.dur,real:true,runs:r1.runs.map(sc1).concat(r2.runs.map(sc2)),turns:(r1.turns||[]).map(sc1).concat((r2.turns||[]).map(sc2)),sigs:(r1.sigs||[]).map(sc1).concat((r2.sigs||[]).map(sc2)),...(r1.roads&&r2.roads?{roads:r1.roads.map(sc1).concat(r2.roads.map(sc2))}:{}),...(r1.jx||r2.jx?{jx:(r1.jx||[]).map(sc1).concat((r2.jx||[]).map(sc2))}:{}),...(r1.ln||r2.ln?{ln:(r1.ln||[]).map(x=>[x[0]*k,x[1]*k,x[2],x[3]]).concat((r2.ln||[]).map(x=>[k+x[0]*(1-k),k+x[1]*(1-k),x[2],x[3]]))}:{}),...(r1.one||r2.one?{one:(r1.one||[]).map(x=>[x[0]*k,x[1]*k]).concat((r2.one||[]).map(x=>[k+x[0]*(1-k),k+x[1]*(1-k)]))}:{}),...(r1.toll||r2.toll?{toll:(r1.toll||[]).map(x=>[x[0]*k,x[1]*k,x[2]]).concat((r2.toll||[]).map(x=>[k+x[0]*(1-k),k+x[1]*(1-k),x[2]]))}:{}),k,...(HILLS?HILLS.join(r1,r2,k):{})}}
+  return{pts:r1.pts.concat(r2.pts.slice(1)),dist:D,dur:r1.dur+r2.dur,real:true,runs:r1.runs.map(sc1).concat(r2.runs.map(sc2)),turns:(r1.turns||[]).map(sc1).concat((r2.turns||[]).map(sc2)),sigs:(r1.sigs||[]).map(sc1).concat((r2.sigs||[]).map(sc2)),...(r1.roads&&r2.roads?{roads:r1.roads.map(sc1).concat(r2.roads.map(sc2))}:{}),...(r1.jx||r2.jx?{jx:(r1.jx||[]).map(x=>[...sc1(x),...x.slice(2)]).concat((r2.jx||[]).map(x=>[...sc2(x),...x.slice(2)]))}:{}),...(r1.ln||r2.ln?{ln:(r1.ln||[]).map(x=>[x[0]*k,x[1]*k,x[2],x[3]]).concat((r2.ln||[]).map(x=>[k+x[0]*(1-k),k+x[1]*(1-k),x[2],x[3]]))}:{}),...(r1.one||r2.one?{one:(r1.one||[]).map(x=>[x[0]*k,x[1]*k]).concat((r2.one||[]).map(x=>[k+x[0]*(1-k),k+x[1]*(1-k)]))}:{}),...(r1.toll||r2.toll?{toll:(r1.toll||[]).map(x=>[x[0]*k,x[1]*k,x[2]]).concat((r2.toll||[]).map(x=>[k+x[0]*(1-k),k+x[1]*(1-k),x[2]]))}:{}),k,...(HILLS?HILLS.join(r1,r2,k):{})}}
 async function gasDetour(car,b,to){try{if(!b.real||S.cash<5)return null;
   const mi=miles(b.dist),L0=legOf(b,S.over,accelR(car),false,gripR(car),pullOf(car)),gpm=tripGpm(car,L0,S.over,0),have=fuelOf(car),tank=tankOf(car.spec),res=Math.max(0.5,tank*0.1);
   if(gpm*mi<=have-res)return null;const reachM=Math.max(0,have-res*0.4)/gpm/mi*b.dist;if(reachM<300)return null;

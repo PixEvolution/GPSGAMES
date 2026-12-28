@@ -11,10 +11,14 @@ const on=()=>!dead&&TRAF&&TRAF.flow,sty=()=>S&&S.dsty!=null?S.dsty:1,mine=tr=>tr
 const clampN=(x,a,b)=>Math.max(a,Math.min(b,x));
 /* lanes your way and lanes the other way. From the map when it says, otherwise from the kind of road */
 function lanes(L,q){for(const x of L.ln||[])if(q>=x[0]&&q<=x[1])return[x[2],x[3]];const r=roadOn(L,q),l=limitAt(L,q),w=townAt(L,q);if(r&&r[2]===2)return[1,0];if(r&&r[2]===1)return[l>=55?w>=.75?3:2:1,0];if((L.one||[]).some(o=>q>=o[0]&&q<=o[1]))return[l>=40?2:1,0];if(l>=65)return[2,0];const n=l>=40&&w>=.6?2:1;return[n,n]}
+/* a long trip does not know every lane at the start. Read the next few miles from the map as you go, so nobody guesses two lanes on a one-way street */
+const LNB=new WeakMap();function fill(L,m){const SN=window.CFSCENE;if(!SN||!SN.lanesOn||!SN.ok()||L.pts.length<2)return;const b=LNB.get(L)||{t:0};LNB.set(L,b);if(b.on||Date.now()<b.t)return;const has=x=>(L.ln||[]).some(e=>x/L.dist>=e[0]-1e-6&&x/L.dist<=e[1]+1e-6),end=Math.min(L.dist,m+2500);let s=Math.max(0,m-150);if(has(s)&&has(end)&&has((s+end)/2))return;
+  while(s<end&&has(s))s+=100;s=Math.max(0,Math.min(s,L.dist-50));const z=Math.min(L.dist,Math.max(end,s+3500)),c=cumOf(L.pts),k=c[c.length-1]/L.dist,at=x=>{const p=roadAt(L.pts,clampN(x/L.dist,0,1));return[p.lng,p.lat]},co=[at(s)];for(let i=0;i<c.length;i++)if(c[i]>s*k+1&&c[i]<z*k-1)co.push([L.pts[i][1],L.pts[i][0]]);co.push(at(z));b.on=1;
+  Promise.race([SN.lanesOn(co,z-s),new Promise(r=>setTimeout(()=>r([]),20000))]).then(l=>{b.on=0;b.t=Date.now()+(l.length?1500:30000);if(!l.length)return;const f=v=>+((s+v*(z-s))/L.dist).toFixed(6),a=f(0),e=f(1),o=[];for(const q of L.ln||[]){if(q[0]<a)o.push([q[0],Math.min(q[1],a),q[2],q[3]]);if(q[1]>e)o.push([Math.max(q[0],e),q[1],q[2],q[3]])}for(const q of l)o.push([f(q[0]),f(q[1]),q[2],q[3]]);L.ln=o.sort((x,y)=>x[0]-y[0])},()=>{b.on=0;b.t=Date.now()+30000})}
 const deg=(L,m)=>{const p=roadAt(L.pts,clampN(m/L.dist,0,1));return p.deg==null?0:p.deg};
 function env(tr,L,st,now){const c=tripCar(tr),tot=L.dist,over=tr.mode==='drive'?(tr.over||0)+FAST[sty()]:0,wx=WX[weather()].sp,vm=c&&typeof vcap==='function'?vcap(c):999,pull=c&&HILLS&&L.hill?pullOf(c):null,q=m=>clampN(m/tot,0,1),grip=c?gripR(c):.34,yr=new Date(now).getFullYear();
   if(!L._j){const tn=(L.turns||[]).map(t=>[t[0]*tot,t[1]]);if(!L.turns)for(const m of cornersOf(L.pts))tn.push([m/cumOf(L.pts)[L.pts.length-1]*tot,10]);
-    Object.defineProperty(L,'_j',{configurable:true,value:{t:tn.map(t=>{const d=((deg(L,t[0]+16)-deg(L,t[0]-16))%360+540)%360-180;return[t[0],t[1],Math.abs(d)>35?Math.sign(d):0]}),j:(L.jx||[]).map(x=>[x[0]*tot,x[1],deg(L,x[0]*tot-9)]),g:(L.sigs||[]).map(g=>[g[0]*tot,g[1],g,limitAt(L,g[0])>38])}})}
+    Object.defineProperty(L,'_j',{configurable:true,value:{t:tn.map(t=>{const d=((deg(L,t[0]+16)-deg(L,t[0]-16))%360+540)%360-180;return[t[0],t[1],Math.abs(d)>35?Math.sign(d):0]}),j:(L.jx||[]).map(x=>[x[0]*tot,x[1],deg(L,x[0]*tot-9),x[2]||[]]),g:(L.sigs||[]).map(g=>[g[0]*tot,g[1],g,limitAt(L,g[0])>38])}})}
   const J=L._j;
   return{tot,m0:st.f*tot,t:now,len:240,old:yr<1996,sty:mine(tr),a:c?accelR(c):TAXI_ACCEL,left:LANE&&LANE.left(L.pts[0][0],L.pts[0][1])?1:0,
     lim:m=>{const r=runAt(L,q(m));return Math.max(3,Math.min(r[1]*wx,surfCap(r))*MPH)},
@@ -35,7 +39,7 @@ const at=t=>{const s=X.sim;return clampN(Math.floor((t-X.t0)/500)-s.i0,0,s.F.len
 function tick(now,pic){if(!on())return;try{tick0(now,pic)}catch(e){X=null;if(++fails>4)dead=1;window.CFFLOWERR=e}}
 let fails=0;
 function tick0(now,pic){const tr=S.trip;if(!tr||tr.mode==='walk'){X=null;return}const L=tr.legs.find(l=>now<l.t1);if(!L||!L.sched||L.pts.length<2||now<L.t0){if(!L||!L.sched)X=null;return}
-  const st=legState(L,now,tr.v2?tr.endF:1);if(st.f>=(tr.v2?tr.endF:1)-1e-7)return;
+  const st=legState(L,now,tr.v2?tr.endF:1);if(pic)fill(L,st.f*L.dist);if(st.f>=(tr.v2?tr.endF:1)-1e-7)return;
   if(st.stop){const stall=/stalled/i.test(st.stop.label||'');if(!X||X.L!==L||!X.live||X.stop!==st.stop||Math.abs(now-X.last)>6000){const from=X&&X.L===L&&X.sim&&!X.live?X.sim.F[at(st.t)]:null;X={tr,L,live:TRAF.live(env(tr,L,st,now),from,stall),stop:st.stop,last:now,left:0,stall};X.left=LANE&&LANE.left(L.pts[0][0],L.pts[0][1])?1:0;X.cars=X.live.step(.1)}
     else if(now>X.last){X.cars=X.live.step((now-X.last)/1000);X.last=now}return}
   if(X&&X.live){const ok=X.L===L&&now-X.last<6000;start(tr,L,st,now,ok?X.cars:null,{v0:0,pull:1,at:'go'});return}
@@ -61,8 +65,8 @@ function frame(L,f,now,dt){tick(now,1);const x=live(L);if(!x||!map||!ART)return 
   if(x.live)A=B=x.cars;else{const st=legState(L,now,1),i=at(st.t);A=x.sim.F[i];B=x.sim.F[Math.min(i+1,x.sim.F.length-1)];k=clampN((st.t-x.t0)/500-x.sim.i0-i,0,1);P=x.sim.P[i];Q=x.sim.P[Math.min(i+1,x.sim.P.length-1)]}
   if(!x.born)x.born=now;if(x.A!==A){x.A=A;x.pair=new Map();for(const b of B)x.pair.set(b[0].id,b)}
   if(Math.abs(z-lastZ)>.1){lastZ=z;V={}}
-  const y=P?P[1]+(Q[1]-P[1])*k:x.stall?0:-.85,mv_=P?P[2]:0,gm=geo(L,me,z,mpp),l=[{id:0,o:{len:4.7},m:me,y,v:mv_,dir:1,me:1}];
-  for(const a of A){const b=x.pair.get(a[0].id)||a,c={id:a[0].id,o:a[0],dir:a[6],v:a[3]+(b[3]-a[3])*k,y:a[2]+(b[2]-a[2])*k,br:a[8],bl:a[9],m:a[1]+(b[1]-a[1])*k,s:0,b:0,J:0};
+  const y=P?P[1]+(Q[1]-P[1])*k:x.stall?0:-.85,mv_=P?P[2]:0,gm=geo(L,me,z,mpp),l=[{id:0,o:{len:4.7},m:me,y,v:mv_,dir:1,me:1,ps:P?P[8]:0}];
+  for(const a of A){const b=x.pair.get(a[0].id)||a,c={id:a[0].id,o:a[0],dir:a[6],v:a[3]+(b[3]-a[3])*k,y:a[2]+(b[2]-a[2])*k,br:a[8],bl:a[9],ps:a[12],m:a[1]+(b[1]-a[1])*k,s:0,b:0,J:0};
     const sa=a[4],sb=b[4];if(sa||sb){const J=sa?a[10]:b[10],br=sa?a[11]:b[11],pos=q=>q[4]===2?-q[5]:q[4]===1?q[5]:(q[1]-J)*q[6],p=pos(a)+(pos(b)-pos(a))*k,out=sb===1||sa===1;c.J=J;c.b=br;if(out?p>0:p<0){c.s=Math.abs(p);c.side=out?1:2}else c.m=J+p*a[6]}l.push(c)}
   const kk=1-Math.exp(-dt/.45),lines=L._j?L._j.g:[];
   for(const d of[1,-1]){const row=l.filter(c=>c.dir===d&&!c.side).sort((a,b)=>(b.m-a.m)*d),prev={};for(const c of row){const g=geo(L,c.m,z,mpp),vl=28*g.k*mpp+1.3,ex=Math.max(0,(vl-6)/2),ln=Math.round(c.y),pos=c.m*d;let want=0;
@@ -74,7 +78,7 @@ function draw(L,fr,now,dt,q){const x=live(L);if(!x||!x.l||fr.z<16){clear();retur
   for(const c of x.l){if(c.me)continue;let p,h,op=1;const m=c.side?c.J:c.at,g=geo(L,m,fr.z,fr.mpp);p=roadAt(L.pts,clampN(m/tot,0,1));h=(p.deg||0)+(c.dir<0?180:0);let lat=p.lat,lng=p.lng,off=((g.n+g.o)/2-.5-c.y)*g.lp*sd;
     if(c.side){const r=c.b*Math.PI/180;lat+=Math.cos(r)*c.s/111320;lng+=Math.sin(r)*c.s/mx;h=c.side===1?c.b:c.b+180;off=g.lp*.5*sd;op=clampN((TRAF.EXT-c.s)/30,0,1)}
     else if(m>tot||m<0){const e=m>tot?m-tot:-m,r=((p.deg||0)+(m<0?180:0))*Math.PI/180;lat+=Math.cos(r)*e/111320;lng+=Math.sin(r)*e/mx;op=clampN((TRAF.EXT-e)/45,0,1)}
-    op*=clampN((TRAF.AH-(c.m-me))/60,0,1)*clampN((TRAF.BE+(c.m-me))/50,0,1);
+    if(!c.side&&c.dir<0&&!g.o)op=0;op*=clampN((TRAF.AH-(c.m-me))/60,0,1)*clampN((TRAF.BE+(c.m-me))/50,0,1);
     if(Math.abs(lat-q.lat)*111320>far||Math.abs(lng-q.lng)*mx>far)continue;const s=V[c.id]||(V[c.id]={sh:0});s.seen=now;if(s.deg==null){s.deg=h;s.of=off}s.deg=lerpA(s.deg,h,kd);s.of+=(off-s.of)*ko;s.op=s.op==null?(now-x.born<900?op:0):s.op+(op-s.op)*Math.min(1,dt*3);
     let M=marks[c.id];if(!M)M=marks[c.id]=window.L.marker([lat,lng],{zIndexOffset:500,interactive:false,keyboard:false,icon:icon('<div class="vrot" style="position:absolute;width:0;height:0"></div>')}).addTo(map);put(M,lat,lng);seen[c.id]=1;const el=M._icon&&M._icon.querySelector('.vrot');if(!el)continue;
     const key=(dark?1:0)+'|'+(c.br?1:0)+'|'+(c.bl||0);if(M._h!==key){M._h=key;el.innerHTML=ART.top(c.o.kind,c.o.color,0,c.br,dark,c.bl||0)}const r=s.deg*Math.PI/180;el.style.opacity=s.op.toFixed(2);el.style.transform='translate('+(Math.cos(r)*s.of).toFixed(2)+'px,'+(Math.sin(r)*s.of).toFixed(2)+'px) rotate('+s.deg.toFixed(1)+'deg) scale('+g.k.toFixed(3)+')'}
