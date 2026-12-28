@@ -132,6 +132,10 @@ function reach(L1,L2,dx,dy,dz,dir){let d=cl(Math.hypot(dx,dy,dz),.12,L1+L2-.004)
 const wrap=a=>a>Math.PI?a-TAU:a<-Math.PI?a+TAU:a;
 /* ph = where in the two steps, run 0..1 */
 function walk(ph,run,amp){const k=(amp==null?1:amp),A=(.4+.32*run)*k,l=p=>[A*Math.sin(p)+.05*run,-(.07+(.85+.75*run)*k*Math.pow(Math.max(0,Math.cos(p+.4)),2))],a=l(ph),b=l(ph+Math.PI),s=(.34+.4*run)*k;return{A:[a[0],b[0],a[1],b[1]],B:[-s*Math.sin(ph),s*Math.sin(ph),.22+1.25*run+.12*k*Math.max(0,-Math.sin(ph)),.22+1.25*run+.12*k*Math.max(0,Math.sin(ph))],T:-.03-.13*run,o:[.07,.07],y:(Math.abs(Math.cos(ph))-1)*.024*k-.004}}
+/* steps: at a walk the legs keep up with the ground. In a run each step gets longer instead of the legs spinning faster. Gives double steps a second */
+const cad=v=>v<2?v/1.42:1.41+(v-2)*.1;
+/* how fast you can run, in meters a second: strong legs help, and so does carrying less */
+const runV=w=>{w=Object.assign({},BASE,w);const f=cl(+w.w||0,-1,1),m=cl(+w.mu||0,0,1);return cl(4.6+1.9*m-1.5*Math.max(0,f)-.4*Math.max(0,-f)+(w.h-70)*.02,2.9,6.8)};
 const stand=(t,n)=>{/* arms down, breathing, weight a little to one side */const s=Math.sin(t*.9+n),r=(hs(n,3)-.5)*.05;return{A:[.02+r,-.02-r,-.05,-.04],B:[.02+s*.015,-.02-s*.01,.16,.18],T:-.01+s*.004,o:[.07,.07],y:0}};
 /* sitting: hands and feet go to points measured from the hip, in the seat's own space */
 function sit(back,hand,foot){const c=Math.cos(-back),s=Math.sin(-back),q={A:[0,0,0,0],B:[0,0,0,0],T:back,o:[0,0],y:0,seat:1};for(const i of[0,1]){const sd=i?-1:1,h=hand[i];if(h){/* into the frame of the leaning back, from the shoulder */const y=h[1]-.03,z=h[2],Y=y*c-z*s+.03,Z=y*s+z*c,r=reach(.275,.3,(h[0]-sd*.2)*sd,Y-.505,Z,1);q.B[i]=wrap(r[0]);q.B[i+2]=r[1];q.o[i]=r[2]}else{q.B[i]=.55;q.B[i+2]=.75;q.o[i]=.04}
@@ -233,5 +237,5 @@ function foot(L,f,dt,left){const P=L.pts;if(P.length<2)return null;const c=cumOf
   if(T.h==null){const g=at(m);T.h=Math.atan2(g[2],-g[3])}
   return{lat:P[0][0]-T.q[1]/K,lng:P[0][1]+T.q[0]/kx,deg:T.h*180/Math.PI,hold,lk}}
 const waiting=()=>FT&&FT.hold&&S.trip&&S.trip.legs.includes(FT.L)?FT.why==='light'?'waiting for the walk signal':'waiting for a gap in traffic':'';
-window.CFPPL={waiting,footState:()=>FT,foot,sideAt,sw,make,mesh,look,lookOf,roll,me,BASE,OPT,LONG,get ME(){return me()},pack,F,walk,stand,sit,reach,step,poseOf,net,all:()=>PP,clear:()=>{PP=[];PO=null},HUMAN:{hip:.92,sh:1.425,eye:1.665}};
+window.CFPPL={waiting,footState:()=>FT,foot,sideAt,sw,make,mesh,look,lookOf,roll,me,BASE,OPT,LONG,get ME(){return me()},pack,F,walk,cad,runV,stand,sit,reach,step,poseOf,net,all:()=>PP,clear:()=>{PP=[];PO=null},HUMAN:{hip:.92,sh:1.425,eye:1.665}};
 })();
