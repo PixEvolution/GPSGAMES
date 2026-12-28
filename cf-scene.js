@@ -40,6 +40,17 @@ let SPR=[];function sprites(){SPR=[];const sx=E.sun?E.sun[0]:-.5,sy=E.sun?E.sun[
       for(let i=0;i<34;i++){const a=hash(v,i+40)*6.283,r=Math.sqrt(hash(v,i+90))*R*.72,X=Math.cos(a)*r,Y=Math.sin(a)*r,k=(X*sx+Y*sy)/R;x.fillStyle=lit(b,Math.max(-.3,Math.min(.34,k*.5+(hash(i,v)-.5)*.16)));x.globalAlpha=.85;x.beginPath();x.arc(X,Y,R*(ev?.13:.2),0,7);x.fill()}x.globalAlpha=1;
       if(E.snow){x.globalAlpha=.6;x.fillStyle='#f4f8fb';for(let i=0;i<14;i++){const a=hash(v,i+7)*6.283,r=Math.sqrt(hash(v,i+17))*R*.6;x.beginPath();x.arc(Math.cos(a)*r,Math.sin(a)*r,R*.17,0,7);x.fill()}}}
     SPR.push(c)}}
+/* how a car sits in its space: moved over a little, and turned */
+const pull=(a,b,k)=>[(k-.5)*.4,(hash(Math.round(a*5),7)-.5)*.5,(k<.22?0:Math.PI)+(k-.5)*.07],kerbs=()=>E.dark||E.hour>17||E.hour<8?.3:.17;
+/* the same parked cars as a list, for the 3D view: x, y, turn, a number that picks the car */
+function parked(d,v){const o=[],mine=MINE.filter(q=>q.sq===d.x+','+d.y),took=(a,b)=>mine.some(q=>Math.hypot(q.x-a,q.y-b)<(q.st?1.5:4.4)),inn=(a,b)=>a>=v[0]&&a<v[2]&&b>=v[1]&&b<v[3];
+  near(d.stall,v,0,3,(a,b,r)=>{if(!inn(a,b))return;const h=hash(Math.round(a*9),Math.round(b*9)),k=hash(Math.round(b*7),Math.round(a*7));if(h>=E.busy||took(a,b))return;const t=pull(a,b,k),c=Math.cos(r),s=Math.sin(r);o.push([a+t[0]*c-t[1]*s,b+t[0]*s+t[1]*c,r+t[2],Math.floor(h/E.busy*997)])});
+  const kerb=kerbs();near(d.curb,v,0,4,(a,b,r,w)=>{if(!inn(a,b))return;const h=hash(Math.round(a*9),Math.round(b*9)+Math.round(r));if(h>kerb)return;const X=a-Math.sin(r)*(w-1.2),Y=b+Math.cos(r)*(w-1.2);if(!took(X,Y))o.push([X,Y,r+Math.PI/2+(d.left?Math.PI:0),Math.floor(h/kerb*997)])});return o}
+/* half the width of the road you are on, so nobody walks in the lane. deg = the way you are going */
+function roadW(lat,lng,deg){const X=(lng+180)/360*16384,Y=(1-Math.asinh(Math.tan(lat*Q))/Math.PI)/2*16384,o=sq.get(Math.floor(X)+','+Math.floor(Y)),d=o&&o.d;if(!d)return 0;const M=d.M,r=roadNear(d,(X-Math.floor(X))*M,(Y-Math.floor(Y))*M,deg==null?null:[Math.sin(deg*Q),-Math.cos(deg*Q)],9);return r?r.f.p.w:0}
+/* the road closest to a spot. dir = only roads that run about that way */
+function roadNear(d,x,y,dir,max){const M=d.M;if(!d.rg){const g=d.rg={};for(const f of d.road)if(f.p.k==='road'||f.p.k==='alley'||f.p.k==='parking_aisle')for(const l of f.g)for(let i=2;i<l.length;i+=2){const a=[l[i-2]*M,l[i-1]*M,l[i]*M,l[i+1]*M,f];for(let p=Math.floor(Math.min(a[0],a[2])/48);p<=Math.max(a[0],a[2])/48;p++)for(let q=Math.floor(Math.min(a[1],a[3])/48);q<=Math.max(a[1],a[3])/48;q++)(g[p+','+q]=g[p+','+q]||[]).push(a)}}
+  let b=max,o=null;for(let p=Math.floor((x-max)/48);p<=(x+max)/48;p++)for(let q=Math.floor((y-max)/48);q<=(y+max)/48;q++)for(const s of d.rg[p+','+q]||[]){const dx=s[2]-s[0],dy=s[3]-s[1],l=Math.hypot(dx,dy);if(!l||dir&&Math.abs(dx*dir[0]+dy*dir[1])<.8*l)continue;const t=Math.max(0,Math.min(1,((x-s[0])*dx+(y-s[1])*dy)/(l*l))),e=Math.hypot(x-s[0]-dx*t,y-s[1]-dy*t);if(e<b){b=e;o={f:s[4],x:s[0]+dx*t,y:s[1]+dy*t,ux:dx/l,uy:dy/l,d:e}}}return o}
 /* ---------- painting one map tile ---------- */
 const hit=(b,v,p)=>b[2]>v[0]-p&&b[0]<v[2]+p&&b[3]>v[1]-p&&b[1]<v[3]+p;
 /* the way a building points, and the box around it */
@@ -49,7 +60,7 @@ const lift=h=>Math.min(15,h*.42);
 function sheet(f,M){const s=f.p;return f.c||(f.c={roof:css(s.rc)||(s.k==='house'||s.k==='apt'&&f.B[2]-f.B[0]<40?ROOF[Math.floor(hash(f.i,1)*8)]:FLAT[Math.floor(hash(f.i,2)*6)]),wall:css(s.fc)||WALL[Math.floor(hash(f.i,3)*(s.k==='house'?6:8))]})}
 /* every window on the walls you can see */
 function panes(f,M,cb){const g=f.g[0],o=box(f,M),H=f.p.h,L=lift(H),fl=Math.max(1,Math.round(H/3.1));for(let i=0;i<g.length;i+=2){const j=(i+2)%g.length,ax=g[i]*M,ay=g[i+1]*M,dx=g[j]*M-ax,dy=g[j+1]*M-ay,l=Math.hypot(dx,dy);if(l<3.5||-dx*o.s/l<.55*1)continue;const n=Math.floor(l/3);for(let k=0;k<n;k++)for(let q=0;q<fl&&q<34;q++){const t=(k+.5)/n;cb(ax+dx*t,ay+dy*t-L*(q+.35)/fl,Math.min(1.5,l/n*.5),L/fl*.42,Math.atan2(dy,dx),k*31+q*7+i)}}}
-function paint(c,d,v,z,px){const M=d.M,x=c.getContext('2d'),ex=[2,1.5,1.25,1][z-16]||1,near16=z>16,SX=E.sh[0],SY=E.sh[1];
+function paint(c,d,v,z,px,flat){const M=d.M,x=c.getContext('2d'),ex=[1.6,1.25][z-16]||1,near16=z>16,SX=E.sh[0],SY=E.sh[1];
   /* land */
   x.fillStyle=ground('yard');x.fillRect(v[0],v[1],v[2]-v[0],v[3]-v[1]);
   for(const f of d.land)if(hit(f.B,v,2)){f.P=f.P||path(f.g,M);x.fillStyle=ground(f.k);x.fill(f.P,'evenodd');if(f.k==='crop'&&near16&&!E.snow){x.save();x.clip(f.P,'evenodd');x.strokeStyle='rgba(70,60,20,.16)';x.lineWidth=1.1;x.beginPath();for(let a=Math.floor(v[0]/3)*3;a<v[2]+3;a+=3){x.moveTo(a,v[1]);x.lineTo(a,v[3])}x.stroke();x.restore()}else if(f.k==='pitch'&&near16){x.strokeStyle='rgba(255,255,255,.5)';x.lineWidth=.3;x.stroke(f.P)}}
@@ -66,7 +77,7 @@ function paint(c,d,v,z,px){const M=d.M,x=c.getContext('2d'),ex=[2,1.5,1.25,1][z-
   x.fillStyle=LOT;near(d.pad,v,6,3,(a,b,r)=>{x.save();x.translate(a,b);x.rotate(r);x.fillRect(-1.6,-3.1,3.2,6.6);x.restore()});
   for(const f of R){const p=f.p;if(p.k==='foot'){if(near16)st(f,p.c==='path'&&p.s!=='sidewalk'?(E.snow?'#d5d1c8':'#b09a78'):cc,Math.max(1.6,p.w*2)*(z<18?1.25:1))}else if(p.k==='rail'){st(f,'#8d8478',3.4,'butt');if(near16)st(f,'#5d4c3e',2.6,'butt',[.35,.45]);x.setLineDash([]);if(z>17){st(f,'#c4c9cd',1.75,'butt');st(f,'#84796c',1.35,'butt')}}else if(p.k==='driveway')st(f,E.snow?'#d9dee2':'#b8b4aa',p.w*2)}
   if(near16)for(const q of DRV){x.strokeStyle=E.snow?'#d9dee2':'#b8b4aa';x.lineWidth=q[0];x.lineCap='butt';x.setLineDash([]);x.beginPath();q[1].forEach((p,i)=>{const X=(p[0]-d.x)*M,Y=(p[1]-d.y)*M;i?x.lineTo(X,Y):x.moveTo(X,Y)});x.stroke()}
-  for(const lv of[0,1]){const l=R.filter(f=>(f.p.k==='road'||f.p.k==='alley'||f.p.k==='parking_aisle')&&(f.p.br?1:0)===lv);if(lv)for(const f of l)if(curbed(f.p))edge(f,1);for(const f of l)st(f,surf(f.p),f.p.w*2*xw(f.p),lv||f.p.k==='parking_aisle'?'butt':'round');x.setLineDash([]);corners(x,NB,lv,xw,0,surf);
+  for(const lv of flat?[0]:[0,1]){const l=R.filter(f=>(f.p.k==='road'||f.p.k==='alley'||f.p.k==='parking_aisle')&&(f.p.br?1:0)===lv);if(lv)for(const f of l)if(curbed(f.p))edge(f,1);for(const f of l)st(f,surf(f.p),f.p.w*2*xw(f.p),lv||f.p.k==='parking_aisle'?'butt':'round');x.setLineDash([]);corners(x,NB,lv,xw,0,surf);
     /* tire wear, then paint */
     if(near16&&!E.snow)for(const f of l){const p=f.p;if(p.k!=='road'||p.dirt||p.c==='track'||p.c==='service'||!f.x)continue;const len=f.L||(f.L=f.g[0].reduce((a,_,i,g)=>i>1&&i%2===0?a+Math.hypot(g[i]-g[i-2],g[i+1]-g[i-1])*M:a,0));if(len<14)continue;const w=p.w*ex,big=/^(motorway|trunk|primary|secondary|tertiary)$/.test(p.c)||p.w>5.6;if(!big&&z<18)continue;
       const mark=(off,col,lw,dash)=>line(x,f,M,off,col,lw,dash,len);
@@ -79,11 +90,11 @@ function paint(c,d,v,z,px){const M=d.M,x=c.getContext('2d'),ex=[2,1.5,1.25,1][z-
   /* parking lots */
   const mine=MINE.filter(q=>q.sq===d.x+','+d.y),took=(a,b)=>mine.some(q=>Math.hypot(q.x-a,q.y-b)<(q.st?1.5:4.4));
   /* most people pull straight in, some back in, and nobody parks perfectly */
-  if(near16)near(d.stall,v,5,3,(a,b,r)=>{const h=hash(Math.round(a*9),Math.round(b*9)),k=hash(Math.round(b*7),Math.round(a*7)),full=h<E.busy&&!took(a,b);if(!full&&z<18)return;x.save();x.translate(a,b);x.rotate(r);if(z>17){x.strokeStyle='rgba(236,234,226,.75)';x.lineWidth=.13;x.beginPath();x.moveTo(-1.35,-2.5);x.lineTo(-1.35,2.5);x.moveTo(1.35,-2.5);x.lineTo(1.35,2.5);x.stroke()}if(full){x.translate((k-.5)*.4,(hash(Math.round(a*5),7)-.5)*.5);const t=(k<.22?0:Math.PI)+(k-.5)*.07;x.rotate(t);car(x,h/E.busy,z,r+t)}x.restore()});
-  const kerb=E.dark||E.hour>17||E.hour<8?.3:.17;if(near16)near(d.curb,v,14,4,(a,b,r,w)=>{const h=hash(Math.round(a*9),Math.round(b*9)+Math.round(r));if(h>kerb)return;const o=w*ex-1.2,X=a-Math.sin(r)*o,Y=b+Math.cos(r)*o;if(took(X,Y))return;x.save();x.translate(X,Y);const t=r+Math.PI/2+(d.left?Math.PI:0);x.rotate(t);car(x,h/kerb,z,t);x.restore()});
+  if(near16)near(d.stall,v,5,3,(a,b,r)=>{const h=hash(Math.round(a*9),Math.round(b*9)),k=hash(Math.round(b*7),Math.round(a*7)),full=h<E.busy&&!took(a,b);if(!full&&z<18)return;x.save();x.translate(a,b);x.rotate(r);if(z>17){x.strokeStyle='rgba(236,234,226,.75)';x.lineWidth=.13;x.beginPath();x.moveTo(-1.35,-2.5);x.lineTo(-1.35,2.5);x.moveTo(1.35,-2.5);x.lineTo(1.35,2.5);x.stroke()}if(full){if(!flat){const t=pull(a,b,k);x.translate(t[0],t[1]);x.rotate(t[2]);car(x,h/E.busy,z,r+t[2])}}x.restore()});
+  const kerb=kerbs();if(near16&&!flat)near(d.curb,v,14,4,(a,b,r,w)=>{const h=hash(Math.round(a*9),Math.round(b*9)+Math.round(r));if(h>kerb)return;const o=w*ex-1.2,X=a-Math.sin(r)*o,Y=b+Math.cos(r)*o;if(took(X,Y))return;x.save();x.translate(X,Y);const t=r+Math.PI/2+(d.left?Math.PI:0);x.rotate(t);car(x,h/kerb,z,t);x.restore()});
   /* your cars, and the ones you are going to look at, where they are really parked */
-  if(near16)for(const q of mine)if(hit([q.x,q.y,q.x,q.y],v,8)){let X=q.x,Y=q.y;if(q.o!=null){const o=q.o*ex-1.2;X=q.cx+q.nx*o;Y=q.cy+q.ny*o}x.save();x.translate(X,Y);x.rotate(q.r);x.fillStyle=q.own?'rgba(255,120,90,.5)':'rgba(255,255,255,.4)';if(q.bike){rr(x,-.8,-1.5,1.6,3,.8);x.fillStyle='#17191c';rr(x,-.2,-1.05,.4,2.1,.2);x.fillStyle=q.color;rr(x,-.28,-.45,.56,1.1,.25);x.fillStyle='#9aa1a8';x.fillRect(-.4,-.62,.8,.12)}else{rr(x,-1.35,-2.85,2.7,5.7,.9);car(x,.3,z,q.r,q.color,q.kind==='pickup'?1:0)}x.restore()}
-  if(z>17){near(d.hyd,v,2,2,(a,b)=>{x.fillStyle='#c8352b';x.beginPath();x.arc(a,b,.38,0,7);x.fill();x.fillStyle='#f0d9a0';x.beginPath();x.arc(a,b,.16,0,7);x.fill()});for(const f of d.line)if(hit(f.B,v,2)){f.P=f.P||path(f.g,M,1);x.strokeStyle=f.k==='hedge'?'#4f7040':'#8f8371';x.lineWidth=f.k==='hedge'?1:.22;x.stroke(f.P)}}
+  if(near16&&!flat)for(const q of mine)if(hit([q.x,q.y,q.x,q.y],v,8)){let X=q.x,Y=q.y;if(q.o!=null){const o=q.o*ex-1.2;X=q.cx+q.nx*o;Y=q.cy+q.ny*o}x.save();x.translate(X,Y);x.rotate(q.r);x.fillStyle=q.own?'rgba(255,120,90,.5)':'rgba(255,255,255,.4)';if(q.bike){rr(x,-.8,-1.5,1.6,3,.8);x.fillStyle='#17191c';rr(x,-.2,-1.05,.4,2.1,.2);x.fillStyle=q.color;rr(x,-.28,-.45,.56,1.1,.25);x.fillStyle='#9aa1a8';x.fillRect(-.4,-.62,.8,.12)}else{rr(x,-1.35,-2.85,2.7,5.7,.9);car(x,.3,z,q.r,q.color,q.kind==='pickup'?1:0)}x.restore()}
+  if(z>17&&!flat){near(d.hyd,v,2,2,(a,b)=>{x.fillStyle='#c8352b';x.beginPath();x.arc(a,b,.38,0,7);x.fill();x.fillStyle='#f0d9a0';x.beginPath();x.arc(a,b,.16,0,7);x.fill()});for(const f of d.line)if(hit(f.B,v,2)){f.P=f.P||path(f.g,M,1);x.strokeStyle=f.k==='hedge'?'#4f7040':'#8f8371';x.lineWidth=f.k==='hedge'?1:.22;x.stroke(f.P)}}
   /* shadows, all in one go so they never stack up */
   const bl=d.build.filter(f=>hit(f.B,v,Math.min(130,40+f.p.h*.9)));
   if(E.sa){const p=new Path2D(),quad=(a,b,c,e,f,g,h,i)=>{const s=(c-a)*(g-b)-(e-b)*(f-a);if(s>0){p.moveTo(a,b);p.lineTo(c,e);p.lineTo(f,g);p.lineTo(h,i)}else{p.moveTo(a,b);p.lineTo(h,i);p.lineTo(f,g);p.lineTo(c,e)}p.closePath()};
@@ -91,7 +102,7 @@ function paint(c,d,v,z,px){const M=d.M,x=c.getContext('2d'),ex=[2,1.5,1.25,1][z-
     if(near16)near(d.tree,v,24,2,(a,b)=>{const r=(2.3+2.6*hash(Math.round(a),Math.round(b)))*(E.season==='winter'?.55:.92),k=Math.min(2.2,1),X=a+SX*4.2*k,Y=b+SY*4.2*k;p.moveTo(X+r,Y);p.arc(X,Y,r,0,6.2832)});
     if(z>17)near(d.lamp,v,20,2,(a,b)=>quad(a-.1,b,a+.1,b,a+.1+SX*7,b+SY*7,a-.1+SX*7,b+SY*7));
     x.fillStyle='rgba(14,20,44,'+E.sa+')';x.fill(p)}
-  if(near16)near(d.bush,v,3,2,(a,b)=>x.drawImage(SPR[6],a-1.1,b-1.1,2.2,2.2));
+  if(flat)return;if(near16)near(d.bush,v,3,2,(a,b)=>x.drawImage(SPR[6],a-1.1,b-1.1,2.2,2.2));
   /* buildings and trees together, the far ones first */
   const all=bl.map(f=>[f.B[3],f]);if(near16)near(d.tree,v,9,2,(a,b)=>all.push([b+1.5,a,b]));all.sort((a,b)=>a[0]-b[0]);
   for(const q of all){if(q.length===3){const h=hash(Math.round(q[1]),Math.round(q[2])),r=(2.3+2.6*h)*1.12,s=SPR[Math.floor(hash(Math.round(q[1]*3),Math.round(q[2]*3))*8)];x.drawImage(s,q[1]-r,q[2]-r-1.4,2*r,2*r);continue}house(x,q[1],M,z)}
@@ -162,11 +173,11 @@ const push=j=>{queue.add(j);if(!raf)raf=requestAnimationFrame(pump)};
 let PO={k:null,l:[]};function pois(){const l=hooks.pois?hooks.pois():[];if(PO.k===l)return PO.l;PO={k:l,l:(l||[]).filter(q=>KC[q.k]).map(q=>({n:q.n.length>24?q.n.slice(0,23)+'…':q.n,k:q.k,X:(q.lng+180)/360*16384,Y:(1-Math.asinh(Math.tan(q.lat*Q))/Math.PI)/2*16384}))};return PO.l}
 function run(j){const{c,z,k,o,kind}=j,d=o.d;if(d)try{const M=d.M,n=Math.pow(2,z-14),s=M/n,fx=(k.x/n-Math.floor(k.x/n))*M,fy=(k.y/n-Math.floor(k.y/n))*M,px=256/s,x=c.getContext('2d'),r=c.width/256;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.setTransform(px*r,0,0,px*r,-fx*px*r,-fy*px*r);const v=[fx,fy,fx+s,fy+s];kind?over(c,d,v,z,px,pois()):paint(c,d,v,z,px)}catch(e){window.CFSCERR=e;c.getContext('2d').setTransform(1,0,0,1,0,0);if(!kind)c.getContext('2d').clearRect(0,0,c.width,c.height)}c._job=j;if(j.fresh){j.fresh=0;j.done(null,c)}}
 const Lay=L.GridLayer.extend({createTile(k,done){const c=document.createElement('canvas'),r=Math.min(2,window.devicePixelRatio||1);c.width=c.height=256*r;const n=Math.pow(2,k.z-14),X=Math.floor(k.x/n),Y=Math.floor(k.y/n),o=get(X,Y),j={c,z:k.z,k:{x:k.x,y:k.y},o,kind:this.options.kind,done,fresh:1};o.p.then(d=>{if(d){d.x=X;d.y=Y}push(j)});return c}});
-function start(m,h){map=m;hooks=h||{};env(Date.now(),40,-95,'clear',0);const o={minZoom:16,maxZoom:19,updateWhenIdle:false,updateInterval:200,keepBuffer:1};
+function start(m,h){map=m;hooks=h||{};env(Date.now(),40,-95,'clear',0);const o={minZoom:16,maxZoom:21,updateWhenIdle:false,updateInterval:200,keepBuffer:1};
   const p=map.createPane('cfTop');p.style.zIndex=250;p.style.pointerEvents='none';base=new Lay({...o,zIndex:5,attribution:'&copy; Overture Maps Foundation'});top=new Lay({...o,kind:1,pane:'cfTop'})}
 function show(on){if(!map||on===shown)return;shown=on;for(const l of[base,top])on?l.addTo(map):l.remove()}
 function repaint(l){for(const q of[base,top])if(q&&q._tiles&&(!l||l===q))for(const k in q._tiles){const j=q._tiles[k].el._job;if(j)push(j)}}
 function tick(t,lat,lng,wx,snow){if(!map)return;try{cars()}catch(e){window.CFSCERR=e}if(env(t,lat,lng,wx,snow||0)&&shown)repaint();const l=hooks.pois?hooks.pois():null;if(shown&&l&&l!==PO.k)repaint(top)}
 const ok=()=>typeof DecompressionStream!=='undefined'&&typeof Path2D!=='undefined';
-window.CFSCENE={start,cars,where,show,tick,sun,ok,light:()=>!(navigator.connection&&navigator.connection.saveData),state:()=>({shown,bad,n:sq.size,env:E,wait:queue.size,err:window.CFSCERR&&String(window.CFSCERR.stack)}),repaint};
+window.CFSCENE={get,env:()=>E,flat:(c,d,v,px)=>paint(c,d,v,19,px,1),parked,roadW,roadNear,mine:()=>MINE,sheet,box,ground,lit,mix,near,pois,KC,start,cars,where,show,tick,sun,ok,light:()=>!(navigator.connection&&navigator.connection.saveData),state:()=>({shown,bad,n:sq.size,env:E,wait:queue.size,err:window.CFSCERR&&String(window.CFSCERR.stack)}),repaint};
 })();

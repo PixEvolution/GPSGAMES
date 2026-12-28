@@ -52,8 +52,7 @@ function why(L,now){const x=live(L);if(!x)return null;if(x.live)return null;cons
   else if(w===3)r.t=v<1?'🛑 Stopped at a stop sign':'🛑 Slowing for a stop sign';else if(w===5)r.t='👀 Waiting for a gap to pull out';else if(w===6)r.t='🔴 In line at a red light';else if(w===9)r.t='🛑 In line at a stop sign';
   else if(w===7)r.t='↖️ Passing '+(o&&o.p===0?'a slow driver':'another car');else if(w===8)r.t='↙️ Your lane ends. Merging';else r.t='';return r}
 /* ---------- the picture ---------- */
-const kOf=(z,wide)=>({15:.27,16:.4}[z]||carK(z))*(wide?.84:1);
-function geo(L,m,z,mpp){const l=lanes(L,clampN(m/L.dist,0,1)),n=Math.max(1,l[0]),o=l[1],wide=n>1||o>1,k=kOf(z,wide);return{n,o,k,lp:n===1&&o===1?Math.max(4.2/mpp,18*k+1):Math.max(3.4/mpp,18*k)}}
+function geo(L,m,z,mpp){const l=lanes(L,clampN(m/L.dist,0,1)),n=Math.max(1,l[0]),o=l[1],k=Math.max(.14,.17/mpp),x=([1.6,1.25][z-16]||1)/mpp;return{n,o,k,lp:(n===1&&o===1?4.2:3.4)*x}}
 function clear(){for(const i in marks)marks[i].remove();marks={};V={}}
 const lerpA=(a,b,k)=>a+(((b-a)%360+540)%360-180)*k;
 /* where everyone is this instant. Cars are drawn bigger than life, so lines of them are spread toward the back:
@@ -66,19 +65,19 @@ function frame(L,f,now,dt){tick(now,1);const x=live(L);if(!x||!map||!ART)return 
   for(const a of A){const b=x.pair.get(a[0].id)||a,c={id:a[0].id,o:a[0],dir:a[6],v:a[3]+(b[3]-a[3])*k,y:a[2]+(b[2]-a[2])*k,br:a[8],bl:a[9],m:a[1]+(b[1]-a[1])*k,s:0,b:0,J:0};
     const sa=a[4],sb=b[4];if(sa||sb){const J=sa?a[10]:b[10],br=sa?a[11]:b[11],pos=q=>q[4]===2?-q[5]:q[4]===1?q[5]:(q[1]-J)*q[6],p=pos(a)+(pos(b)-pos(a))*k,out=sb===1||sa===1;c.J=J;c.b=br;if(out?p>0:p<0){c.s=Math.abs(p);c.side=out?1:2}else c.m=J+p*a[6]}l.push(c)}
   const kk=1-Math.exp(-dt/.45),lines=L._j?L._j.g:[];
-  for(const d of[1,-1]){const row=l.filter(c=>c.dir===d&&!c.side).sort((a,b)=>(b.m-a.m)*d),prev={};for(const c of row){const g=geo(L,c.m,z,mpp),vl=43*g.k*mpp+2.5,ex=Math.max(0,(vl-6)/2),ln=Math.round(c.y),pos=c.m*d;let want=0;
+  for(const d of[1,-1]){const row=l.filter(c=>c.dir===d&&!c.side).sort((a,b)=>(b.m-a.m)*d),prev={};for(const c of row){const g=geo(L,c.m,z,mpp),vl=28*g.k*mpp+1.3,ex=Math.max(0,(vl-6)/2),ln=Math.round(c.y),pos=c.m*d;let want=0;
       if(ex>0){for(const G of lines){const lx=d>0?G[0]:G[0]+(G[1]==='l'?31:24),q=(lx-c.m)*d;if(q>-2&&q<30)want=Math.max(want,ex*clampN((5-c.v)/4,0,1)*(1-q/30))}if(prev[ln]!=null)want=Math.max(want,Math.min(70,pos-(prev[ln]-vl)))}
       const s=V[c.id]||(V[c.id]={sh:want,off:null,deg:null});s.sh+=(want-s.sh)*kk;s.seen=now;c.at=c.m-s.sh*d;prev[ln]=pos-s.sh}}
   for(const i in V)if(V[i].seen!==now&&!l.some(c=>c.id===+i))delete V[i];
   x.l=l;const g=gm,s=V[0],off=((g.n+g.o)/2-.5-y)*g.lp*sd;s.off=s.off==null?off:s.off+(off-s.off)*(1-Math.exp(-dt/.3));s.k=s.k==null?g.k:s.k+(g.k-s.k)*kk;return{shift:s.sh/tot,off:s.off,k:s.k,z,mpp,bl:P?P[6]:0}}
-function draw(L,fr,now,dt,q){const x=live(L);if(!x||!x.l||fr.z<15){clear();return}const tot=L.dist,sd=x.left?-1:1,dark=darkAt(now,S.loc,new Date(now).getHours()),sz=map.getSize(),far=(Math.hypot(sz.x,sz.y)/2+90)*fr.mpp,mx=111320*Math.cos(L.pts[0][0]*Math.PI/180),me=x.l[0].m,seen={},kd=1-Math.exp(-dt/.16),ko=1-Math.exp(-dt/.3);
+function draw(L,fr,now,dt,q){const x=live(L);if(!x||!x.l||fr.z<16){clear();return}const tot=L.dist,sd=x.left?-1:1,dark=darkAt(now,S.loc,new Date(now).getHours()),sz=map.getSize(),far=(Math.hypot(sz.x,sz.y)/2+90)*fr.mpp,mx=111320*Math.cos(L.pts[0][0]*Math.PI/180),me=x.l[0].m,seen={},kd=1-Math.exp(-dt/.16),ko=1-Math.exp(-dt/.3);
   for(const c of x.l){if(c.me)continue;let p,h,op=1;const m=c.side?c.J:c.at,g=geo(L,m,fr.z,fr.mpp);p=roadAt(L.pts,clampN(m/tot,0,1));h=(p.deg||0)+(c.dir<0?180:0);let lat=p.lat,lng=p.lng,off=((g.n+g.o)/2-.5-c.y)*g.lp*sd;
     if(c.side){const r=c.b*Math.PI/180;lat+=Math.cos(r)*c.s/111320;lng+=Math.sin(r)*c.s/mx;h=c.side===1?c.b:c.b+180;off=g.lp*.5*sd;op=clampN((TRAF.EXT-c.s)/30,0,1)}
     else if(m>tot||m<0){const e=m>tot?m-tot:-m,r=((p.deg||0)+(m<0?180:0))*Math.PI/180;lat+=Math.cos(r)*e/111320;lng+=Math.sin(r)*e/mx;op=clampN((TRAF.EXT-e)/45,0,1)}
     op*=clampN((TRAF.AH-(c.m-me))/60,0,1)*clampN((TRAF.BE+(c.m-me))/50,0,1);
     if(Math.abs(lat-q.lat)*111320>far||Math.abs(lng-q.lng)*mx>far)continue;const s=V[c.id]||(V[c.id]={sh:0});s.seen=now;if(s.deg==null){s.deg=h;s.of=off}s.deg=lerpA(s.deg,h,kd);s.of+=(off-s.of)*ko;s.op=s.op==null?(now-x.born<900?op:0):s.op+(op-s.op)*Math.min(1,dt*3);
     let M=marks[c.id];if(!M)M=marks[c.id]=window.L.marker([lat,lng],{zIndexOffset:500,interactive:false,keyboard:false,icon:icon('<div class="vrot" style="position:absolute;width:0;height:0"></div>')}).addTo(map);put(M,lat,lng);seen[c.id]=1;const el=M._icon&&M._icon.querySelector('.vrot');if(!el)continue;
-    const key=(dark?1:0)+'|'+(c.br?1:0)+'|'+(c.bl||0);if(M._h!==key){M._h=key;el.innerHTML=ART.top(c.o.kind,c.o.color,0,c.br,dark,c.bl||0)}const r=s.deg*Math.PI/180;el.style.opacity=s.op.toFixed(2);el.style.transform='translate('+(Math.cos(r)*s.of).toFixed(2)+'px,'+(Math.sin(r)*s.of).toFixed(2)+'px) rotate('+s.deg.toFixed(1)+'deg) scale('+(g.k*.94).toFixed(3)+')'}
+    const key=(dark?1:0)+'|'+(c.br?1:0)+'|'+(c.bl||0);if(M._h!==key){M._h=key;el.innerHTML=ART.top(c.o.kind,c.o.color,0,c.br,dark,c.bl||0)}const r=s.deg*Math.PI/180;el.style.opacity=s.op.toFixed(2);el.style.transform='translate('+(Math.cos(r)*s.of).toFixed(2)+'px,'+(Math.sin(r)*s.of).toFixed(2)+'px) rotate('+s.deg.toFixed(1)+'deg) scale('+g.k.toFixed(3)+')'}
   for(const i in marks)if(!seen[i]){marks[i].remove();delete marks[i]}}
 /* ---------- how you drive ---------- */
 function set(n){n=clampN(+n||0,0,3);S.dsty=n;const tr=S.trip;if(tr&&tr.mode==='drive'&&tr.v2){const c=carById(tr.carId);if(tr.plan&&c)tr.plan.rk=riskNow(c);replan(tr);tick(NOW())}toast(STYLE[n][1]);save();render()}
@@ -86,5 +85,5 @@ const chips=()=>on()?'<div style="display:flex;gap:5px;margin-top:7px" role="gro
 /* police see how you drive, not only how fast. Returns 1 when that is what you get stopped for */
 const wild=()=>sty()===3&&Math.random()<.16;
 const blink=now=>{if(!X||!X.sim)return 0;const st=legState(X.L,now,1);return X.sim.P[at(st.t)][6]||0};
-window.CFFLOW={blink,tick,why,frame,draw,clear,set,chips,wild,extra:()=>on()?FAST[sty()]:0,lanes,on:L=>!!live(L),risk:()=>RISK[sty()],wear:()=>WEAR[sty()],mpg:()=>GAS[sty()],cop:()=>COP[sty()],STYLE,state:()=>X};
+window.CFFLOW={world:()=>X&&X.l||null,blink,tick,why,frame,draw,clear,set,chips,wild,extra:()=>on()?FAST[sty()]:0,lanes,on:L=>!!live(L),risk:()=>RISK[sty()],wear:()=>WEAR[sty()],mpg:()=>GAS[sty()],cop:()=>COP[sty()],STYLE,state:()=>X};
 })();

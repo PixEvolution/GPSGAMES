@@ -52,5 +52,5 @@ const ft=m=>Math.round(m*3.281).toLocaleString('en-US');
 /* the drawing of the climb, with a dot where you are */
 function draw(el,f){const lo=Math.min(...el),hi=Math.max(...el),sp=Math.max(30,hi-lo),n=el.length-1,X=i=>(i/n*300).toFixed(1),Y=e=>(34-(e-lo)/sp*28).toFixed(1),line=el.map((e,i)=>(i?'L':'M')+X(i)+' '+Y(e)).join('');
   return'<svg viewBox="0 0 300 38" preserveAspectRatio="none" role="img" aria-label="Hills on this drive, '+ft(lo)+' to '+ft(hi)+' feet" style="display:block;width:100%;height:38px;margin:4px 0"><path d="'+line+'L300 38L0 38Z" fill="#3a4a3f"/><path d="'+line+'" fill="none" stroke="#5fd38d" stroke-width="1.6" vector-effect="non-scaling-stroke"/>'+(f==null?'':'<path d="M'+(f*300).toFixed(1)+' 2V38" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/>')+'</svg>'}
-window.CFH={profile,shape,merge,gradeAt,elevAt,join,climbMph,climbGpm,segGpm,work,steep,ft,draw};
+window.CFH={tile,profile,shape,merge,gradeAt,elevAt,join,climbMph,climbGpm,segGpm,work,steep,ft,draw};
 })();

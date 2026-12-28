@@ -122,7 +122,7 @@ function signs(out,all,m,M,left){const big=all.filter(j=>j.r>2),sd=left?-1:1,nea
   const arm=(j,x,y)=>{let b=.75,q=null;for(const a of j.a){const dx=x-j.x,dy=y-j.y,d=(dx*a.u+dy*a.v)/(Math.hypot(dx,dy)||1);if(d>b&&a.in){b=d;q=a}}return q};
   const sg=[],st=[];for(let i=0;i<out.sig.length;i+=2){const x=out.sig[i],y=out.sig[i+1],n=near(x,y,32);if(!n){sg.push(x+6*m,y+6*m);continue}n[0].sig=1}
   for(let i=0;i<out.stop.length;i+=2){const x=out.stop[i],y=out.stop[i+1],n=near(x,y,40);if(!n)continue;if(n[1]<1.5){for(const a of n[0].a)if(a.in&&!a.mi)a.st=1;continue}const a=arm(n[0],x,y);if(a)a.st=1}
-  for(const j of big)for(const a of j.a){if(!a.in||a.sh||!(j.sig&&!a.mi||a.st)||a.p.dirt)continue;(j.sig?sg:st).push(...pole(j,a));out.bar.push({x:j.x,y:j.y,u:a.u,v:a.v,s:a.cs||a.s+1.6,w:a.w,one:a.one,sd})}
+  for(const j of big)for(const a of j.a){if(!a.in||a.sh||!(j.sig&&!a.mi||a.st)||a.p.dirt)continue;(j.sig?sg:st).push(...pole(j,a));out.bar.push({x:j.x,y:j.y,u:a.u,v:a.v,s:a.cs||a.s+1.6,w:a.w,one:a.one,sd,far:a.s,k:j.sig&&!a.mi?'l':'s'})}
   out.sig=sg;out.stop=st}
 /* step along a line */
 function walk(g,st,cb){let left=st/2;for(let i=2;i<g.length;i+=2){const dx=g[i]-g[i-2],dy=g[i+1]-g[i-1],l=Math.hypot(dx,dy);if(!l)continue;let d=left;while(d<l){cb(g[i-2]+dx*d/l,g[i-1]+dy*d/l,dx/l,dy/l);d+=st}left=d-l}}
