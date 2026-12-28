@@ -49,8 +49,8 @@ const KEY='cf_real1',key=s=>s.make+'|'+s.model.replace(/ (2WD|4WD|AWD|FWD|RWD)\b
 function DB(){if(!db){try{db=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){db={}}}return db}
 function keep(){try{const k=Object.keys(db).sort((a,b)=>db[a].t-db[b].t);while(k.length>45)delete db[k.shift()];localStorage.setItem(KEY,JSON.stringify(db))}catch(e){try{localStorage.removeItem(KEY)}catch(e){}}}
 const J=(p,ms)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms||15000);return fetch(API+p,{signal:c.signal}).then(r=>r.status===400||r.status===404?{results:[]}:r.ok?r.json():Promise.reject(Error(r.status))).finally(()=>clearTimeout(t))};
-const q=(s,m)=>'make='+encodeURIComponent(s.make.toLowerCase())+'&model='+encodeURIComponent(m.toLowerCase())+'&modelYear='+s.y,get=s=>s&&!s.trl?DB()[key(s)]||null:null;
-async function load(s){if(!s||s.trl||s.y<1985)return null;const k=key(s),o=get(s);if(o&&Date['now']()-o.t<30*D)return o;if(busy[k])return busy[k];if(fail[k]&&Date['now']()-fail[k]<12e4)return o;
+const q=(s,m)=>'make='+encodeURIComponent(s.make.toLowerCase())+'&model='+encodeURIComponent(m.toLowerCase())+'&modelYear='+s.y,get=s=>s&&!s.trl&&!s.bike?DB()[key(s)]||null:null;
+async function load(s){if(!s||s.trl||s.bike||s.y<1985)return null;const k=key(s),o=get(s);if(o&&Date['now']()-o.t<30*D)return o;if(busy[k])return busy[k];if(fail[k]&&Date['now']()-fail[k]<12e4)return o;
   return busy[k]=(async()=>{try{const M=await J('products/vehicle/models?modelYear='+s.y+'&make='+encodeURIComponent(s.make.toLowerCase())+'&issueType=c').catch(()=>({})),N=names(s,(M.results||[]).map(x=>x.model)),R={};
       const all=await Promise.all(N.map(n=>J('recalls/recallsByVehicle?'+q(s,n))));let hit=[];all.forEach((j,i)=>{const l=j.results||[];if(l.length)hit.push(N[i]);for(const r of l)if(r.NHTSACampaignNumber&&maker(s,r.Manufacturer))R[r.NHTSACampaignNumber]=r});
       const r=Object.values(R).map(r=>({i:r.NHTSACampaignNumber,d:date(r.ReportReceivedDate),c:String(r.Component||'').slice(0,70),s:tidy(r.Consequence||r.Summary,190),f:tidy(r.Remedy,150)})).sort((a,b)=>b.d-a.d).slice(0,24);
@@ -65,7 +65,7 @@ function vin(o){const v=get(o.spec);if(!v)return null;o.rcl=o.rcl||{};const firs
 const web=()=>typeof netEra!=='function'||netEra(),nm=c=>{const p=c.split(':').map(x=>x.trim().toLowerCase());return(p.length>1?p[p.length-1]+' ('+p[0]+')':p[0]).replace(/^./,x=>x.toUpperCase())};
 const SRC='<div class="dim">From the US road safety agency, NHTSA. Real reports about this model and year. '+'They do not say how many cars were sold, so a popular car always has more.</div>';
 /* on a car for sale: do your homework before you drive over */
-function lotHtml(l){if(l.spec.trl||!web()||l.spec.y<1985)return'';const v=get(l.spec);load(l.spec);let h='<h3>Look it up first</h3><div class="card">';
+function lotHtml(l){if(l.spec.trl||l.spec.bike||!web()||l.spec.y<1985)return'';const v=get(l.spec);load(l.spec);let h='<h3>Look it up first</h3><div class="card">';
   if(!v)return h+'<div class="dim">'+(busy[key(l.spec)]?'Looking up the recalls and complaints for this model…':'The recall and complaint records did not load. You can still check the car yourself.')+'</div></div>';
   const r=v.r.filter(r=>r.d<=NOW()),W=weak(l.spec).filter(w=>w.sh>=.05).slice(0,3);h+='<div class="t">'+(v.c.n?v.c.n.toLocaleString()+' owner complaints':'No owner complaints')+' · '+(r.length?r.length+(r.length===1?' recall':' recalls'):'no recalls')+'</div>';
   if(W.length){h+='<div class="dim">What owners of this model and year complain about most:</div><ul class="obs">';for(const w of W)h+='<li><b>'+AREA[w.a][0].replace(/^./,x=>x.toUpperCase())+'</b>, '+Math.round(w.sh*100)+'% of complaints'+(w.x>=1.5?', <span class="bad">more than most cars</span>':'')+'. '+AREA[w.a][3]+'</li>';h+='</ul>'}

@@ -40,7 +40,7 @@ function learnRoads(){const m=me();if(!m||fetching||!live(NOW())||Date['now']()-
   for(const p of pl)for(const[a,b]of[[h,p],[p,h]]){const k=rk(a,b);if(m.rt[k]||near(a,b))continue;fetching=1;lastTry=Date['now']();route(a,b).then(r=>{if(r.real!==false)keep(k,r);else lastTry+=10*M}).catch(()=>{}).then(()=>{fetching=0});return}}
 const walks=(a,b)=>hav(a,b)*1.35<3600;
 /* the car it takes: the one you picked, or any legal car that is here */
-function wheels(){const l=S.cars.filter(c=>canDrive(c)&&regOK(c)&&(insOK(c)||!insLaw())&&!(c.hitch&&(carById(c.hitch)||{}).dead)&&(fuelOf(c)>.3||S.cash>=5));if(suspended())return null;return l.find(c=>c.id===me().car)||l[0]||null}
+function wheels(){const B=window.CFBIKE,l=S.cars.filter(c=>canDrive(c)&&!(c.spec.bike&&(!B||!B.sane(c)))&&regOK(c)&&(insOK(c)||!insLaw())&&!(c.hitch&&(carById(c.hitch)||{}).dead)&&(fuelOf(c)>.3||S.cash>=5));if(suspended())return null;return l.find(c=>c.id===me().car)||l[0]||null}
 /* how to get there. A car that is out with you always comes back with you. For work you can choose, and a job just down the road is a walk */
 function mode(a,b){const m=me(),j=m.job,c=wheels(),w=j&&(near(a,j)||near(b,j))?j.how||'auto':'',atH=near(a,S.garage);
   if(c&&!atH)return'car';if(w==='walk')return'walk';if(w==='ride')return'ride';if(w==='auto'&&atH&&hav(a,b)*1.35<800)return'walk';return c?'car':walks(a,b)?'walk':'ride'}

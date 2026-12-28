@@ -53,12 +53,12 @@ FA.read=o=>{const r=rawRead(o);if(o.ppi||!o.oe)return r;const open=new Set();for
   for(const f of Object.values(F))if((f.by==='look'||f.by==='drive')&&o.oe[f.by]!=null&&open.has(f.t)&&f.w>0&&FA.fits(o,f)&&!r.sure.includes(f.id)&&!r.maybe.includes(f.id)&&!(o.no||[]).includes(f.id)&&(!f.dead||o.dead)&&!sees({},f.id,f.by,o.oe[f.by]))r.maybe.push(f.id);return r};
 /* ---------- the outside: what anybody can see ---------- */
 /* 0 to 1 for each kind of wear, from the faults the car really has, its age, and a bit of luck */
-function ex(o){if(!o||!o.spec||o.spec.trl||o.hp==null)return null;FA.sync(o);const has=id=>(o.fl||[]).some(x=>x[0]===id),h=q=>hash((o.fs||'')+q),age=Math.max(0,NOWY()-o.spec.y),left=k=>window.CFPART&&o.pl&&o.pl[k]?Math.max(0,1-window.CFPART.left(o,k)):null;
+function ex(o){if(!o||!o.spec||o.spec.trl||o.hp==null)return null;FA.sync(o);const B=o.spec.bike&&window.CFBIKE,has=id=>{const q=B?B.id(o,id):id;return(o.fl||[]).some(x=>x[0]===q)},h=q=>hash((o.fs||'')+q),age=Math.max(0,NOWY()-o.spec.y),left=k=>{if(B)k=B.id(o,k);return window.CFPART&&o.pl&&o.pl[k]?Math.max(0,1-window.CFPART.left(o,k)):null};
   const ru=left('rust'),pa=left('paint'),e={rust:has('rust')?.72+.28*h('r'):lim((ru!=null?ru*.42:(age-7)/42)*(.5+h('r')*.8),0,.42),dent:has('dents')?.62+.38*h('d'):lim(age/60*h('d'),0,.24),fade:has('paint')?.7+.3*h('p'):lim((pa!=null?pa*.3:(age-10)/50)*h('p'),0,.22),bald:has('tires')?1:0,crack:has('glass')?1:0,lamp:has('lamp')?1:0,exh:has('exh')?1:0,smash:has('smash')?1:0,frame:has('frame')?1:0};
   e.panel=e.dent>.6&&h('n')<.4?1:0;e.dull=e.fade>.5||e.rust>.7?1:0;e.shine=e.rust<.05&&e.dent<.1&&e.fade<.05?1:0;
   e.v=Math.round(lim(96-Math.min(20,age*.6)-e.rust*42-e.dent*28-e.fade*24-e.crack*6-e.lamp*3-e.bald*5-(has('inter')?4:0)-e.smash*70-e.frame*60,3,97));return e}
 const word=v=>v<20?'a wreck':v<45?'rough':v<65?'used, but honest':v<85?'clean':'very clean';
-function outside(o){const e=ex(o);if(!e)return[];const has=id=>(o.fl||[]).some(x=>x[0]===id),l=[];
+function outside(o){const e=ex(o);if(!e)return[];if(o.spec.bike&&window.CFBIKE)return window.CFBIKE.outside(o,e);const has=id=>(o.fl||[]).some(x=>x[0]===id),l=[];
   l.push(e.fade>.5?'The paint is peeling off the roof and the hood.':e.fade>.1?'The paint has lost its shine.':'The paint shines.');
   l.push(e.rust>.6?'The metal under the doors is rusted through.':e.rust>.22?'There is rust around the wheels and along the bottom.':e.rust>.06?'A few small rust spots.':'No rust that you can see.');
   l.push(e.smash?'The front end is pushed in, and a wheel sits crooked.':e.dent>.5?'There are dents down one side'+(e.panel?', and one door is a different color':'')+'.':e.dent>.1?'A few door dings and scratches.':'The body is straight.');
@@ -66,7 +66,8 @@ function outside(o){const e=ex(o);if(!e)return[];const has=id=>(o.fl||[]).some(x
 /* ---------- the page of a car that is for sale ---------- */
 const OUTS=new Set(['rust','dents','paint','glass','lamp','smash','frame','tires','inter','wiper']);
 function html(o,row){FA.sync(o);for(const k of['look','start','drive'])if(o.did&&o.did[k]&&!(o.ob&&o.ob[k]))FA.test(o,k);const l=lv(),ob=o.ob||{},T=FA.TESTS,say=(id,k)=>{const t=FA.line(o,id,k);return esc(t)+(/[.!]$/.test(t)?'':'.')},li=(t,x)=>'<li><b>'+t+':</b> '+x+'</li>',vg=k=>((o.vg||{})[k]||[]).map(t=>' <span class="dim">'+(k==='drive'?VAGUE.drive[t]:VAGUE[k])+'</span>').join('');let h='<ul class="obs">';
-  if(ob.look){const e=ex(o),up=ob.look.filter(id=>HOOD.has(id)),un=ob.look.filter(id=>UNDER.has(id)),el=ob.look.filter(id=>!OUTS.has(id)&&!HOOD.has(id)&&!UNDER.has(id));
+  if(ob.look&&o.spec.bike&&window.CFBIKE)h+=window.CFBIKE.eye(ob.look,say,li,l,ex(o),o,word);
+  else if(ob.look){const e=ex(o),up=ob.look.filter(id=>HOOD.has(id)),un=ob.look.filter(id=>UNDER.has(id)),el=ob.look.filter(id=>!OUTS.has(id)&&!HOOD.has(id)&&!UNDER.has(id));
     h+=li('The outside',outside(o).concat(el.map(id=>say(id,'look'))).join(' ')+' From the outside it looks <b>'+word(e.v)+'</b>.');
     h+=li('Under the hood',l<1&&!up.length?'<span class="dim">You lift the hood. It is an engine. You do not know yet what looks wrong and what does not.</span>':(up.length?up.map(id=>say(id,'look')).join(' '):'Nothing jumps out at you.')+(l<5?' <span class="dim">There may be things here you do not know to look for.</span>':''));
     h+=li('Underneath',l<3&&!un.length?'<span class="dim">You can see the ground. You would not know what to look for down there yet.</span>':(un.length?un.map(id=>say(id,'look')).join(' '):'Nothing jumps out at you.')+(l<5?' <span class="dim">You still miss things down here.</span>':''))}

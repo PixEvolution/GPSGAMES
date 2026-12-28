@@ -123,7 +123,7 @@ for(const k in F){F[k].id=k;if(!F[k].when)F[k].when=()=>true}
 const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return()=>{h+=0x6D2B79F5;let t=h;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}};
 const fits=(o,f)=>f.when(o.spec),has=(o,id)=>(o.fl||[]).some(x=>x[0]===id),sum=o=>o.fl.reduce((a,x)=>a+x[1],0);
 /* faults that are the same part or cannot be true together */
-const PAIR=[['batt','deadbatt','cable'],['alt','deadalt'],['stat','stuck'],['trans','deadtr','solen','atf'],['pads','rotor'],['vac','carb'],['rings','vseal','valve','hgask'],['plugs','dist']];
+const PAIR=[['mpads','mdisc'],['mchn','msnap'],['msmsh','mfram','mtip'],['mpump','mswit'],['mcarb','mtank'],['mvalv','rings'],['batt','deadbatt','cable'],['alt','deadalt'],['stat','stuck'],['trans','deadtr','solen','atf'],['pads','rotor'],['vac','carb'],['rings','vseal','valve','hgask'],['plugs','dist']];
 const clash=(o,id)=>PAIR.some(p=>p.includes(id)&&p.some(x=>x!==id&&has(o,x)));
 const can=(o,f)=>f.w>0&&fits(o,f)&&!has(o,f.id)&&!clash(o,f.id);
 /* skipped maintenance makes some faults more likely (cf-service.js) */
@@ -160,5 +160,5 @@ function read(o){const ob=o.ob||{},tags={},sure=[],maybe=[];for(const k in ob)fo
   for(const f of Object.values(F))if(open.has(f.t)&&f.w>0&&fits(o,f)&&!sure.includes(f.id)&&!ob[f.by]&&!(o.no||[]).includes(f.id)&&(!f.dead||o.dead))maybe.push(f.id);
   return{tags:Object.keys(tags),sure,maybe}}
 const canTest=(o,k)=>!((k==='scan'||k==='live')&&!obd(o.spec))&&!(k==='live'&&o.dead)&&!(k==='spark'&&!gas(o.spec))&&!(k==='drive'&&o.dead);
-window.CFF={F,TAGS,TESTS,sync,add,remove,road,test,line,read,canTest,fits,provenBy,txt};
+window.CFF={F,PAIR,TAGS,TESTS,sync,add,remove,road,test,line,read,canTest,fits,provenBy,txt};
 })();

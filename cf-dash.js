@@ -7,6 +7,8 @@ if(!window.CFF)return;
 const F=window.CFF.F,SV=()=>window.CFSV,PT=()=>window.CFPART,lim=(v,a,b)=>Math.max(a,Math.min(b,v)),has=(c,id)=>(c.fl||[]).find(x=>x[0]===id),sev=(c,id)=>{const x=has(c,id);return x?lim(x[1]/F[id].p,.25,1):0},hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0)/4294967296};
 const ok=c=>c&&c.spec&&!c.spec.trl&&!c.trailer,name=c=>carName(c.spec);
 if(PT()&&PT().SP&&!PT().SP.qt)PT().SP.qt=['Engine oil, 1 quart',8];
+/* motorcycles have fewer lights */
+const BL={oil:0,batt:1995,fuel:1998,mil:2010},from=(s,k)=>s.bike?k==='temp'&&s.co==='w'?0:BL[k]!=null?BL[k]:9999:L[k].from;
 /* ---------- oil and coolant ---------- */
 const OILMAX=2.6,COOLMAX=3.2;   /* this far down the red light comes on */
 const LEAK={rings:1/550,oilpan:1/900,rmain:1/900,vseal:1/1300,turbo:1/1000,vcover:1/2200},DRIP={hose:1/260,wpump:1/320,rad:1/320,hcore:1/520,hgask:1/420};
@@ -31,7 +33,7 @@ const codes=c=>obd(c.spec)&&(c.fl||[]).some(x=>/^P/.test(F[x[0]].code||'')&&!F[x
 const wiped=c=>!!c.clr||c.clw!=null;
 const flat=c=>!!(has(c,'deadbatt')||has(c,'deadalt'));
 /* which lights stay on with the engine running. x: what is true right now on the road */
-function lights(c,x){if(!ok(c)||flat(c))return{};ensure(c);x=x||{};const o={},y=c.spec.y,on=(k,v)=>{if(y>=L[k].from)o[k]=v||1},q=x.oq!=null?x.oq:c.oq;
+function lights(c,x){if(!ok(c)||flat(c))return{};ensure(c);x=x||{};const o={},y=c.spec.y,on=(k,v)=>{if(from(c.spec,k)<=y)o[k]=v||1},q=x.oq!=null?x.oq:c.oq;
   if(q>=OILMAX||has(c,'seized'))on('oil');if((x.T||0)>=248)on('temp');if(has(c,'alt'))on('batt');if(sev(c,'mcyl')>=.4||sev(c,'bline')>=.6)on('brake');
   if(codes(c)&&!wiped(c))on('mil',x.pull&&has(c,'coil')?2:1);if(has(c,'absen'))on('abs');if(SV()&&c.sv&&(SV().psi(c)<=26.2||c.sp))on('tpms');
   const f=x.fuel!=null?x.fuel:c.fuel;if(f!=null&&f<tankOf(c.spec)*.11)on('fuel');if(SV()&&c.sv&&SV().used(c,'oil')>=1)on('maint');return o}
@@ -44,7 +46,7 @@ const IC={oil:'<path d="M-8 -1h3l2-2h5l1 2 6-3-1 2-6 6h-8l-1-3h-1z"/><circle cx=
 const lamp=(k,on,x,y,s)=>'<g class="lp" data-k="'+k+'" data-on="'+(on||0)+'" transform="translate('+x+' '+y+') scale('+(s||1)+')" fill="'+(L[k].c==='r'?'#ff4b3a':'#ffc22e')+'" stroke="'+(L[k].c==='r'?'#ff4b3a':'#ffc22e')+'">'+IC[k]+'</g>';
 const pol=(cx,cy,r,a)=>{const t=(a-90)*Math.PI/180;return(cx+r*Math.cos(t)).toFixed(1)+' '+(cy+r*Math.sin(t)).toFixed(1)};
 const arc=(cx,cy,r,a,b)=>'M'+pol(cx,cy,r,a)+'A'+r+' '+r+' 0 '+(b-a>180?1:0)+' 1 '+pol(cx,cy,r,b);
-const topOf=s=>s.y>=1980&&s.y<=1982?85:s.y<1996||bodyTruck(s)?120:160,bodyTruck=s=>/pickup|van|truck|chassis/i.test(s.cls||''),redOf=s=>s.fuel==='D'?4500:s.y<1990?5500:6500;
+const topOf=s=>s.bike?s.hp>130?180:s.hp>45?140:s.hp>12?100:60:s.y>=1980&&s.y<=1982?85:s.y<1996||bodyTruck(s)?120:160,bodyTruck=s=>/pickup|van|truck|chassis/i.test(s.cls||''),redOf=s=>s.bike&&window.CFBIKE?window.CFBIKE.red(s):s.fuel==='D'?4500:s.y<1990?5500:6500;
 const speedA=(s,v)=>-128+256*lim(v/topOf(s),0,1.02),tachA=(s,r)=>-120+240*lim(r/(redOf(s)+1500),0,1),smallA=x=>-52+104*lim(x,-.04,1.03),heat=T=>T<=120?(T-60)/60*.12:T<=195?.12+(T-120)/75*.36:T<=215?.48+(T-195)/20*.04:T<=250?.52+(T-215)/35*.36:.88+(T-250)/30*.1;
 let uid=0;
 function look(s,night){const y=s.y,h=hash(s.make+'dash');if(y<1990)return{face:'#15140f',ring:'#4a4538',num:night?'#a8e59a':'#ece2c4',nd:'#ff7d2a',bez:'#24211a'};if(y<2010)return{face:'#111417',ring:'#5b6167',num:night?(h<.4?'#ff8d5e':h<.7?'#8fe6c8':'#ffd08a'):'#f3f5f6',nd:'#ff3b30',bez:'#1b1f23'};return{face:'#0a0d11',ring:h<.4?'#2f7dd1':h<.7?'#b9c0c7':'#c23a36',num:'#f6f8fa',nd:h<.5?'#ff4a3d':'#ffffff',bez:'#13171c',mod:1}}
@@ -53,7 +55,7 @@ function draw(c,o){const s=c.spec,k=look(s,o.night),id='ds'+(++uid),top=topOf(s)
   let b='<svg class="cfdash'+(o.off?' off':'')+'" viewBox="0 0 360 152" role="img" aria-label="Dashboard"><defs><radialGradient id="'+id+'" cx=".5" cy=".35" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".10"/><stop offset=".6" stop-color="#fff" stop-opacity=".02"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient></defs><path d="M10 152V62Q12 34 44 26Q100 12 180 6Q260 12 316 26Q348 34 350 62V152Z" fill="'+k.bez+'" stroke="#000"/>';
   const face=(cx,cy,r)=>'<circle cx="'+cx+'" cy="'+cy+'" r="'+(r+3)+'" fill="#050607"/><circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="'+k.face+'" stroke="'+k.ring+'" stroke-width="'+(k.mod?1.8:1.2)+'"/>',tick=(cx,cy,r,a,l,w,col)=>'<path d="M'+pol(cx,cy,r,a)+'L'+pol(cx,cy,r-l,a)+'" stroke="'+(col||k.num)+'" stroke-width="'+w+'"/>',num=(cx,cy,r,a,t,z)=>{const p=pol(cx,cy,r,a).split(' ');return'<text x="'+p[0]+'" y="'+(+p[1]+z*.35).toFixed(1)+'" font-size="'+z+'" text-anchor="middle" fill="'+k.num+'">'+t+'</text>'};
   /* tachometer */
-  b+=face(64,78,42);const tm=(red+1500)/1000;b+='<path d="'+arc(64,78,38.5,tachA(s,red),120)+'" stroke="#e0382c" stroke-width="3" fill="none"/>';for(let i=0;i<=tm;i++)b+=tick(64,78,40,tachA(s,i*1000),5,1.2)+num(64,78,29,tachA(s,i*1000),i,8);b+='<text x="64" y="104" font-size="5" text-anchor="middle" fill="'+k.num+'" opacity=".7">x1000 rpm</text>'+nd(64,78,34,tachA(s,o.rpm||0),'nt',1.4);
+  b+=face(64,78,42);const tm=(red+1500)/1000;b+='<path d="'+arc(64,78,38.5,tachA(s,red),120)+'" stroke="#e0382c" stroke-width="3" fill="none"/>';for(let i=0;i<=tm;i+=tm>10?2:1)b+=tick(64,78,40,tachA(s,i*1000),5,1.2)+num(64,78,29,tachA(s,i*1000),i,8);b+='<text x="64" y="104" font-size="5" text-anchor="middle" fill="'+k.num+'" opacity=".7">x1000 rpm</text>'+nd(64,78,34,tachA(s,o.rpm||0),'nt',1.4);
   /* fuel and temperature */
   b+=face(296,78,42);const sm=(cy,a,z,t,hot)=>'<path d="'+arc(296,cy,27,-52,52)+'" stroke="'+k.num+'" stroke-width=".8" fill="none" opacity=".8"/>'+(hot?'<path d="'+arc(296,cy,27,smallA(.88),52)+'" stroke="#e0382c" stroke-width="2.600" fill="none"/>':'<path d="'+arc(296,cy,27,-52,smallA(.11))+'" stroke="#e0382c" stroke-width="2.600" fill="none"/>')+[0,.25,.5,.75,1].map(q=>tick(296,cy,28,smallA(q),q%.5?3:5,1)).join('')+num(296,cy,20,-60,a,7)+num(296,cy,20,60,z,7)+t;
   b+=sm(74,'E','F','<g transform="translate(296 57) scale(.55)" fill="'+k.num+'" stroke="'+k.num+'">'+IC.fuel+'</g>',0)+nd(296,74,23,smallA(o.fuel==null?0:o.fuel),'nf',1.1)+sm(112,'C','H','<g transform="translate(296 96) scale(.55)" fill="'+k.num+'" stroke="'+k.num+'">'+IC.temp+'</g>',1)+nd(296,112,23,smallA(heat(o.T==null?60:o.T)),'nh',1.1);
@@ -66,12 +68,12 @@ function draw(c,o){const s=c.spec,k=look(s,o.night),id='ds'+(++uid),top=topOf(s)
   if(k.mod)b=b.replace(/<g class="nd ns"[^>]*>.*?<\/g><circle[^>]*>$/,'<g class="nd ns" style="transform-origin:180px 72px;transform:rotate('+speedA(s,o.v||0).toFixed(1)+'deg)"><path d="M178.400 41L179.400 18h1.200L181.600 41z" fill="'+k.nd+'"/></g>');
   b+='<circle cx="64" cy="78" r="42" fill="url(#'+id+')"/><circle cx="296" cy="78" r="42" fill="url(#'+id+')"/><circle cx="180" cy="72" r="58" fill="url(#'+id+')"/>';
   /* the row of lights */
-  const l=ORD.filter(q=>s.y>=L[q].from),w=22;b+='<g>'+l.map((q,i)=>lamp(q,(o.on||{})[q],180+(i-(l.length-1)/2)*w,142,.92)).join('')+'</g>';return b+'</svg>'}
+  const l=ORD.filter(q=>s.y>=from(s,q)),w=22;b+='<g>'+l.map((q,i)=>lamp(q,(o.on||{})[q],180+(i-(l.length-1)/2)*w,142,.92)).join('')+'</g>';return b+'</svg>'}
 const odo=m=>String(Math.floor(Math.max(0,m||0))).padStart(6,'0');
 function set(el,c,o){const s=c.spec,r=(q,a)=>{const e=el.querySelector(q);if(e)e.style.transform='rotate('+a.toFixed(1)+'deg)'},t=(q,x)=>{const e=el.querySelector(q);if(e&&e.textContent!==String(x))e.textContent=x};r('.ns',speedA(s,o.v||0));r('.nt',tachA(s,o.rpm||0));r('.nf',smallA(o.fuel||0));r('.nh',smallA(heat(o.T)));t('.dv',Math.round(o.v||0));t('.dg',o.gear);t('.do',odo(o.odo));el.querySelectorAll('.lp').forEach(e=>{const v=String((o.on||{})[e.dataset.k]||0);if(e.dataset.on!==v)e.dataset.on=v})}
 /* the same shift points the engine sound uses */
 const GEAR=[14,27,42,58,200];
-function rev(s,v,cold){if(v<1)return[cold?1250:s.fuel==='D'?700:760,0];const k=Math.max(0,GEAR.findIndex(x=>v<x)),lo=k?GEAR[k-1]:0;return[(k===4?1500+v*11:1300+(v-lo)/(GEAR[k]-lo)*1500)*(s.fuel==='D'?.8:1),k+1]}
+function rev(s,v,cold){const bk=s.bike?redOf(s)/6500:1;if(v<1)return[(cold?1250:s.fuel==='D'?700:760)*(s.bike?1.5:1),0];const k=Math.max(0,GEAR.findIndex(x=>v<x)),lo=k?GEAR[k-1]:0;return[(k===4?1500+v*11:1300+(v-lo)/(GEAR[k]-lo)*1500)*(s.fuel==='D'?.8:1)*bk,k+1]}
 /* ---------- on the road ---------- */
 const air=()=>{const w=realWx();return w?w.temp:60};
 const parkT=(c,now)=>c.hot?air()+(c.hot.T-air())*Math.exp(-(now-c.hot.t)/72e5):air();
@@ -89,8 +91,8 @@ const allLights=()=>modal('<h2>Warning lights</h2><p>The color tells you how fas
 /* ---------- turning the key ---------- */
 const find=id=>S.cars.find(c=>c.id===+id)||S.listings.find(l=>l.id===+id);
 let kt=0;
-function key(id){const c=find(id);if(!ok(c))return;clearTimeout(kt);ensure(c);const f=c.fl.find(x=>F[x[0]].dead),dead=flat(c),now=NOW(),fu=(c.at!=null||c.fuel!=null?fuelOf(c):Math.max(.5,(c.fuelMi||60)/Math.max(8,c.spec.mpg)))/tankOf(c.spec),T=c.at!=null?parkT(c,now):air()+(hash('warm'+c.id)<.3?110:0),night=darkAt(now,S.loc,new Date(now).getHours()),all={};for(const k of ORD)if(c.spec.y>=L[k].from&&k!=='fuel'&&k!=='tpms'||k==='tpms'&&c.spec.y>=2008)all[k]=1;
-  const base={fuel:dead?0:fu,T:dead?60:T,odo:c.miles,night,gear:c.spec.trans==='M'?'N':'P'};
+function key(id){const c=find(id);if(!ok(c))return;clearTimeout(kt);ensure(c);const f=c.fl.find(x=>F[x[0]].dead),dead=flat(c),now=NOW(),fu=(c.at!=null||c.fuel!=null?fuelOf(c):Math.max(.5,(c.fuelMi||60)/Math.max(8,c.spec.mpg)))/tankOf(c.spec),T=c.at!=null?parkT(c,now):air()+(hash('warm'+c.id)<.3?110:0),night=darkAt(now,S.loc,new Date(now).getHours()),all={};for(const k of ORD)if(c.spec.y>=from(c.spec,k)&&k!=='fuel'&&k!=='tpms'||k==='tpms'&&!c.spec.bike&&c.spec.y>=2008)all[k]=1;
+  const base={fuel:dead?0:fu,T:dead?60:T,odo:c.miles,night,gear:c.spec.trans==='M'||c.spec.bike?'N':'P'};
   modal('<h2>Turn the key</h2><div id="kd">'+draw(c,{...base,on:dead?{}:all,off:dead})+'</div><div id="kt" style="min-height:84px"><p><b>Key on, engine off.</b> '+(dead?'Nothing lights up. There is no power at all.':'Every warning light comes on for a moment. That is the bulb check. One that stays dark has a dead bulb, or someone took it out.')+'</p></div><div id="kl"></div><button class="b" onclick="G.close()">OK</button>');
   kt=setTimeout(()=>{const d=$('kd'),t=$('kt');if(!d||!t||$('modal').style.display==='none')return;const nc=f&&F[f[0]].t==='nocrank'||dead,runs=!c.dead||f&&f[0]==='deadtr';if(window.CFS)window.CFS.play(nc?'click':runs?'start':'crank');
     const on=dead?{}:runs?lights(c,{fuel:fu*tankOf(c.spec)}):all;setTimeout(()=>{const d=$('kd'),t=$('kt');if(!d||!t)return;set(d,c,{...base,rpm:runs?rev(c.spec,0,T<110)[0]:0,on});const n=Object.keys(on).length;
@@ -126,9 +128,9 @@ function fluids(id){const c=find(id);if(!ok(c))return;const own=c.at!=null;if(ow
   const a=lvl(c.oq),b=clv(c.cq),u=SV()&&c.sv?SV().used(c,'oil'):.5,hotE=own&&parkT(c,now)>130,s=own?shop():null,B=(x,t,g)=>'<button class="b'+(g?' g':'')+'" onclick="G.ds(\''+x+'\','+c.id+')">'+t+'</button>';
   modal('<h2>Oil and coolant</h2><p class="dim">Level ground, engine off for a few minutes. Pull the stick, wipe it, push it all the way in and pull it again. The first look is always wrong.</p>'+stick(c)+'<p style="margin:6px 0"><b class="'+a[1]+'">Oil: '+a[0]+'.</b> '+(has(c,'hgask')?'It looks milky, like coffee with cream. That is coolant in the oil. ':u<.4?'It is golden and clean. ':u<1?'It is dark, and that alone is normal. ':'It is black and overdue for a change. ')+'From ADD to FULL is about one quart.</p>'
    +(own&&c.oq>.75?(have('qt')?B('qt','Add a quart ('+have('qt')+' in the trunk)'):have('oil')?B('jug','Add a quart from your 5 quart jug'):'')+(have('qt')||have('oil')?'':buyBtn('qt',2,s)):'')
-   +tank(c)+'<p style="margin:6px 0"><b class="'+b[1]+'">Coolant: '+b[0]+'.</b> '+(c.cq>.6?'It does not get used up like gas. If it is low, it leaked. ':'')+(hotE?'<span class="bad">The engine is hot. Do not open the radiator cap, it can burn you badly.</span>':'You read it through the side of the tank.')+'</p>'
-   +(own&&c.cq>.6?(have('coolant')?hotE?'<div class="dim">Wait until it has cooled down.</div>':B('cool','Top it up with coolant'):buyBtn('coolant',1,s)):'')
-   +'<div style="margin-top:6px"><button class="b" onclick="G.close()">Close the hood</button></div>');if(own){save()}}
+   +(c.spec.bike&&c.spec.co!=='w'?'<p class="dim">This engine is cooled by air. There is no coolant to check.</p>':tank(c)+'<p style="margin:6px 0"><b class="'+b[1]+'">Coolant: '+b[0]+'.</b> '+(c.cq>.6?'It does not get used up like gas. If it is low, it leaked. ':'')+(hotE?'<span class="bad">The engine is hot. Do not open the radiator cap, it can burn you badly.</span>':'You read it through the side of the tank.')+'</p>'
+   +(own&&c.cq>.6?(have('coolant')?hotE?'<div class="dim">Wait until it has cooled down.</div>':B('cool','Top it up with coolant'):buyBtn('coolant',1,s)):''))
+   +'<div style="margin-top:6px"><button class="b" onclick="G.close()">'+(c.spec.bike?'Done':'Close the hood')+'</button></div>');if(own){save()}}
 const buyBtn=(k,n,s)=>s?'<button class="b g" onclick="G.ds(\'buy\',\''+k+'\')">Buy '+(k==='qt'?'2 quarts':'a jug')+' at '+esc(s.p.n)+', '+fmt(cost(k)*n)+'</button>':(S.getq||{})[k]?'<div class="dim">It is on your list for the next gas stop.</div>':'<button class="b g" onclick="G.ds(\'list\',\''+k+'\')">Get '+(k==='qt'?'2 quarts':'a jug')+' at the next gas stop, '+fmt(cost(k)*n)+'</button>';
 let last=0;
 function cmd(a,x){if(a==='what'){what(x);return}if(a==='all'){allLights();return}if(a==='key'){key(x);return}if(a==='lights'){const c=find(x);if(c)allLights();return}if(a==='fluids'){last=+x;fluids(x);return}if(a==='habit'){S.chkoil=S.chkoil?0:1;save();render();return}
@@ -142,5 +144,5 @@ function carHtml(c){if(!ok(c))return'';ensure(c);const nr=nearMe(c)&&!S.trip,on=
   return h+'<div><button class="chip'+(S.chkoil?' on':'')+'" style="margin-top:8px" onclick="G.ds(\'habit\',0)">'+(S.chkoil?'✓ ':'')+'Check the oil at every fill-up</button></div></div>'}
 function lotHtml(l){if(!ok(l)||!l.did||!l.did.start)return'';return'<button class="b g" onclick="G.ds(\'key\','+l.id+')">Look at the dash again</button>'+(l.did.look&&(!window.CFEYE||window.CFEYE.lv()>=1)?'<button class="b g" onclick="G.ds(\'fluids\','+l.id+')">Pull the dipstick</button>':'')}
 const carry=(l,c)=>{ensure(l);for(const k of['oq','cq'])if(l[k]!=null)c[k]=l[k];if(l.sv){c.oqs=(l.sv.oil||[0,0])[1];c.cqs=(l.sv.cool||[0,0])[1]}if(l.clr)c.clw=0;c.lt=lights(c,{fuel:99})};
-window.CFDASH={L,lights,draw,set,live,key,words,shown,plan,event,drove,station,tick,cmd,carHtml,lotHtml,carry,ensure,oilRate,coolRate,rev,heat,fluids,OILMAX,COOLMAX};
+window.CFDASH={LEAK,DRIP,L,lights,draw,set,live,key,words,shown,plan,event,drove,station,tick,cmd,carHtml,lotHtml,carry,ensure,oilRate,coolRate,rev,heat,fluids,OILMAX,COOLMAX};
 })();

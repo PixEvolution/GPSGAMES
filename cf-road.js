@@ -7,7 +7,7 @@ const H=36e5,M=6e4,D=864e5,R=(a,b)=>a+Math.random()*(b-a),P=()=>window.CFPART&&w
 if(window.CFPART){Object.assign(window.CFPART.TL,{cables:['Jumper cables',25,0,'Starts a car with another car\'s battery.'],pack:['Jump starter pack',90,0,'Starts a dead car with no second car.'],plugk:['Tire plug kit',12,0,'Closes a nail hole in the tread.'],pump:['12 volt air pump',35,0,'Fills a tire anywhere.']});window.CFPART.IT.wt=['Winter tires on their own wheels','hand,wheel','']}
 const KIT=['cables','pack','plugk','pump'],kitOK=k=>k!=='pack'||YEAR()>=2012;
 /* about a third of newer cars come with no spare at all, only a can of sealant or nothing */
-const hasSpare=c=>c.spec.y<2008||seeded('spare'+c.spec.make+c.spec.model+c.spec.y)()>.35;
+const hasSpare=c=>!c.spec.bike&&(c.spec.y<2008||seeded('spare'+c.spec.make+c.spec.model+c.spec.y)()>.35);
 /* ---------- the roadside plan: 4 calls a year, tows up to 100 miles, starts 7 days after you join ---------- */
 const FEE=()=>dol(11);
 function plan(){const r=S.rsp;if(!r)return 0;while(NOW()-r.y>365*D){r.y+=365*D;r.n=0}return NOW()-r.t>=7*D&&r.n<4?1:0}
@@ -81,7 +81,7 @@ function carHtml(c){if(c.trailer||!window.CFF||!P())return'';let h='';const nr=n
   if(c.jmp&&!c.dead&&has(c,'batt'))h+='<div class="dim">This battery was jumped and is worn out. It can leave you stuck any morning.</div>';
   const inv=(S.inv||[]).some(i=>i.car===c.id&&i.id==='wt'),ord=(S.ord||[]).find(o=>o.items.some(i=>i.car===c.id&&i.id==='wt')),mon=new Date(NOW()).getMonth(),cold=(S.garage.lat<0?(mon>3&&mon<9):(mon>8||mon<3));
   if(ord)h+='<div class="dim">📦 Winter tires arrive '+clock(ord.at)+'.</div>';else if(c.wt||inv){const on=c.wt&&c.wt.on;h+='<div class="say">'+(on?'❄️ On winter tires, '+num(Math.max(0,4e4-c.wt.u-(c.miles-c.wt.m)))+' miles left in them.':'Winter tires are in storage.')+(on&&!cold?' Warm roads wear them out fast.':'')+(idle(c)&&!S.trip&&c.at==='garage'?'<br>'+(nr?B('swap',c,'Swap to '+(on?'regular':'winter')+' tires yourself, about 1 hr'):'')+B('swapcome',c,'Have them swapped, '+fmt(dol(95)),1):'')+'</div>'}
-  else if(cold&&c.at==='garage'&&idle(c)&&!S.trip)h+='<button class="chip" onclick="G.rd(\'wt\','+c.id+')">❄️ Winter tires, '+fmt(wtPrice(c))+'</button>';
+  else if(cold&&!c.spec.bike&&c.at==='garage'&&idle(c)&&!S.trip)h+='<button class="chip" onclick="G.rd(\'wt\','+c.id+')">❄️ Winter tires, '+fmt(wtPrice(c))+'</button>';
   return h}
 const wtPrice=c=>Math.round(partCost(c,F().tires)*1.6);
 function trunk(){if(!P())return'';const o=k=>(S.ord||[]).some(x=>x.items.some(i=>i.k==='tool'&&i.id===k)),st=nearStore(S.garage),r=S.rsp;let h='<h3>Trunk</h3><div class="card"><div class="dim">What you carry decides how a bad day goes.</div>'+KIT.filter(kitOK).map(k=>{const t=P().TL[k];return'<div class="row" style="margin-top:6px"><span>'+t[0]+'<br><span class="dim">'+t[3]+'</span></span><span>'+(tl(k)?'✅':o(k)?'📦':'<button class="chip" style="margin:0" onclick="G.rd(\'kit\',0,\''+k+'\')">'+(st?'Buy ':'Order ')+fmt(dol(t[1]))+'</button>')+'</span></div>'}).join('')+'<div class="say"><div class="t">Roadside plan</div>';

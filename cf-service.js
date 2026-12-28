@@ -76,7 +76,7 @@ function psi(o){const a=(o.sv||{}).air;if(!a)return 35;const T=temp();return Mat
 /* how used up something is: 1 means it is due now */
 function used(o,id){const i=I[id],a=(o.sv||{})[id];if(!a)return 0;if(id==='air')return Math.max(0,(35-psi(o))/4);const u=Math.max((o.miles-a[0])/i.mi(o.spec),(now()-a[1])/(i.mo(o.spec)*MO));return has(o,curer(o,i))?Math.max(u,1.05):u}
 /* tread left, in 32nds of an inch. Only miles wear it down */
-function tread(o){const a=(o.sv||{}).tires;if(!a)return 8;const t=Math.max(1,10-8*(o.miles-a[0])/5e4);return Math.round(has(o,'tires')?Math.min(t,2):t)}
+function tread(o){const b=(o.sv||{}).mtir;if(b)return Math.round(Math.max(1,Math.min(has(o,'mtire')?2:9,7-5*(o.miles-b[0])/I.mtir.mi(o.spec))));const a=(o.sv||{}).tires;if(!a)return 8;const t=Math.max(1,10-8*(o.miles-a[0])/5e4);return Math.round(has(o,'tires')?Math.min(t,2):t)}
 const eachLate=(o,f)=>{if(o.sv)for(const i of items(o.spec)){const u=used(o,i.id);f(i,u)}};
 /* skipping service makes some faults far more likely, and fresh service makes them rare */
 function bias(o){const m={};eachLate(o,(i,u)=>{for(const k in i.b)m[k]=(m[k]||1)*(u<1?.5+.5*u:1+i.b[k]*Math.min(2,u-1))});return m}
@@ -89,8 +89,8 @@ function done(o,id){ensure(o);if(!o.sv||!I[id])return;const T=temp();o.sv[id]=[o
 const BY={plugs:['plugs'],dist:['plugs'],tires:['tires'],atf:['atf'],trans:['atf'],deadtr:['atf'],belt:['belt'],alt:['belt'],deadalt:['belt'],batt:['batt'],deadbatt:['batt'],tbelt:['tbelt'],hose:['cool'],rad:['cool'],wpump:['cool'],hgask:['cool','oil','plugs'],rings:['oil','cool','plugs'],seized:['oil','cool','plugs','belt','tbelt'],oilpan:['oil'],calip:['brk'],bline:['brk']};
 const fixed=(o,f)=>{if(o.sv)for(const k of BY[f]||[])if(o.sv[k])done(o,k)};
 /* what you can read off the car without any paperwork */
-function sign(o,id){const i=I[id],a=o.sv[id],u=used(o,id);if(id==='air')return'The tires are at about '+Math.round(psi(o))+' psi. The door sticker says 35.';
-  if(id==='tires'){const d=new Date(a[1]),w=1+Math.floor((d-new Date(d.getFullYear(),0,1))/(7*DAY));return'Tread is '+tread(o)+'/32. The date code is '+String(Math.min(52,w)).padStart(2,'0')+String(d.getFullYear()%100).padStart(2,'0')+', so they are from '+d.getFullYear()+'.'}
+function sign(o,id){const i=I[id],a=o.sv[id],u=used(o,id);if(id==='air')return'The tires are at about '+Math.round(psi(o))+' psi. The '+(o.spec.bike?'swingarm':'door')+' sticker says 35.';
+  if(id==='tires'||id==='mtir'){const d=new Date(a[1]),w=1+Math.floor((d-new Date(d.getFullYear(),0,1))/(7*DAY));return'Tread is '+tread(o)+'/32. The date code is '+String(Math.min(52,w)).padStart(2,'0')+String(d.getFullYear()%100).padStart(2,'0')+', so they are from '+d.getFullYear()+'.'}
   if(id==='batt'){const d=new Date(a[1]);return'The sticker on the battery says '+(d.getMonth()+1)+'/'+d.getFullYear()+'.'}
   return i.sign?i.sign(u,o.spec):''}
 const NAGS={plugs:'You can only tell by taking one out.',tbelt:'It sits behind a cover, so you cannot see it. Without a record, assume it is due.',rot:'Uneven wear between front and rear tires is the only clue.'};
@@ -100,5 +100,5 @@ function proof(o){if(o.sv)for(const k in o.sv)if(k!=='air')o.sv[k][2]=1}
 /* buyers pay a little more for a car with proof of care, and less for one that was plainly neglected */
 function worth(o){if(!o.sv)return 1;const l=['oil','cool','brk','atf','plugs','tbelt'].filter(k=>o.sv[k]),g=l.filter(k=>o.sv[k][2]&&used(o,k)<1).length;return 1+.035*g/l.length-(used(o,'oil')>1.6?.03:0)}
 function setup(x){now=x.now;temp=x.temp}
-window.CFSV={I,items,name,base,belt,curer,ensure,used,psi,tread,bias,wear,flat,wet,mpg,drove,done,fixed,sign,NAGS,records,proof,worth,setup,MO};
+window.CFSV={I,BY,items,name,base,belt,curer,ensure,used,psi,tread,bias,wear,flat,wet,mpg,drove,done,fixed,sign,NAGS,records,proof,worth,setup,MO};
 })();

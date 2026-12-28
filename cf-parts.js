@@ -179,5 +179,5 @@ function cmd(a,id,x){const c=carById(+id);if(a==='sys'){ui.psys=ui.psys&&ui.psys
 function migrate(old){if(S.pv)return;S.pv=1;if(old)for(const l of S.listings)delete l.pl;tools();if(old){tools().hand=1;tools().wheel=1;tools().pan=1}}
 /* hook into the faults: a test shows the parts it reaches, and a repair puts in a new part */
 let RAWBIAS=null,orig=()=>0;if(window.CFF){const F=window.CFF,rm=F.remove,ts=F.test;orig=rm;F.remove=(o,id)=>{const r=rm(o,id);renew(o,id);return r};F.test=(o,k)=>{const r=ts(o,k);learn(o,k);return r};if(window.CFSV){RAWBIAS=window.CFSV.bias;window.CFSV.bias=o=>{if(!own(o))return RAWBIAS(o);const b=RAWBIAS(o),l=lean(o),m={};for(const f in F.F)m[f]=(l[f]!=null?l[f]:.4)*(b[f]?Math.min(3,b[f]):1);return m}}}
-window.CFPART={send,hurt,work,quality,P,IT,TL,SP,SIT,PRO,SYS,slots,left,failing,count,own,ensure,match,sum,drove,abuse,renew,eng,grip,risk,mbf,learn,know,brief,html,plan,sheet,needs,missing,wait,waitHtml,order,tick,start,done,shelf,cmd,migrate,price,store,byF};
+window.CFPART={X:{CHAIN,COS,PWR,GRP,RSK,HIT},send,hurt,work,quality,P,IT,TL,SP,SIT,PRO,SYS,slots,left,failing,count,own,ensure,match,sum,drove,abuse,renew,eng,grip,risk,mbf,learn,know,brief,html,plan,sheet,needs,missing,wait,waitHtml,order,tick,start,done,shelf,cmd,migrate,price,store,byF};
 })();

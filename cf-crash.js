@@ -32,13 +32,13 @@ const upCost=()=>{const s=S.cars.reduce((a,c)=>a+insCost(c,c.ins),0),full=S.cars
 const say=t=>log(t),quiet=()=>LIFE&&LIFE.catching();
 /* a crash or a deer just happened. v0: what the car was worth right before */
 function start(car,e,v0){const deer=e.type==='deer',sev=e.wreck?2:e.strand?1:0,bad=WX[weather()].cr>1,me=LIFE&&LIFE.me(),tired=me&&LIFE.crash(NOW())>1.5;let key='deer';
-  if(!deer){const w=Object.keys(HOW).map(k=>[k,HOW[k][0]*(k==='slide'&&bad?5:k==='drift'&&tired?6:k==='rear'&&bad?1.5:1)]);let x=Math.random()*w.reduce((a,y)=>a+y[1],0);key=w[0][0];for(const y of w){x-=y[1];if(x<=0){key=y[0];break}}}
+  if(!deer){const BK=window.CFBIKE,bk=car.spec.bike&&BK,w=Object.keys(HOW).filter(k=>bk?/^(b_|rear|hit|red|merge|lane)/.test(k):!/^b_/.test(k)).map(k=>[k,HOW[k][0]*(k==='slide'&&bad?5:k==='drift'&&tired?6:k==='rear'&&bad?1.5:1)]);let x=Math.random()*w.reduce((a,y)=>a+y[1],0);key=w[0][0];for(const y of w){x-=y[1];if(x<=0){key=y[0];break}}}
   const h=HOW[key],size=clamp(newPrice0(car.spec)/INF()/35000,.6,2.5),sh=S.shift,work=sh&&sh.carId===car.id?(sh.type==='ride'||sh.type==='taxi'?'ride':/haul|long/.test(sh.type)?'':'food'):'';
   const k={id:S.nextId++,t:NOW(),car:car.id,name:carName(car.spec),key,sev,fault:deer?0:h[1],one:deer||h[2]?1:0,acv:Math.round(v0),dmg:0,ins:car.ins||'none',work,did:{},st:'scene',pol:Object.assign({},pol())};
   if(car.acc&&car.acc.cam)k.did.cam=1;
   k.dmg=Math.round(dol(e.loss*(sev?270:260)*size*R(.85,1.2)||1500)/10)*10;if(e.wreck)k.dmg=Math.max(k.dmg,Math.round(k.acv*R(1.05,1.6)),dol(9000*size));
   if(!k.one){const o=[[1500,4500],[4000,11000],[9000,22000]][sev];k.oth={car:carName(randomSpec()),ins:Math.random()>=NOINS?1:0,dmg:Math.round(dol(R(o[0],o[1]))/10)*10,bi:0};if(k.fault&&Math.random()<[.1,.3,.55][sev])k.oth.bi=Math.round(dol(28000*R(.3,1.7)*(sev?1:.3))/100)*100;k.wit=Math.random()<.5?1:0}
-  if(!deer&&Math.random()<HURT[sev][0]){const x=HURT[sev];k.hurt=x[1];k.med=dol(x[3]*R(.7,1.4),10);k.medT=k.t+12*D;if(sev)k.did.med=1;
+  const HX=car.spec.bike&&window.CFBIKE?window.CFBIKE.hurt(sev):HURT[sev];if((!deer||car.spec.bike)&&Math.random()<HX[0]){const x=HX;k.hurt=x[1];k.med=dol(x[3]*R(.7,1.4),10);k.medT=k.t+12*D;if(sev)k.did.med=1;
     if(me){const d=new Date(k.t);d.setHours(0,0,0,0);me.cal.push({id:S.nextId++,k:'off',t:d.getTime(),n:x[2]+1});me.mood=Math.max(5,me.mood-[8,20,30][sev])}}
   if(deer){k.st='open'}else{list();if(sev)cops(k)}
   list().unshift(k);if(list().length>12)L().cr=list().filter((x,i)=>i<12||x.st!=='done');
@@ -87,7 +87,7 @@ function tick(now){const l=L().cr;if(!l||!l.length)return;for(const k of l.slice
     if(k.st==='wait'&&now>=k.due)resolve(k)}}
 /* ---------- on screen ---------- */
 const row=(a,b)=>'<div class="row"><span>'+a+'</span><span>'+b+'</span></div>',btn=(k,x,t,g)=>'<button class="b'+(g?' g':'')+'" onclick="G.cr(\''+x+'\','+k.id+')">'+t+'</button>',p=t=>'<p>'+t+'</p>',dim=t=>'<p class="dim">'+t+'</p>';
-function show(id){const k=find(id);if(!k)return;const h=HOW[k.key],o=k.oth,T=total(k);let b='<h2>'+(k.key==='deer'?'You hit a deer':k.st==='scene'?'You were in an accident':'The accident')+'</h2>'+p(k.key==='deer'?'It ran out in front of your '+esc(k.name)+'.':h[3]);
+function show(id){const k=find(id);if(!k)return;const h=HOW[k.key]||HOW.hit,o=k.oth,T=total(k);let b='<h2>'+(k.key==='deer'?'You hit a deer':k.st==='scene'?'You were in an accident':'The accident')+'</h2>'+p(k.key==='deer'?'It ran out in front of your '+esc(k.name)+'.':h[3]);
   if(k.st==='scene'){b+='<div class="card">'+row('You',k.hurt?'<span class="bad">'+k.hurt+'</span>':'okay')+row('Your '+esc(k.name),k.sev===2?'<span class="bad">wrecked</span>':k.sev?'<span class="bad">cannot be driven</span>':'damaged, still drives')+(o?row('Other car',esc(o.car)):'')+(k.did.cops?row('Police','here, writing a report'):'')+'</div>'+p('<b>What do you do?</b> You have about 2 hours before everyone is gone.');
     const step=(x,t,d)=>k.did[x]?'<div class="dim">✓ '+d+'</div>':btn(k,x,t,1);if(k.did.cam)b+='<div class="dim">✓ Your dash cam recorded it.</div>';b+=step('cops','📞 Call the police','The police wrote a report.')+step('photo','📷 Take pictures of both cars, the plates and the road','You took pictures.')+(o?step('info','🪪 Trade names, plates and insurance cards',k.did.info?'You have their information. '+(o.ins?'They have insurance.':'<span class="bad">Their insurance card is expired.</span>'):''):'')+(o&&k.did.look?'<div class="dim">✓ '+(k.did.wit?'A witness gave you their number.':'Nobody saw it.')+'</div>':o?btn(k,'look','👀 Look for a witness',1):'')+step('med','🩺 Get checked by a doctor','A doctor looked at you.');
     if(o)b+=k.did.said?'<div class="dim">✓ '+(k.did.sorry?'You said it was your fault.':'You told them what happened and nothing more.')+'</div>':p('The other driver asks what happened.')+btn(k,'facts','Say only what happened',1)+btn(k,'sorry','Say sorry, it was my fault',1);
