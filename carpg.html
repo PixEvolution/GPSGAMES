@@ -133,7 +133,7 @@ details.gd{border-bottom:1px solid var(--line)}details.gd summary{padding:13px 2
 
 <script>
 /* CARPG — Redline Digital. Engine file. Car table lives in cf-cars.js. */
-const CF_VERSION='3.29.0';
+const CF_VERSION='3.30.0';
 const MIN=60000, HOUR=3600000, DAY=86400000, MI=1609.34;
 const REAL_Y=new Date().getFullYear();
 const START_CASH=6500, GAS_PRICE=3.30, TAX=0.06, TITLE_FEE=15;
@@ -2333,7 +2333,7 @@ const lotAt=(pp,q)=>({lat:pp.n-q[1]/111320,lng:pp.w+q[0]/(111320*Math.cos(pp.lat
 /* driveways the map does not have, drawn on the close-up map too */
 function ownDrives(){const o=[];for(const pp of S&&S.props||[])if(pp.site&&pp.n!=null){spotsOf(pp);for(const d of pp.site.d)if(d[3])o.push([d[0],d[1].map(q=>{const a=lotAt(pp,q);return[+a.lat.toFixed(6),+a.lng.toFixed(6)]})])}return o}
 /* every car standing somewhere: yours and the ones you are going to look at. The close-up map finds each one a real place to park */
-function parkedCars(){if(!S||!S.garage||!ART)return[];const l=[],add=(id,o,p,home,own)=>{if(!o.spec.trl&&p&&p.lat!=null)l.push({id,lat:p.lat,lng:p.lng,home,own,color:ART.paint(o)[1],kind:ART.bodyOf(o.spec),old:o.spec.y<1997?1:0,bike:isBike(o)?1:0})};
+function parkedCars(){if(!S||!S.garage||!ART)return[];const l=[],add=(id,o,p,home,own)=>{if(!o.spec.trl&&p&&p.lat!=null)l.push({id,lat:p.lat,lng:p.lng,home,own,color:ART.paint(o)[1],kind:ART.bodyOf(o.spec),old:o.spec.y<1997?1:0,age:ART.eraOf(o.spec.y),bike:isBike(o)?1:0})};
   const nth={};for(const c of S.cars){if(c.onTrl)continue;const gone=S.trip&&S.trip.carId===c.id&&S.trip.mode==='drive';if(c.at==='garage'&&!c.inside&&!c.trailer){const pp=S.props.find(p=>p.id===c.prop);if(!pp)continue;const i=nth[pp.id]=(nth[pp.id]||0)+1,q=spotsOf(pp)[i-1];if(gone)continue;add('c'+c.id,c,q?lotAt(pp,q):pp,1,1);if(q&&l.length&&l[l.length-1].id==='c'+c.id)l[l.length-1].deg=q[3]||0}else if(gone)continue;else if(c.at==='seller'||c.at==='road')add('c'+c.id,c,c.loc,0,1)}
   for(const x of S.listings)if(x.addr&&x.meet&&!x.deliv)add('l'+x.id,x,x.meet,1,0);return l}
 const parkedAt=(id,p)=>{const w=SCENE&&SCENE.where?SCENE.where(id):null;return w||[p.lat,p.lng]},parkUp=id=>SCENE&&SCENE.where&&SCENE.where(id)?' style="position:relative;top:-'+(map.getZoom()>18?34:24)+'px"':'';
