@@ -78,7 +78,7 @@ function lean(c){const r=rates(c),o={};for(const k in r)if(k!=='*')o[k]=r[k]*400
 /* ---------- what you know. A part shows its state when you do the test that reaches it ---------- */
 const PROOF={bottom:'look',rings:'comp',tbelt:'',plugs:'spark',atf:'look',clutch:'drive',cap:'look'};
 const testOf=k=>PROOF[k]!=null?PROOF[k]:FF()[P[k][2][0]].by;
-function learn(c,t){if(!own(c))return;c.pk=c.pk||{};for(const s of slots(c))if(testOf(base(s))===t)c.pk[s]=[c.miles,+left(c,s).toFixed(2)]}
+function learn(c,t){if(!own(c))return;c.pk=c.pk||{};const E=window.CFEYE;for(const s of slots(c))if(testOf(base(s))===t&&(!E||E.partOk(c,P[base(s)][2][0],t)))c.pk[s]=[c.miles,+left(c,s).toFixed(2)]}
 const word=x=>x>.8?['like new','good']:x>.5?['good','good']:x>.25?['worn','']:x>.03?['nearly worn out','bad']:['bad','bad'];
 const know=(c,s)=>{const f=P[base(s)][2].find(f=>window.CFF.provenBy(c,f)&&c.fl.some(x=>x[0]===f));if(f)return{x:0,f};const a=c.pk&&c.pk[s];return a?{x:Math.min(a[1],a[1]-(c.miles-a[0])/lifeOf(c,s)),old:c.miles-a[0]}:null};
 const brief=c=>{const l=slots(c),k=l.map(s=>know(c,s)).filter(x=>x),b=k.filter(x=>x.x<=.03).length,w=k.filter(x=>x.x>.03&&x.x<=.25).length;return(b?'<span class="bad">'+b+' bad part'+(b>1?'s':'')+'</span> · ':'')+(w?w+' nearly worn out · ':'')+k.length+' of '+l.length+' parts checked'};
