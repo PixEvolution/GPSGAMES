@@ -136,7 +136,7 @@ details.gd{border-bottom:1px solid var(--line)}details.gd summary{padding:13px 2
 
 <script>
 /* CARPG — Redline Digital. Engine file. Car table lives in cf-cars.js. */
-const CF_VERSION='3.31.0';
+const CF_VERSION='3.31.1';
 const MIN=60000, HOUR=3600000, DAY=86400000, MI=1609.34;
 const REAL_Y=new Date().getFullYear();
 const START_CASH=6500, GAS_PRICE=3.30, TAX=0.06, TITLE_FEE=15;
@@ -2283,10 +2283,11 @@ function moveFrame(now,ts){if(zooming())return;let q=null;const dt=clamp((ts-(mv
     if(mv.id!==id||snap){mv.err=0;mv.deg=null}else if(mv.sched!==L0.sched||mv.plan!==plan)mv.err=mv.f-f;
     mv.id=id;mv.sched=L0.sched;mv.plan=plan;mv.err*=Math.exp(-dt/.8);if(Math.abs(mv.err)*L0.dist>400||!isFinite(mv.err))mv.err=0;f=clamp(f+mv.err,0,1);mv.f=f;const fr=FLOW&&tr.mode!=='walk'&&now>=L0.t0?FLOW.frame(L0,f,now,dt):null,fs=tr.mode==='walk'?f:Math.max(0,f-(fr?fr.shift:hangBack(L0,f,map.getZoom(),L0.pts[0][0])));
     const p=roadAt(L0.pts,fs);if(p.deg!=null){if(mv.deg==null)mv.deg=p.deg;else{const d=((p.deg-mv.deg)%360+540)%360-180;mv.deg+=d*(1-Math.exp(-dt/.12))}}
-    const v3=V3&&V3.on();if(v3)V3.trip(L0,f,tr,mv.deg);
-    put(vehMarker,p.lat,p.lng);if(!L0.pickup&&meMarker)put(meMarker,p.lat,p.lng);q=p;
+    /* on foot you keep to the real sidewalk */let wk=null;if(tr.mode==='walk'&&!L0.pickup&&window.CFPPL&&CFPPL.foot)try{wk=CFPPL.foot(L0,f,snap?1:dt,!!(LANE&&LANE.left(p.lat,p.lng)))}catch(e){window.CFWALKERR=e}
+    const v3=V3&&V3.on();if(v3)V3.trip(L0,f,tr,mv.deg,wk);if(map.getZoom()<17.5)wk=null;
+    if(wk)put(vehMarker,wk.lat,wk.lng);else put(vehMarker,p.lat,p.lng);if(!L0.pickup&&meMarker)put(meMarker,p.lat,p.lng);q=p;
     const e=vehMarker._icon&&vehMarker._icon.querySelector('.vrot');
-    if(e){const deg=mv.deg||0,z=map.getZoom(),k=tr.mode+z+'|'+Math.round(p.lat*20)+'|'+Math.round(p.lng*20);if(mv.k!==k){mv.k=k;mv.off=(tr.mode==='walk'?walkOff:laneOff)(p.lat,p.lng,deg)}if(fr){mv.off=fr.off;mv.k=''}const o=mv.off,g=deg*Math.PI/180;
+    if(e){const deg=wk?wk.deg:mv.deg||0,z=map.getZoom(),k=tr.mode+z+'|'+Math.round(p.lat*20)+'|'+Math.round(p.lng*20);if(mv.k!==k){mv.k=k;mv.off=(tr.mode==='walk'?walkOff:laneOff)(p.lat,p.lng,deg)}if(fr){mv.off=fr.off;mv.k=''}const o=wk?0:mv.off,g=deg*Math.PI/180;
       const sk=tr.mode==='walk'?manK(z):fr?fr.k:carK(z);youRing(e,sk,tr.mode==='walk'?24*sk*2:28*sk);
       e.style.transform='translate('+(Math.cos(g)*o).toFixed(2)+'px,'+(Math.sin(g)*o).toFixed(2)+'px)'+(e.dataset.turn?' rotate('+deg.toFixed(1)+'deg) scale('+sk.toFixed(4)+')':'')}
     let rg=null;if(tr.mode!=='walk')try{rg=drawCross(L0,f,now,dt,fr?fr.k:carK(map.getZoom()))}catch(e){clearCross()}if(v3)FLOW&&FLOW.clear();else if(fr){try{FLOW.draw(L0,fr,now,dt,p)}catch(e){FLOW.clear()}}else try{if(FLOW)FLOW.clear();drawTraffic(L0,fs,now,dt,carK(map.getZoom()),rg)}catch(e){clearTraffic()}}

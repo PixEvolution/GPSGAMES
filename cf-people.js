@@ -132,7 +132,7 @@ function reach(L1,L2,dx,dy,dz,dir){let d=cl(Math.hypot(dx,dy,dz),.12,L1+L2-.004)
 const wrap=a=>a>Math.PI?a-TAU:a<-Math.PI?a+TAU:a;
 /* ph = where in the two steps, run 0..1 */
 function walk(ph,run,amp){const k=(amp==null?1:amp),A=(.4+.32*run)*k,l=p=>[A*Math.sin(p)+.05*run,-(.07+(.85+.75*run)*k*Math.pow(Math.max(0,Math.cos(p+.4)),2))],a=l(ph),b=l(ph+Math.PI),s=(.34+.4*run)*k;return{A:[a[0],b[0],a[1],b[1]],B:[-s*Math.sin(ph),s*Math.sin(ph),.22+1.25*run+.12*k*Math.max(0,-Math.sin(ph)),.22+1.25*run+.12*k*Math.max(0,Math.sin(ph))],T:-.03-.13*run,o:[.07,.07],y:(Math.abs(Math.cos(ph))-1)*.024*k-.004}}
-const stand=(t,n)=>{const s=Math.sin(t*.9+n),k=hs(n,3)<.35;return k?{/* looking at a phone */A:[.02,-.03,-.05,-.03],B:[.62,.02+s*.01,1.75,.16],T:-.02,o:[-.12,.06],y:0,h:-.35}:{A:[.02,-.02,-.05,-.04],B:[.02+s*.015,-.02,.18,.2],T:-.01+s*.004,o:[.07,.07],y:0}};
+const stand=(t,n)=>{/* arms down, breathing, weight a little to one side */const s=Math.sin(t*.9+n),r=(hs(n,3)-.5)*.05;return{A:[.02+r,-.02-r,-.05,-.04],B:[.02+s*.015,-.02-s*.01,.16,.18],T:-.01+s*.004,o:[.07,.07],y:0}};
 /* sitting: hands and feet go to points measured from the hip, in the seat's own space */
 function sit(back,hand,foot){const c=Math.cos(-back),s=Math.sin(-back),q={A:[0,0,0,0],B:[0,0,0,0],T:back,o:[0,0],y:0,seat:1};for(const i of[0,1]){const sd=i?-1:1,h=hand[i];if(h){/* into the frame of the leaning back, from the shoulder */const y=h[1]-.03,z=h[2],Y=y*c-z*s+.03,Z=y*s+z*c,r=reach(.275,.3,(h[0]-sd*.2)*sd,Y-.505,Z,1);q.B[i]=wrap(r[0]);q.B[i+2]=r[1];q.o[i]=r[2]}else{q.B[i]=.55;q.B[i+2]=.75;q.o[i]=.04}
     const f=foot[i],r=reach(.42,.415,0,f[1],f[2],-1);q.A[i]=wrap(r[0]);q.A[i+2]=r[1]}return q}
@@ -153,6 +153,7 @@ function net(d){if(d.pn)return d.pn;const M=d.M,out=[],fg={},cell=(x,y)=>Math.fl
   const cw=d.road.filter(f=>f.p.k==='cross').map(f=>{const g=f.g[0],n=g.length;return{a:[g[0]*M,g[1]*M],b:[g[n-2]*M,g[n-1]*M]}}),lit=new Set(d.bar.filter(b=>b.k!=='s').map(b=>Math.round(b.X)+','+Math.round(b.Y)));
   /* how far out the sidewalk is, looking sideways from the middle of the street */
   const side=(x,y,nx,ny,w)=>{let b=1e9;for(let p=-1;p<=1;p++)for(let q=-1;q<=1;q++)for(const s of fg[(Math.floor(x/40)+p)+','+(Math.floor(y/40)+q)]||[]){const dx=s[2]-s[0],dy=s[3]-s[1],l=Math.hypot(dx,dy);if(!l||Math.abs(dx*nx+dy*ny)>.42*l)continue;const D=nx*dy-ny*dx;if(Math.abs(D)<1e-6)continue;const t=((s[0]-x)*dy-(s[1]-y)*dx)/D,k=((s[0]-x)*ny-(s[1]-y)*nx)/D;if(k<-.05||k>1.05||t<w+.2||t>w+10)continue;b=Math.min(b,t)}return b<1e8?b:0};
+  d.sw=side;
   for(const f of d.road){const p=f.p;if(p.k!=='road'||p.dirt||p.br||!WALKS.test(p.c))continue;for(const g of f.g){const pts=[],c=[0];for(let i=0;i<g.length;i+=2){pts.push([g[i]*M,g[i+1]*M]);if(i)c.push(c[c.length-1]+Math.hypot(pts[i/2][0]-pts[i/2-1][0],pts[i/2][1]-pts[i/2-1][1]))}const len=c[c.length-1];if(len<18)continue;const e={d,f,pts,c,len,w:p.w,x:[],off:null,big:/primary|secondary|trunk/.test(p.c)};
       e.at=u=>{u=cl(u,0,len);let i=1;while(i<c.length-1&&c[i]<u)i++;const a=pts[i-1],b=pts[i],l=c[i]-c[i-1]||1,t=(u-c[i-1])/l;return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,(b[0]-a[0])/l,(b[1]-a[1])/l]};
       e.lat=(u,s)=>{if(!e.off)e.off={};const k=Math.round(u/7)+(s>0?'r':'l');let v=e.off[k];if(v==null){const q=e.at(Math.round(u/7)*7),o=side(q[0],q[1],-q[3]*s,q[2]*s,p.w);v=e.off[k]=o||p.w+1.15}return v};
@@ -191,5 +192,30 @@ function move(p,e,dt){const r=p.e,L=p.ld;p.t+=dt;let v=p.v,tl,stop=0;
   const a=r.at(p.u),x=p.ox+(a[0]-a[3]*p.lat)*p.s,z=p.oz+(a[1]+a[2]*p.lat)*p.s;if(p.x!=null){const dx=x-p.x,dz=z-p.z,m=Math.hypot(dx,dz);if(m>.002){const h=Math.atan2(dx,-dz),k=((h-p.r+Math.PI*3)%TAU+TAU)%TAU-Math.PI;p.r+=k*(1-Math.exp(-dt/.16))}else if(p.mode==='wait'&&p.plan){/* face the other side */const f=p.plan.k==='own'?-p.sd:0,h=f?Math.atan2(-a[3]*f,-a[2]*f):Math.atan2(a[2]*p.dir,-a[3]*p.dir),k=((h-p.r+Math.PI*3)%TAU+TAU)%TAU-Math.PI;p.r+=k*(1-Math.exp(-dt/.3))}if(!L)p.ph+=m*TAU/(p.run?2.3:1.42*p.look.s)}else p.r=Math.atan2(a[2]*p.dir,-a[3]*p.dir);
   p.x=x;p.z=z;p.D=Math.hypot(x-e.x,z-e.z)}
 const poseOf=(p,t)=>{const m=p.am;if(m<.04)return stand(t,p.id);return walk(p.ph,p.run,m)};
-window.CFPPL={make,mesh,look,lookOf,roll,me,BASE,OPT,LONG,get ME(){return me()},pack,F,walk,stand,sit,reach,step,poseOf,net,all:()=>PP,clear:()=>{PP=[];PO=null},HUMAN:{hip:.92,sh:1.425,eye:1.665}};
+/* ---------- your own walk ----------
+   The same sidewalks as everybody else. A walk is planned down the middle of the street, so this moves it over to the sidewalk,
+   around the corners, and across the street where only the other side has one. */
+const sw=(d,x,y,nx,ny,w)=>{net(d);return d.sw(x,y,nx,ny,w)};
+/* s: 1 is the right side of the way you are going, -1 the left. o: meters from this spot to the sidewalk */
+function sideAt(lat,lng,deg,s){const S=SC();if(!S)return null;const X=(lng+180)/360*16384,Y=(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*16384,q=S.get(Math.floor(X),Math.floor(Y)),d=q&&q.d;if(!d)return null;const M=d.M,x=(X-Math.floor(X))*M,y=(Y-Math.floor(Y))*M,a=deg*Math.PI/180,r=S.roadNear(d,x,y,[Math.sin(a),-Math.cos(a)],13);if(!r)return{o:0,real:0,none:1};
+  let nx=-r.uy,ny=r.ux;if((nx*Math.cos(a)+ny*Math.sin(a))*s<0){nx=-nx;ny=-ny}const w=r.f.p.w,b=sw(d,r.x,r.y,nx,ny,w);let e=b||w+1.5;if(!b){/* no sidewalk: the edge of an aisle or alley, or beside the road, but never through a wall */const c=r.f.p;if(c.k!=='road'||c.c==='service')e=w*.55;else{const u=r.x+nx*e,v=r.y+ny*e;if(d.build.some(g=>u>g.B[0]-.6&&u<g.B[2]+.6&&v>g.B[1]-.6&&v<g.B[3]+.6&&(CFTL.inPoly(g.g,u/M,v/M)||CFTL.inPoly(g.g,(u+nx*.6)/M,(v+ny*.6)/M))))e=w-.5}}return{o:e-((x-r.x)*nx+(y-r.y)*ny),real:b?1:0,one:r.f.p.one?1:0}}
+let FT=null;
+function foot(L,f,dt,left){const P=L.pts;if(P.length<2)return null;const c=cumOf(P),tot=c[c.length-1];if(!(tot>1))return null;const K=111319.5,kx=K*Math.cos(P[0][0]*Math.PI/180),xy=p=>[(p[1]-P[0][1])*kx,-(p[0]-P[0][0])*K],m=cl(f,0,1)*tot,home=left?1:-1;
+  if(!FT||FT.L!==L){FT={L,s:home,c:new Map(),o:6.5,q:null,h:null,t:0,cs:cornersOf(P)};const l=S.loc;if(m<4&&l&&l.place==='road'){const q=xy([l.lat,l.lng]),a=xy(P[0]);if(Math.hypot(q[0]-a[0],q[1]-a[1])<30)FT.q=q}}
+  const T=FT,at=u=>{u=cl(u,0,tot);const p=xy(atM(P,c,u)),a=xy(atM(P,c,Math.max(0,u-3))),b=xy(atM(P,c,Math.min(tot,u+3))),l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return[p[0],p[1],(b[0]-a[0])/l,(b[1]-a[1])/l]};
+  const raw=(k,s)=>{const id=k+(s>0?'r':'l');let v=T.c.get(id);if(v)return v;const u=cl(k*5,0,tot),p=atM(P,c,u),g=at(u);v=sideAt(p[0],p[1],Math.atan2(g[2],-g[3])*180/Math.PI,s);if(v)T.c.set(id,v);return v};
+  const off=u=>{const k=u/5,i=Math.floor(k),a=raw(i,T.s),b=raw(i+1,T.s),A=a&&!a.none?a.o:null,B=b&&!b.none?b.o:null;if(A==null&&B==null)return T.o;return T.o=A==null?B:B==null?A:Math.abs(A-B)>2.5?(k-i<.5?A:B):A+(B-A)*(k-i)};
+  /* the corner you are at, if any */
+  let j=-1;for(let i=0;i<T.cs.length;i++)if(Math.abs(T.cs[i]-m)<35&&(j<0||Math.abs(T.cs[i]-m)<Math.abs(T.cs[j]-m)))j=i;
+  if((T.t-=dt)<=0&&(j<0||Math.abs(T.cs[j]-m)>20)){T.t=.5;const L3=s=>[0,3,6].map(k=>raw(Math.round(m/5)+k,s)),A=L3(T.s),B=L3(-T.s);if(A.every(Boolean)&&B.every(Boolean)&&!A.some(v=>v.real)&&(B.every(v=>v.real)||T.s===home&&A.every(v=>v.one)&&!T.sw)){T.s=-T.s;T.sw=1;T.jump=1}}
+  let x,z;const mid=()=>{const g=at(m),o=off(m)*T.s;x=g[0]-g[3]*o;z=g[1]+g[2]*o};
+  if(j<0)mid();else{const v=T.cs[j],R=Math.min(35,(j?(v-T.cs[j-1])/2:v),(j<T.cs.length-1?(T.cs[j+1]-v)/2:tot-v));if(R<4||Math.abs(m-v)>R)mid();else{
+    const V=at(v),A=at(v-Math.min(12,R)),B=at(v+Math.min(12,R)),l1=Math.hypot(V[0]-A[0],V[1]-A[1])||1,l2=Math.hypot(B[0]-V[0],B[1]-V[1])||1,u1=[(V[0]-A[0])/l1,(V[1]-A[1])/l1],u2=[(B[0]-V[0])/l2,(B[1]-V[1])/l2],g=Math.min(16,R),o1=off(v-g)*T.s,o2=off(v+g)*T.s,cr=u1[0]*u2[1]-u1[1]*u2[0],dt2=u1[0]*u2[0]+u1[1]*u2[1];
+    if(Math.abs(cr)<.45)mid();else{/* where the two sidewalks meet, measured along each street */const lim=R*.85,a1=cl((o1*dt2-o2)/cr,-lim,28),b1=cl((o1-o2*dt2)/cr,-28,lim),t=Math.abs(m-v)/R;let e,u,o;if(m<v){e=a1-t*(R+a1);u=u1;o=off(Math.min(m,v-g))*T.s}else{e=b1+t*(R-b1);u=u2;o=off(Math.max(m,v+g))*T.s}
+      const k=(m<v?e<0:e>0),p=k?at(v+e):[V[0]+u[0]*e,V[1]+u[1]*e,u[0],u[1]],d=k&&Math.abs(e)>3.5?p:[p[0],p[1],u[0],u[1]];x=d[0]-d[3]*o;z=d[1]+d[2]*o}}}
+  /* follow that line on foot: no jumps, no sliding sideways */
+  const sp=L.t1>L.t0?tot/(L.t1-L.t0)*1000:1.34;if(!T.q||!isFinite(T.q[0]))T.q=[x,z];const dx=x-T.q[0],dz=z-T.q[1],D=Math.hypot(dx,dz);if(D>45||dt>=1)T.q=[x,z];else{const mv=Math.min(D*(1-Math.exp(-dt/.4)),Math.min(sp,1.7)*1.6*dt);if(D>1e-6){T.q[0]+=dx/D*mv;T.q[1]+=dz/D*mv}if(mv>dt*.15){const h=Math.atan2(dx,-dz);T.h=T.h==null?h:T.h+(((h-T.h+Math.PI*3)%TAU+TAU)%TAU-Math.PI)*(1-Math.exp(-dt/.22))}}
+  if(T.h==null){const g=at(m);T.h=Math.atan2(g[2],-g[3])}
+  return{lat:P[0][0]-T.q[1]/K,lng:P[0][1]+T.q[0]/kx,deg:T.h*180/Math.PI}}
+window.CFPPL={foot,sideAt,sw,make,mesh,look,lookOf,roll,me,BASE,OPT,LONG,get ME(){return me()},pack,F,walk,stand,sit,reach,step,poseOf,net,all:()=>PP,clear:()=>{PP=[];PO=null},HUMAN:{hip:.92,sh:1.425,eye:1.665}};
 })();
