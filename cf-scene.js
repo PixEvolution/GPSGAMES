@@ -179,5 +179,16 @@ function show(on){if(!map||on===shown)return;shown=on;for(const l of[base,top])o
 function repaint(l){for(const q of[base,top])if(q&&q._tiles&&(!l||l===q))for(const k in q._tiles){const j=q._tiles[k].el._job;if(j)push(j)}}
 function tick(t,lat,lng,wx,snow){if(!map)return;try{cars()}catch(e){window.CFSCERR=e}if(env(t,lat,lng,wx,snow||0)&&shown)repaint();const l=hooks.pois?hooks.pois():null;if(shown&&l&&l!==PO.k)repaint(top)}
 const ok=()=>typeof DecompressionStream!=='undefined'&&typeof Path2D!=='undefined';
-window.CFSCENE={get,env:()=>E,flat:(c,d,v,px)=>paint(c,d,v,19,px,1),parked,roadW,roadNear,mine:()=>MINE,sheet,box,ground,lit,mix,near,pois,KC,start,cars,where,show,tick,sun,ok,light:()=>!(navigator.connection&&navigator.connection.saveData),state:()=>({shown,bad,n:sq.size,env:E,wait:queue.size,err:window.CFSCERR&&String(window.CFSCERR.stack)}),repaint};
+/* ---------- one clock for each intersection ----------
+   Every lamp, car and walker at a crossing reads the same light, also where a divided road makes several points out of one crossing. */
+function groups(d){if(d.sg)return d.sg;const P=[],G=[];for(const b of d.bar){if(b.k==='s')continue;let p=P.find(q=>Math.hypot(q.X-b.X,q.Y-b.Y)<1);if(!p)P.push(p={X:b.X,Y:b.Y,b:[]});p.b.push(b)}
+  for(const p of P){if(p.g)continue;const g={p:[],w:0,u:1,v:0},S=[p];p.g=g;while(S.length){const q=S.pop();g.p.push(q);for(const b of q.b)if(b.w>g.w){g.w=b.w;g.u=b.u;g.v=b.v}for(const o of P)if(!o.g&&Math.hypot(o.X-q.X,o.Y-q.Y)<32){o.g=g;S.push(o)}}const n=g.p.length;g.X=g.p.reduce((a,q)=>a+q.X,0)/n;g.Y=g.p.reduce((a,q)=>a+q.Y,0)/n;const h=Math.sin(Math.round(g.X)*12.9898+Math.round(g.Y)*78.233+d.x*3.17+d.y*7.31)*43758.5453;g.t=(h-Math.floor(h))*66;G.push(g)}
+  return d.sg=G}
+const sigOf=(d,X,Y)=>{let b=9,o=null;for(const g of groups(d))for(const p of g.p){const D=Math.hypot(p.X-X,p.Y-Y);if(D<b){b=D;o=g}}return o};
+/* what it shows somebody going along u,v: [color, ms until it changes] */
+const phase=(g,now,u,v)=>{const c=66,al=Math.abs(u*g.u+v*g.v)>.7,s=(((now/1000+g.t+(al?0:c/2))%c)+c)%c;return s<c/2-5.5?['g',(c/2-5.5-s)*1000]:s<c/2-1.5?['y',(c/2-1.5-s)*1000]:['r',(c-s)*1000]};
+/* every signal along a line of [lng,lat] points, from the same map the streets are built from */
+async function signalsOn(co){const X=l=>(l+180)/360*16384,Y=l=>(1-Math.asinh(Math.tan(l*Q))/Math.PI)/2*16384,K=new Set();let a=null;for(const c of co){const x=X(c[0]),y=Y(c[1]),n=a?Math.max(1,Math.ceil(Math.hypot(x-a[0],y-a[1])*8)):1;for(let i=1;i<=n;i++)K.add(Math.floor(a?a[0]+(x-a[0])*i/n:x)+','+Math.floor(a?a[1]+(y-a[1])*i/n:y));a=[x,y]}if(K.size>24)return[];
+  const out=[];await Promise.all([...K].map(async k=>{const[x,y]=k.split(',').map(Number),d=await get(x,y).p;if(d)for(const g of groups(d))for(const p of g.p)out.push({k:'l',lng:(x+p.X/d.M)/16384*360-180,lat:Math.atan(Math.sinh(Math.PI*(1-2*(y+p.Y/d.M)/16384)))/Q})}));return out}
+window.CFSCENE={signalsOn,sigOf,phase,groups,get,env:()=>E,flat:(c,d,v,px)=>paint(c,d,v,19,px,1),parked,roadW,roadNear,mine:()=>MINE,sheet,box,ground,lit,mix,near,pois,KC,start,cars,where,show,tick,sun,ok,light:()=>!(navigator.connection&&navigator.connection.saveData),state:()=>({shown,bad,n:sq.size,env:E,wait:queue.size,err:window.CFSCERR&&String(window.CFSCERR.stack)}),repaint};
 })();

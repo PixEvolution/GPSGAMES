@@ -200,6 +200,14 @@ const sw=(d,x,y,nx,ny,w)=>{net(d);return d.sw(x,y,nx,ny,w)};
 function sideAt(lat,lng,deg,s){const S=SC();if(!S)return null;const X=(lng+180)/360*16384,Y=(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*16384,q=S.get(Math.floor(X),Math.floor(Y)),d=q&&q.d;if(!d)return null;const M=d.M,x=(X-Math.floor(X))*M,y=(Y-Math.floor(Y))*M,a=deg*Math.PI/180,r=S.roadNear(d,x,y,[Math.sin(a),-Math.cos(a)],13);if(!r)return{o:0,real:0,none:1};
   let nx=-r.uy,ny=r.ux;if((nx*Math.cos(a)+ny*Math.sin(a))*s<0){nx=-nx;ny=-ny}const w=r.f.p.w,b=sw(d,r.x,r.y,nx,ny,w);let e=b||w+1.5;if(!b){/* no sidewalk: the edge of an aisle or alley, or beside the road, but never through a wall */const c=r.f.p;if(c.k!=='road'||c.c==='service')e=w*.55;else{const u=r.x+nx*e,v=r.y+ny*e;if(d.build.some(g=>u>g.B[0]-.6&&u<g.B[2]+.6&&v>g.B[1]-.6&&v<g.B[3]+.6&&(CFTL.inPoly(g.g,u/M,v/M)||CFTL.inPoly(g.g,(u+nx*.6)/M,(v+ny*.6)/M))))e=w-.5}}return{o:e-((x-r.x)*nx+(y-r.y)*ny),real:b?1:0,one:r.f.p.one?1:0}}
 let FT=null;
+/* the street under this spot, and the light at its corner */
+function under(lat,lng){const S=SC(),X=(lng+180)/360*16384,Y=(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*16384,q=S&&S.get(Math.floor(X),Math.floor(Y)),d=q&&q.d;if(!d)return null;const x=(X-Math.floor(X))*d.M,y=(Y-Math.floor(Y))*d.M,r=S.roadNear(d,x,y,null,12);/* the pavement flares out where two streets meet */const r2=r&&r.d<r.f.p.w+3.2&&S.roadNear(d,x,y,[-r.uy,r.ux],12);return{d,x,y,fl:!!r2&&r2.f.p.k==='road'&&r2.d<r2.f.p.w+3.2,on:!!r&&r.f.p.k==='road'&&WALKS.test(r.f.p.c)&&!r.f.p.br&&r.d<r.f.p.w-.2}}
+/* may you step off the curb? A and B are the two curbs, in lat and lng. Returns 1 to go, 0 to wait, and T.why says for what */
+function cross(T,A,B,mid,wait){const X=window.CF3D&&CF3D.on()&&CF3D.port&&CF3D.port.O()?CF3D.port:null,K=111319.5,kx=K*Math.cos(A[0]*Math.PI/180),dx=(B[1]-A[1])*kx,dz=-(B[0]-A[0])*K,l=Math.hypot(dx,dz)||1,u=dx/l,v=dz/l;T.face=Math.atan2(u,-v);let g=null,lit=0;
+  const C=[(A[0]+B[0])/2,(A[1]+B[1])/2],q=mid?null:under(C[0],C[1]);if(q){let b=26,n=null;for(const k of q.d.bar){if(k.k==='s')continue;const D=Math.hypot(k.X-q.x,k.Y-q.y);if(D<b){b=D;n=k}}if(n){lit=1;if(X){const w=X.W(C[0],C[1]);g=X.ped(w[0]+n.X-q.x,w[1]+n.Y-q.y,u,v)}
+      else{const o=SC().sigOf(q.d,n.X,n.Y);g=o?SC().phase(o,NOW(),u,v):null}if(!g)lit=0}}
+  T.why=lit?'light':'cars';if(lit&&wait<140&&!(g[0]==='g'&&g[1]>Math.min(20,l/1.55+.6)*1000))return 0;if(!lit&&wait<1.5)return 0;if(!X||wait>(lit?140:75))return 1;
+  const a=X.W(A[0],A[1]),b=X.W(B[0],B[1]),cars=window.CFPLAY&&CFPLAY.cars?CFPLAY.cars():[];return safe({cars},a[0],a[1],b[0],b[1],(l/1.45+1.2)*(wait>40?.55:1),lit)?1:0}
 function foot(L,f,dt,left){const P=L.pts;if(P.length<2)return null;const c=cumOf(P),tot=c[c.length-1];if(!(tot>1))return null;const K=111319.5,kx=K*Math.cos(P[0][0]*Math.PI/180),xy=p=>[(p[1]-P[0][1])*kx,-(p[0]-P[0][0])*K],m=cl(f,0,1)*tot,home=left?1:-1;
   if(!FT||FT.L!==L){FT={L,s:home,c:new Map(),o:6.5,q:null,h:null,t:0,cs:cornersOf(P)};const l=S.loc;if(m<4&&l&&l.place==='road'){const q=xy([l.lat,l.lng]),a=xy(P[0]);if(Math.hypot(q[0]-a[0],q[1]-a[1])<30)FT.q=q}}
   const T=FT,at=u=>{u=cl(u,0,tot);const p=xy(atM(P,c,u)),a=xy(atM(P,c,Math.max(0,u-3))),b=xy(atM(P,c,Math.min(tot,u+3))),l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return[p[0],p[1],(b[0]-a[0])/l,(b[1]-a[1])/l]};
@@ -207,15 +215,23 @@ function foot(L,f,dt,left){const P=L.pts;if(P.length<2)return null;const c=cumOf
   const off=u=>{const k=u/5,i=Math.floor(k),a=raw(i,T.s),b=raw(i+1,T.s),A=a&&!a.none?a.o:null,B=b&&!b.none?b.o:null;if(A==null&&B==null)return T.o;return T.o=A==null?B:B==null?A:Math.abs(A-B)>2.5?(k-i<.5?A:B):A+(B-A)*(k-i)};
   /* the corner you are at, if any */
   let j=-1;for(let i=0;i<T.cs.length;i++)if(Math.abs(T.cs[i]-m)<35&&(j<0||Math.abs(T.cs[i]-m)<Math.abs(T.cs[j]-m)))j=i;
-  if((T.t-=dt)<=0&&(j<0||Math.abs(T.cs[j]-m)>20)){T.t=.5;const L3=s=>[0,3,6].map(k=>raw(Math.round(m/5)+k,s)),A=L3(T.s),B=L3(-T.s);if(A.every(Boolean)&&B.every(Boolean)&&!A.some(v=>v.real)&&(B.every(v=>v.real)||T.s===home&&A.every(v=>v.one)&&!T.sw)){T.s=-T.s;T.sw=1;T.jump=1}}
+  if((T.t-=dt)<=0&&(j<0||Math.abs(T.cs[j]-m)>20)){T.t=.5;const L3=s=>[0,3,6].map(k=>raw(Math.round(m/5)+k,s)),A=L3(T.s),B=L3(-T.s);if(A.every(Boolean)&&B.every(Boolean)&&!A.some(v=>v.real)&&(B.every(v=>v.real)||T.s===home&&A.every(v=>v.one)&&!T.sw)){if(!T.x)T.x={a:m,b:m,mid:1}}}
+  const line=m=>{let j=-1;for(let i=0;i<T.cs.length;i++)if(Math.abs(T.cs[i]-m)<35&&(j<0||Math.abs(T.cs[i]-m)<Math.abs(T.cs[j]-m)))j=i;
   let x,z;const mid=()=>{const g=at(m),o=off(m)*T.s;x=g[0]-g[3]*o;z=g[1]+g[2]*o};
   if(j<0)mid();else{const v=T.cs[j],R=Math.min(35,(j?(v-T.cs[j-1])/2:v),(j<T.cs.length-1?(T.cs[j+1]-v)/2:tot-v));if(R<4||Math.abs(m-v)>R)mid();else{
     const V=at(v),A=at(v-Math.min(12,R)),B=at(v+Math.min(12,R)),l1=Math.hypot(V[0]-A[0],V[1]-A[1])||1,l2=Math.hypot(B[0]-V[0],B[1]-V[1])||1,u1=[(V[0]-A[0])/l1,(V[1]-A[1])/l1],u2=[(B[0]-V[0])/l2,(B[1]-V[1])/l2],g=Math.min(16,R),o1=off(v-g)*T.s,o2=off(v+g)*T.s,cr=u1[0]*u2[1]-u1[1]*u2[0],dt2=u1[0]*u2[0]+u1[1]*u2[1];
     if(Math.abs(cr)<.45)mid();else{/* where the two sidewalks meet, measured along each street */const lim=R*.85,a1=cl((o1*dt2-o2)/cr,-lim,28),b1=cl((o1-o2*dt2)/cr,-28,lim),t=Math.abs(m-v)/R;let e,u,o;if(m<v){e=a1-t*(R+a1);u=u1;o=off(Math.min(m,v-g))*T.s}else{e=b1+t*(R-b1);u=u2;o=off(Math.max(m,v+g))*T.s}
       const k=(m<v?e<0:e>0),p=k?at(v+e):[V[0]+u[0]*e,V[1]+u[1]*e,u[0],u[1]],d=k&&Math.abs(e)>3.5?p:[p[0],p[1],u[0],u[1]];x=d[0]-d[3]*o;z=d[1]+d[2]*o}}}
+  return[x,z]},ll=p=>[P[0][0]-p[1]/K,P[0][1]+p[0]/kx];
+  /* the next street in your way. You stop at the curb, wait for the signal or a gap, and then go */
+  if(!T.x&&(T.sc=(T.sc||0)-dt)<=0){T.sc=.5;const o0=T.o,N=Math.min(46,tot-m);let a=null,fa=null,off1=0,ok=1;for(let k=T.past?Math.max(0,T.past-m):0;k<=N;k+=1){const p=ll(line(m+k)),q=under(p[0],p[1]);if(!q){ok=0;break}if(!q.on){if(a!=null){if(k-a>=3){T.x={a:m+(fa!=null&&a-fa<=5?fa:a)-1,b:m+k+.5};break}a=null}if(q.fl){if(fa==null)fa=k}else fa=null;off1=1}else if(off1&&a==null)a=k}T.o=o0}
+  let hold=0,lk=0;if(T.x&&m>=T.x.a){const X=T.x;if(!X.go&&(m>X.a+4||dt>=1))X.go=1;if(!X.go){X.w=(X.w||0)+dt;if((X.t=(X.t||0)-dt)<=0){X.t=.25;let A,B;if(X.mid){A=ll(line(m));T.s=-T.s;const o0=T.o;B=ll(line(m));T.s=-T.s;T.o=o0}else{A=ll(line(X.a));B=ll(line(X.b))}if(cross(T,A,B,X.mid,X.w)){X.go=1;if(X.mid){T.s=-T.s;T.sw=1}}}
+      if(!X.go){hold=1;T.hs=(T.hs||0)+dt;/* look left, look right */if(T.why==='cars'&&X.w%4<1.8)lk=-(left?-1:1)*Math.sin(X.w%4/1.8*TAU)*.75}}if(X.go&&(X.mid||m>=X.b)){T.past=m;T.x=null}}
+  T.hold=hold;const[x,z]=line(m);
   /* follow that line on foot: no jumps, no sliding sideways */
-  const sp=L.t1>L.t0?tot/(L.t1-L.t0)*1000:1.34;if(!T.q||!isFinite(T.q[0]))T.q=[x,z];const dx=x-T.q[0],dz=z-T.q[1],D=Math.hypot(dx,dz);if(D>45||dt>=1)T.q=[x,z];else{const mv=Math.min(D*(1-Math.exp(-dt/.4)),Math.min(sp,1.7)*1.6*dt);if(D>1e-6){T.q[0]+=dx/D*mv;T.q[1]+=dz/D*mv}if(mv>dt*.15){const h=Math.atan2(dx,-dz);T.h=T.h==null?h:T.h+(((h-T.h+Math.PI*3)%TAU+TAU)%TAU-Math.PI)*(1-Math.exp(-dt/.22))}}
+  const sp=L.t1>L.t0?tot/(L.t1-L.t0)*1000:1.34;if(!T.q||!isFinite(T.q[0]))T.q=[x,z];const dx=x-T.q[0],dz=z-T.q[1],D=Math.hypot(dx,dz);if(D>45||dt>=1)T.q=[x,z];else{const mv=Math.min(D*(1-Math.exp(-dt/.4)),Math.min(sp,1.7)*1.6*dt);if(D>1e-6){T.q[0]+=dx/D*mv;T.q[1]+=dz/D*mv}if(mv>dt*.15){const h=Math.atan2(dx,-dz);T.h=T.h==null?h:T.h+(((h-T.h+Math.PI*3)%TAU+TAU)%TAU-Math.PI)*(1-Math.exp(-dt/.22))}else if(hold&&T.face!=null&&T.h!=null)T.h+=(((T.face-T.h+Math.PI*3)%TAU+TAU)%TAU-Math.PI)*(1-Math.exp(-dt/.35))}
   if(T.h==null){const g=at(m);T.h=Math.atan2(g[2],-g[3])}
-  return{lat:P[0][0]-T.q[1]/K,lng:P[0][1]+T.q[0]/kx,deg:T.h*180/Math.PI}}
-window.CFPPL={foot,sideAt,sw,make,mesh,look,lookOf,roll,me,BASE,OPT,LONG,get ME(){return me()},pack,F,walk,stand,sit,reach,step,poseOf,net,all:()=>PP,clear:()=>{PP=[];PO=null},HUMAN:{hip:.92,sh:1.425,eye:1.665}};
+  return{lat:P[0][0]-T.q[1]/K,lng:P[0][1]+T.q[0]/kx,deg:T.h*180/Math.PI,hold,lk}}
+const waiting=()=>FT&&FT.hold&&S.trip&&S.trip.legs.includes(FT.L)?FT.why==='light'?'waiting for the walk signal':'waiting for a gap in traffic':'';
+window.CFPPL={waiting,footState:()=>FT,foot,sideAt,sw,make,mesh,look,lookOf,roll,me,BASE,OPT,LONG,get ME(){return me()},pack,F,walk,stand,sit,reach,step,poseOf,net,all:()=>PP,clear:()=>{PP=[];PO=null},HUMAN:{hip:.92,sh:1.425,eye:1.665}};
 })();

@@ -44,7 +44,7 @@ function wheels(){const B=window.CFBIKE,l=S.cars.filter(c=>canDrive(c)&&!(c.spec
 /* how to get there. A car that is out with you always comes back with you. For work you can choose, and a job just down the road is a walk */
 function mode(a,b){const m=me(),j=m.job,c=wheels(),w=j&&(near(a,j)||near(b,j))?j.how||'auto':'',atH=near(a,S.garage);
   if(c&&!atH)return'car';if(w==='walk')return'walk';if(w==='ride')return'ride';if(w==='auto'&&atH&&hav(a,b)*1.35<800)return'walk';return c?'car':walks(a,b)?'walk':'ride'}
-function travelMs(a,b){if(near(a,b))return 0;const m=me(),r=m.rt[rk(a,b)]||guess(a,b),k=mode(a,b);return k==='car'?r.dur*1.12+2*M+(window.CFCITY?window.CFCITY.lead(b):0):k==='walk'?r.dist/1.34*1000:r.dur+9*M}
+function travelMs(a,b){if(near(a,b))return 0;const m=me(),r=m.rt[rk(a,b)]||guess(a,b),k=mode(a,b);return k==='car'?r.dur*1.12+2*M+(window.CFCITY?window.CFCITY.lead(b):0):k==='walk'?r.dist/1.34*1060/* some of it is waiting at corners */:r.dur+9*M}
 /* ---------- the plan for a day ---------- */
 /* the sleep that starts on this day. After a late or night shift it moves to when you get home */
 function sleepOf(m,d){const w=offOn(m,d)?null:workOn(m,d),n=add(d,1),nw=offOn(m,n)?null:workOn(m,n),h=home();let bed=m.bed<12?at(n,m.bed):at(d,m.bed),wake=at(n,m.wake);const up=nw?nw.t0-travelMs(h,nw.place)-60*M:Infinity;wake=Math.min(wake,up);

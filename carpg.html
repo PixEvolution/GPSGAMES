@@ -136,7 +136,7 @@ details.gd{border-bottom:1px solid var(--line)}details.gd summary{padding:13px 2
 
 <script>
 /* CARPG — Redline Digital. Engine file. Car table lives in cf-cars.js. */
-const CF_VERSION='3.31.1';
+const CF_VERSION='3.31.2';
 const MIN=60000, HOUR=3600000, DAY=86400000, MI=1609.34;
 const REAL_Y=new Date().getFullYear();
 const START_CASH=6500, GAS_PRICE=3.30, TAX=0.06, TITLE_FEE=15;
@@ -791,7 +791,7 @@ async function route(a,b){
     const dist=Math.max(50,rt.distance),dur=Math.max(30,rt.duration)*1000;let info=null;const hp=HILLS?HILLS.profile(co,dist).catch(()=>null):null;
     try{const an=rt.legs&&rt.legs[0]&&rt.legs[0].annotation;if(an&&an.distance&&an.speed)info=roadInfo(co,an)}catch(e){}
     if(!info)info={runs:[[1,limitOf(dist/(dur/1000))]],turns:[]};let roads=null,one=[];let tolls=[];try{roads=roadNames(rt.legs[0].steps);}catch(e){}
-    let sigs=[],jx0=[],ln=[];try{const js=crossings(rt.legs[0].steps);if(js.length<2500)jx0=sideStreets(co.length>3000?pts.map(p=>[p[1],p[0]]):co,dist,js)}catch(e){}if(!long&&dist<100000&&co.length<=1500){const sf=WORLD?WORLD.surface(co,dist).catch(()=>[]):[];let jx=null;try{jx=crossings(rt.legs[0].steps)}catch(e){}try{sigs=await roadSigns(co,dist,jx)}catch(e){}const sv=await sf;if(sv.length)info.runs=WORLD.splitRuns(info.runs,sv);one=sv.one||[];ln=sv.ln||[];try{if(CITY&&sv.tw)tolls=CITY.tollRuns(rt.legs[0].steps,sv.tw)}catch(e){}}
+    let sigs=[],jx0=[],ln=[];try{const js=crossings(rt.legs[0].steps);if(js.length<2500)jx0=sideStreets(co.length>3000?pts.map(p=>[p[1],p[0]]):co,dist,js)}catch(e){}if(!long&&dist<100000&&co.length<=1500){const sf=WORLD?WORLD.surface(co,dist).catch(()=>[]):[];let jx=null;try{jx=crossings(rt.legs[0].steps)}catch(e){}try{sigs=await roadSigns(co,dist,jx)}catch(e){}if(SCENE&&SCENE.signalsOn&&dist<15000&&!sigs.some(g=>g[1]==='l'))try{const m=await Promise.race([SCENE.signalsOn(co),new Promise(r=>setTimeout(()=>r([]),5000))]);if(m.length)sigs=sigs.concat(placeSigns(co,dist,m,jx)).sort((a,b)=>a[0]-b[0])}catch(e){}const sv=await sf;if(sv.length)info.runs=WORLD.splitRuns(info.runs,sv);one=sv.one||[];ln=sv.ln||[];try{if(CITY&&sv.tw)tolls=CITY.tollRuns(rt.legs[0].steps,sv.tw)}catch(e){}}
     else{if(CITY)try{tolls=await CITY.tollLook(rt.legs[0].steps)}catch(e){}const endM=4800;for(const side of [0,1])for(let m=500;m<endM&&m<dist/3;m+=R(500,1100)){const f=side?1-m/dist:m/dist,p=legPos(pts,f),lt=Math.random()<.5;sigs.push([+f.toFixed(6),lt?'l':'s',lt?(Math.random()<.45?Math.round(R(5,45)*1000):0):2500,+p.lat.toFixed(5),+p.lng.toFixed(5)])}sigs.sort((a,b)=>a[0]-b[0])}
     const hv=await hp;return Object.assign({pts,dist,dur,real:true,runs:info.runs,turns:info.turns,sigs},roads?{roads}:{},tolls.length?{toll:tolls}:{},tl?{tl}:{},one.length?{one}:{},ln.length?{ln}:{},jx0.length?{jx:jx0}:{},hv||{})
   }catch(e){const d=Math.max(50,hav(a,b)*1.35);return{pts:[[a.lat,a.lng],[b.lat,b.lng]],dist:d,dur:d/(50*MPH)*1000,real:false,runs:[[1,50]],turns:[],sigs:[]}}}
@@ -2284,6 +2284,7 @@ function moveFrame(now,ts){if(zooming())return;let q=null;const dt=clamp((ts-(mv
     mv.id=id;mv.sched=L0.sched;mv.plan=plan;mv.err*=Math.exp(-dt/.8);if(Math.abs(mv.err)*L0.dist>400||!isFinite(mv.err))mv.err=0;f=clamp(f+mv.err,0,1);mv.f=f;const fr=FLOW&&tr.mode!=='walk'&&now>=L0.t0?FLOW.frame(L0,f,now,dt):null,fs=tr.mode==='walk'?f:Math.max(0,f-(fr?fr.shift:hangBack(L0,f,map.getZoom(),L0.pts[0][0])));
     const p=roadAt(L0.pts,fs);if(p.deg!=null){if(mv.deg==null)mv.deg=p.deg;else{const d=((p.deg-mv.deg)%360+540)%360-180;mv.deg+=d*(1-Math.exp(-dt/.12))}}
     /* on foot you keep to the real sidewalk */let wk=null;if(tr.mode==='walk'&&!L0.pickup&&window.CFPPL&&CFPPL.foot)try{wk=CFPPL.foot(L0,f,snap?1:dt,!!(LANE&&LANE.left(p.lat,p.lng)))}catch(e){window.CFWALKERR=e}
+    /* standing at a corner: everything after this happens that much later */if(wk&&wk.hold){const ms=dt*1000;L0.t0+=ms;L0.t1+=ms;for(let k=i+1;k<tr.legs.length;k++){tr.legs[k].t0+=ms;tr.legs[k].t1+=ms}if(tr.life&&S.me&&S.me.go&&S.me.go.t1)S.me.go.t1+=ms}
     const v3=V3&&V3.on();if(v3)V3.trip(L0,f,tr,mv.deg,wk);if(map.getZoom()<17.5)wk=null;
     if(wk)put(vehMarker,wk.lat,wk.lng);else put(vehMarker,p.lat,p.lng);if(!L0.pickup&&meMarker)put(meMarker,p.lat,p.lng);q=p;
     const e=vehMarker._icon&&vehMarker._icon.querySelector('.vrot');
@@ -2372,7 +2373,7 @@ function shiftBtns(){const sh=S.shift;return(sh.quit?'<div class="dim">Going off
 const sigAt=(L0,f)=>(L0.sigs||[]).find(g=>g[2]>0&&Math.abs(g[0]-f)<2e-6);
 function drawHud(now){const tr=S.trip,t=$('hudT');if(!tr||!t||ui.tab!=='map')return;const st=tripNow(now);if(!st||st.done)return;const L0=tr.legs[st.leg];
   t.textContent=$('status').textContent;
-  $('hudA').textContent=(L0.mi?miTxt(L0.mi*MI*(1-st.f))+' to go · ':'')+'arrives around '+clock(etaOf(tr,now));
+  $('hudA').textContent=(L0.mi?miTxt(L0.mi*MI*(1-st.f))+' to go · ':'')+'arrives around '+clock(etaOf(tr,now))+(tr.mode==='walk'&&window.CFPPL&&CFPPL.waiting&&CFPPL.waiting()?' · '+CFPPL.waiting():'');
   const fw=FLOW&&tr.mode!=='walk'&&!st.stop?FLOW.why(L0,now):null,sg=fw?null:!st.stop&&tr.mode!=='walk'?sigAt(L0,st.f):null,rd=roadOn(L0,st.f);let b=rd?'<div>🛣️ '+(L0.pickup?(tr.mode==='tow'?'The truck is on ':'Your driver is on '):'On ')+'<b>'+esc(rd[1]||'an unnamed road')+'</b></div>':'';if(st.stop)b+='<div class="'+(st.stop.say?'dim':'bad')+'">'+esc(st.stop.label)+'</div>'+(ROAD?ROAD.stopHtml(st.stop):'');else if(fw){if(fw.t)b+='<div>'+fw.t+'</div>'}else if(sg)b+='<div>'+(sg[1]==='s'?'🛑 Stopped at a stop sign':'🔴 Waiting at a red light')+'</div>';
   b+='<!--x-->';if(L0.runs&&tr.mode!=='walk'){const lim=limitAt(L0,st.f),ov=tr.mode==='drive'?(tr.over||0):0;b+='<div>Speed limit '+lim+' mph · '+(st.stop||sg||fw&&fw.v<.4||L0.pickup&&tr.mode!=='ride'&&tr.mode!=='tow'?'stopped':'going '+Math.round(L0.sched?mphNow(tr,now):(lim+ov)*roadSlow(lim))+' mph')+'</div>';const sf=runAt(L0,st.f)[2];if(sf&&WORLD)b+='<div class="dim">🪨 '+WORLD.surfName(sf)+'. Slower going, and harder on tires.</div>';if(hilly(L0)){const g=HILLS.gradeAt(L0.hill,st.f);b+='<div class="dim">⛰️ '+'Elevation '+HILLS.ft(HILLS.elevAt(L0.el,st.f))+' ft'+(Math.abs(g)<1.5?' · level road':g>0?' · climbing a '+Math.round(g)+'% grade':' · going down a '+Math.round(-g)+'% grade')+'</div>'+HILLS.draw(L0.el,st.f)}const rn=roadNote(L0,st.f);if(rn)b+='<div class="dim">'+rn+'</div>'}
   const ho=$('hudO');if(ho){ho.textContent=(tr.over||0)-(tr.hab||0)+' mph';const c=cruiseAt(L0,st.f,tr.over||0,carById(tr.carId)&&pullOf(carById(tr.carId))),x='Trying for '+Math.round(c.aim+(FLOW?FLOW.extra():0))+' mph.'+(c.why&&!(fw&&c.why==='Traffic')?' '+c.why+' keeps you to about '+Math.round(c.v)+'.':'')+(tr.hab?' You drift about '+tr.hab+' over on your own.':'');if($('hudW').textContent!==x)$('hudW').textContent=x}
