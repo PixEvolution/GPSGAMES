@@ -137,7 +137,7 @@ details.gd{border-bottom:1px solid var(--line)}details.gd summary{padding:13px 2
 
 <script>
 /* CARPG — Redline Digital. Engine file. Car table lives in cf-cars.js. */
-const CF_VERSION='3.32.0';
+const CF_VERSION='3.33.0';
 const MIN=60000, HOUR=3600000, DAY=86400000, MI=1609.34;
 const REAL_Y=new Date().getFullYear();
 const START_CASH=6500, GAS_PRICE=3.30, TAX=0.06, TITLE_FEE=15;
@@ -629,12 +629,12 @@ function makeListing(created,life,far){
   return rollLienL(fixListing({id:S.nextId++,know:ad.know,m,spec,miles:mi,title,hp:h.hp,cap:h.cap,dead:h.dead,eoff:R(-1,1),eoff2:R(-1,1),claim,ask,floor,seller:{name:personName(),type,honesty,urgent,reason},desc:desc.replace(/\s+/g,' ').trim(),lat:+pos.lat.toFixed(5),lng:+pos.lng.toFixed(5),town:nearTown(pos),far:far?1:0,fuelMi:RI(15,220),t:created,exp:created+life,hold:0,did:{},rounds:0,done:0}),type)}
 function fixListing(l){if(!l.msgs)l.msgs=[];if(!l.pend)l.pend=[];if(!l.unread)l.unread=0;if(!l.addr)l.addr=0;if(l.claim===undefined)l.claim=bandOf(l.hp);const s=l.seller;if(!s.reason)s.reason=pick(REASONS);if(!s.speed){const k=Math.random();s.speed=k<.3?'fast':k<.7?'normal':k<.92?'slow':'ghost';s.deliver=Math.random()<.65?1:0;s.trailer=Math.random()<.3?1:0}return l}
 function listingLife(){return 3*HOUR-Math.log(1-Math.random())*30*HOUR}
-const engaged=l=>l.hold>NOW()||l.deliv||(l.msgs&&l.msgs.length)||(S.loc&&S.loc.place==='listing'&&S.loc.id===l.id)||(S.trip&&S.trip.destKind==='listing'&&S.trip.destId===l.id);
+const engaged=l=>l.hold>NOW()||l.deliv||(l.msgs&&l.msgs.length)||(S.loc&&S.loc.place==='listing'&&S.loc.id===l.id)||(S.trip&&S.trip.destKind==='listing'&&S.trip.destId===l.id)||!!(S.ctl&&S.ctl.td===l.id);
 function seedMarket(){const now=NOW();S.listings=[];fillMarket(now,localMax()*0.62,farMax()*0.6);S.mkT=now}
 function addListing(c,life,far){const l=makeListing(c,life,far);if(l)S.listings.push(l)}
 function fillMarket(now,nLocal,nFar){for(let i=0;i<nLocal;i++){const age=R(0,20*HOUR);addListing(now-age,age+R(3*HOUR,60*HOUR),false)}for(let i=0;i<nFar;i++){const age=R(0,20*HOUR);addListing(now-age,age+R(3*HOUR,60*HOUR),true)}}
 function tickMarket(now){if(!S.garage)return;
-  S.listings=S.listings.filter(l=>{const keep=l.exp>now||l.hold>now||l.deliv||(S.loc&&S.loc.place==='listing'&&S.loc.id===l.id)||(S.trip&&S.trip.destKind==='listing'&&S.trip.destId===l.id);if(!keep&&l.msgs&&l.msgs.length)log('The '+carName(l.spec)+' you messaged about is no longer listed.');return keep});
+  S.listings=S.listings.filter(l=>{const keep=l.exp>now||l.hold>now||S.ctl&&S.ctl.td===l.id||l.deliv||(S.loc&&S.loc.place==='listing'&&S.loc.id===l.id)||(S.trip&&S.trip.destKind==='listing'&&S.trip.destId===l.id);if(!keep&&l.msgs&&l.msgs.length)log('The '+carName(l.spec)+' you messaged about is no longer listed.');return keep});
   const dt=now-S.mkT;if(dt<MIN)return;const lm=localMax(),fm=farMax(),cap=lm+fm;
   {const haveL=S.listings.filter(l=>!l.far).length;if(haveL<lm*.5)fillMarket(now,Math.round(lm*.62-haveL),0)}
   const n=Math.min(120,poisson(dt/(MARKET_NEW_EVERY*LOCAL_MAX/cap)));
@@ -792,7 +792,7 @@ async function route(a,b){
     const dist=Math.max(50,rt.distance),dur=Math.max(30,rt.duration)*1000;let info=null;const hp=HILLS?HILLS.profile(co,dist).catch(()=>null):null;
     try{const an=rt.legs&&rt.legs[0]&&rt.legs[0].annotation;if(an&&an.distance&&an.speed)info=roadInfo(co,an)}catch(e){}
     if(!info)info={runs:[[1,limitOf(dist/(dur/1000))]],turns:[]};let roads=null,one=[];let tolls=[];try{roads=roadNames(rt.legs[0].steps);}catch(e){}
-    let sigs=[],jx0=[],ln=[];try{const js=crossings(rt.legs[0].steps);if(js.length<2500)jx0=sideStreets(co.length>3000?pts.map(p=>[p[1],p[0]]):co,dist,js)}catch(e){}if(!long&&dist<100000&&co.length<=1500){const sf=WORLD?WORLD.surface(co,dist).catch(()=>[]):[];let jx=null;try{jx=crossings(rt.legs[0].steps)}catch(e){}try{sigs=await roadSigns(co,dist,jx)}catch(e){}if(SCENE&&SCENE.signalsOn&&dist<15000&&!sigs.some(g=>g[1]==='l'))try{const m=await Promise.race([SCENE.signalsOn(co),new Promise(r=>setTimeout(()=>r([]),5000))]);if(m.length)sigs=sigs.concat(placeSigns(co,dist,m,jx)).sort((a,b)=>a[0]-b[0])}catch(e){}const sv=await sf;if(sv.length)info.runs=WORLD.splitRuns(info.runs,sv);one=sv.one||[];ln=sv.ln||[];try{if(CITY&&sv.tw)tolls=CITY.tollRuns(rt.legs[0].steps,sv.tw)}catch(e){}}
+    let sigs=[],jx0=[],ln=[];try{const js=crossings(rt.legs[0].steps);if(js.length<2500)jx0=sideStreets(co.length>3000?pts.map(p=>[p[1],p[0]]):co,dist,js)}catch(e){}if(!long&&dist<100000&&co.length<=1500){const sf=WORLD?WORLD.surface(co,dist).catch(()=>[]):[];let jx=null;try{jx=crossings(rt.legs[0].steps)}catch(e){}try{sigs=await roadSigns(co,dist,jx)}catch(e){}if(SCENE&&SCENE.signalsOn&&dist<15000&&!sigs.some(g=>g[1]==='l'))try{const m=await Promise.race([SCENE.signalsOn(co),new Promise(r=>setTimeout(()=>r([]),5000))]);if(m.length)sigs=sigs.concat(placeSigns(co,dist,m,jx)).sort((a,b)=>a[0]-b[0])}catch(e){}const sv=await sf;if(sv.length)info.runs=WORLD.splitRuns(info.runs,sv);one=sv.one||[];ln=sv.ln||[];if(SCENE&&SCENE.lanesOn)try{const q=await Promise.race([SCENE.lanesOn(co,dist),new Promise(r=>setTimeout(()=>r([]),5000))]);if(q.length)ln=q}catch(e){}try{if(CITY&&sv.tw)tolls=CITY.tollRuns(rt.legs[0].steps,sv.tw)}catch(e){}}
     else{if(CITY)try{tolls=await CITY.tollLook(rt.legs[0].steps)}catch(e){}const endM=4800;for(const side of [0,1])for(let m=500;m<endM&&m<dist/3;m+=R(500,1100)){const f=side?1-m/dist:m/dist,p=legPos(pts,f),lt=Math.random()<.5;sigs.push([+f.toFixed(6),lt?'l':'s',lt?(Math.random()<.45?Math.round(R(5,45)*1000):0):2500,+p.lat.toFixed(5),+p.lng.toFixed(5)])}sigs.sort((a,b)=>a[0]-b[0])}
     const hv=await hp;return Object.assign({pts,dist,dur,real:true,runs:info.runs,turns:info.turns,sigs},roads?{roads}:{},tolls.length?{toll:tolls}:{},tl?{tl}:{},one.length?{one}:{},ln.length?{ln}:{},jx0.length?{jx:jx0}:{},hv||{})
   }catch(e){const d=Math.max(50,hav(a,b)*1.35);return{pts:[[a.lat,a.lng],[b.lat,b.lng]],dist:d,dur:d/(50*MPH)*1000,real:false,runs:[[1,50]],turns:[],sigs:[]}}}
@@ -2341,7 +2341,7 @@ function ownDrives(){const o=[];for(const pp of S&&S.props||[])if(pp.site&&pp.n!
 /* every car standing somewhere: yours and the ones you are going to look at. The close-up map finds each one a real place to park */
 function parkedCars(){if(!S||!S.garage||!ART)return[];const l=[],add=(id,o,p,home,own)=>{if(!o.spec.trl&&p&&p.lat!=null)l.push({id,lat:p.lat,lng:p.lng,home,own,color:ART.paint(o)[1],kind:ART.bodyOf(o.spec),old:o.spec.y<1997?1:0,age:ART.eraOf(o.spec.y),bike:isBike(o)?1:0})};
   const nth={};for(const c of S.cars){if(c.onTrl)continue;const gone=S.trip&&S.trip.carId===c.id&&S.trip.mode==='drive'||S.ctl&&S.ctl.c===c.id;if(c.at==='garage'&&!c.inside&&!c.trailer){const pp=S.props.find(p=>p.id===c.prop);if(!pp)continue;const i=nth[pp.id]=(nth[pp.id]||0)+1,q=spotsOf(pp)[i-1];if(gone)continue;add('c'+c.id,c,q?lotAt(pp,q):pp,1,1);if(q&&l.length&&l[l.length-1].id==='c'+c.id)l[l.length-1].deg=q[3]||0}else if(gone)continue;else if(c.at==='seller'||c.at==='road'){add('c'+c.id,c,c.loc,0,1);const h=c.hdg;if(h&&l.length&&l[l.length-1].id==='c'+c.id&&h[0]===c.loc.lat&&h[1]===c.loc.lng)l[l.length-1].deg=h[2]}}
-  for(const x of S.listings)if(x.addr&&x.meet&&!x.deliv)add('l'+x.id,x,x.meet,1,0);return l}
+  for(const x of S.listings)if(x.addr&&x.meet&&!x.deliv&&!(S.trip&&S.trip.mode==='test'&&S.trip.carL===x.id||S.ctl&&S.ctl.td===x.id))add('l'+x.id,x,x.meet,1,0);return l}
 const parkedAt=(id,p)=>{const w=SCENE&&SCENE.where?SCENE.where(id):null;return w||[p.lat,p.lng]},parkUp=id=>SCENE&&SCENE.where&&SCENE.where(id)?' style="position:relative;top:-'+(map.getZoom()>18?34:24)+'px"':'';
 function drawMap(){if(!map||!S.garage)return;layer.clearLayers();tripLayer.clearLayers();
   for(const pp of S.props){if(pp.s!=null)L.rectangle([[pp.s,pp.w],[pp.n,pp.e]],{color:'#5fd38d',weight:2,fillOpacity:map.getZoom()>16?.06:.25,interactive:false}).addTo(layer);L.marker([pp.lat,pp.lng],{icon:icon('<span class="emo">'+BUILD[pp.type].ic+'</span>')}).addTo(layer).on('click',()=>G.tab('garage'))}
