@@ -130,7 +130,7 @@ details.gd{border-bottom:1px solid var(--line)}details.gd summary{padding:13px 2
 
 <script>
 /* CARPG — Redline Digital. Engine file. Car table lives in cf-cars.js. */
-const CF_VERSION='3.25.0';
+const CF_VERSION='3.26.0';
 const MIN=60000, HOUR=3600000, DAY=86400000, MI=1609.34;
 const REAL_Y=new Date().getFullYear();
 const START_CASH=6500, GAS_PRICE=3.30, TAX=0.06, TITLE_FEE=15;
@@ -165,7 +165,8 @@ const carArt=(o,w,opt)=>ART?ART.side(o,w,opt):carIcon(o.spec||o);
 /* rust and dents are drawn from what you can tell, never from what the game knows. Your own cars and cars you walked around
    show the same shape the words describe. A car you only saw in an ad is drawn in its color, with no wear. */
 const lowOf=o=>!!(o.m&&o.m.h),lotLook=it=>({v:[10,30,50,70,90][bandOf(it.hp)],low:lowOf(it)}),eyeLv=o=>EYE?o?EYE.lvFor(o):EYE.lv():S.skill,ownLook=c=>{const ex=EYE&&!c.trailer?EYE.ex(c):null;if(ex){ex.dirt=(c.dirt||0)/100;ex.salt=c.salt||0}return{v:ex?ex.v:seenHp(knownHp(c)),ex,low:lowOf(c)}};
-const adLook=l=>{const see=!!(l.did&&l.did.look),ex=see&&EYE&&!l.spec.trl?EYE.ex(l):null;return{v:ex?ex.v:see?seenHp(hpEstimate(l,checksDone(l))):undefined,ex,low:lowOf(l)&&!!(l.know&&l.know.mods||l.did&&l.did.look)}};
+/* an ad has photos, so rust, dents and tired paint show before you go. A newspaper ad has none */
+const adPic=l=>!!(l.did&&l.did.look)||netEra(),adLook=l=>{const see=adPic(l),ex=see&&EYE&&!l.spec.trl?EYE.ex(l):null;return{v:ex?ex.v:l.did&&l.did.look?seenHp(hpEstimate(l,checksDone(l))):see?l.hp:undefined,ex,low:lowOf(l)&&!!(l.know&&l.know.mods||l.did&&l.did.look)}};
 /* the light and weather at a spot, for the drawings */
 function skyAt(p){const now=NOW(),w=WORLD&&p?WORLD.at(now,p.lat,p.lng):null;return{alt:WORLD&&p?WORLD.sun(now,p.lat,p.lng):darkAt(now,null,new Date(now).getHours())?-20:30,wx:w&&w.k||weather(),snow:!!(w&&w.snowIn>=.5)}}
 const carHero=(o,opt,p)=>ART?ART.hero(o,opt,p?skyAt(p):{alt:30}):'';
@@ -733,7 +734,7 @@ async function roadSigns(co,dist){const q='[out:json][timeout:8];node(around:12,
   const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),8000);let j;try{const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal});j=await r.json()}finally{clearTimeout(tm)}
   const nodes=(j.elements||[]).map(e=>({lat:e.lat,lng:e.lon,k:e.tags&&e.tags.highway==='stop'?'s':'l'}));let jn=null;
   /* a second look-up for the crossings on the route. If it fails, every stop sign on your road counts, as before. */
-  if(nodes.some(n=>n.k==='s')){try{const q2='[out:json][timeout:8];node(around:6,'+co.map(c=>c[1].toFixed(5)+','+c[0].toFixed(5)).join(',')+')(if:count_ways()>1);out skel 900;',c2=new AbortController(),t2=setTimeout(()=>c2.abort(),8000);try{const r2=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q2),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:c2.signal}),j2=await r2.json();if(j2&&j2.elements&&j2.elements.length)jn=j2.elements.map(e=>({lat:e.lat,lng:e.lon}))}finally{clearTimeout(t2)}}catch(e){}}
+  if(nodes.length){try{const q2='[out:json][timeout:8];node(around:6,'+co.map(c=>c[1].toFixed(5)+','+c[0].toFixed(5)).join(',')+')(if:count_ways()>1);out skel 900;',c2=new AbortController(),t2=setTimeout(()=>c2.abort(),8000);try{const r2=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q2),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:c2.signal}),j2=await r2.json();if(j2&&j2.elements&&j2.elements.length)jn=j2.elements.map(e=>({lat:e.lat,lng:e.lon}))}finally{clearTimeout(t2)}}catch(e){}}
   return placeSigns(co,dist,nodes,jn)}
 function placeSigns(co,dist,nodes,jn){const q=Math.PI/180,la0=co[0][1],kx=111320*Math.cos(la0*q),ky=111320,P=co.map(c=>[(c[0]-co[0][0])*kx,(c[1]-la0)*ky]),cum=[0];
   for(let i=1;i<P.length;i++)cum.push(cum[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));const tot=cum[cum.length-1];if(!(tot>0))return[];
@@ -744,6 +745,8 @@ function placeSigns(co,dist,nodes,jn){const q=Math.PI/180,la0=co[0][1],kx=111320
   if(jn&&jn.length){const jf=[];for(const n of jn){if(n.lat==null)continue;const x=(n.lng-co[0][0])*kx,y=(n.lat-la0)*ky;let bd=1e9,ba=0;for(let i=1;i<P.length;i++){const ax=P[i-1][0],ay=P[i-1][1],dx=P[i][0]-ax,dy=P[i][1]-ay,l2=dx*dx+dy*dy,t=l2?clamp(((x-ax)*dx+(y-ay)*dy)/l2,0,1):0,d=Math.hypot(x-ax-dx*t,y-ay-dy*t);if(d<bd){bd=d;ba=cum[i-1]+Math.sqrt(l2)*t}}if(bd<=6)jf.push(ba)}
     /* a stop sign faces you when its crossing is just past it. If the only crossing near it is behind you, it is for the other direction. */
     for(let i=found.length-1;i>=0;i--){const g=found[i];if(g.k!=='s')continue;const at=g.f*tot,ahead=jf.some(a=>a-at>1&&a-at<45),behind=jf.some(a=>at-a>1&&at-a<45);if(behind&&!ahead)found.splice(i,1)}}
+  /* many lights are mapped in the middle of the crossing. You stop at the line before it */
+  if(jn&&jn.length)for(const g of found)if(g.k==='l'&&g.f*tot>14&&jn.some(n=>Math.abs(n.lat-g.lat)<2e-5&&Math.abs(n.lng-g.lng)<2e-5))g.f-=9.5/tot;
   found.sort((a,b)=>a.f-b.f);const out=[];for(const g of found){if(g.f<0.003||g.f>0.997)continue;const l=out[out.length-1];if(l&&(g.f-l.f)*dist<40){if(g.k==='l')l.k='l';continue}out.push(g)}
   return out.map(g=>[+g.f.toFixed(6),g.k,g.k==='l'?(Math.random()<.45?Math.round(R(5,45)*1000):0):2500,+g.lat.toFixed(5),+g.lng.toFixed(5)])}
 /* the names of the roads on a route: [end of the stretch, name, 1 freeway or 2 ferry] */
@@ -2159,7 +2162,7 @@ const icon=(html)=>L.divIcon({html,className:'',iconSize:[0,0]});
 function initMap(){map=L.map('map',{zoomControl:false,attributionControl:true,renderer:L.svg({padding:.6})}).setView([39.5,-98.35],4);
   streetTiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,updateWhenIdle:false,updateInterval:250,attribution:'&copy; OpenStreetMap contributors'});
   satTiles=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,updateWhenIdle:false,updateInterval:250,attribution:'Imagery &copy; Esri'});
-  if(SCENE)try{SCENE.start(map,{pois:()=>S&&S.pois?S.pois.list:null})}catch(e){}
+  if(SCENE)try{SCENE.start(map,{pois:()=>S&&S.pois?S.pois.list:null,cars:parkedCars,placed:()=>setTimeout(()=>{if(S&&S.garage&&!S.trip)drawMap()},0)})}catch(e){}
   setTiles();map.on('dragstart',()=>{if(ui.follow){ui.follow=false;drawBtns()}});
   gridLayer=L.layerGroup().addTo(map);layer=L.layerGroup().addTo(map);tripLayer=L.layerGroup().addTo(map);copLayer=L.layerGroup().addTo(map);map.on('moveend zoomend',drawGrid);
   map.on('zoomend moveend',()=>{if(!glide&&S&&S.garage&&S.pois)drawMap()});
@@ -2212,14 +2215,16 @@ function easeF(L0,now,endF){const w=Math.max(0,Math.min(2500,now-L0.t0,L0.t1-now
 /* how far to sit from the middle of the road, in pixels. Zoomed out, roads are drawn much wider than they are */
 /* on foot you are off the road, about 6.5 meters from the middle, on the side that faces traffic */
 function walkOff(lat,lng){const z=Math.round(map.getZoom());if(z<13)return 0;const real=6.5*Math.pow(2,z)/(156543*Math.max(.05,Math.cos(lat*Math.PI/180)));return Math.max(real,[5,6,9,12,14,17,22][Math.min(6,z-13)])*(LANE&&LANE.left(lat,lng)?1:-1)}
-function laneOff(lat,lng){const z=Math.round(map.getZoom());if(z<13)return 0;const real=1.8*Math.pow(2,z)/(156543*Math.max(.05,Math.cos(lat*Math.PI/180)));return Math.max(real,[2,2.5,3,4,4.5,5,7][Math.min(6,z-13)])*(LANE&&LANE.left(lat,lng)?-1:1)}
+/* cars are drawn a little bigger than life so you can find yours, but two of them still fit side by side on a street */
+const carK=z=>z>=18.5?.78:z>=17.5?.62:z>=16.5?.54:.5;
+function laneOff(lat,lng){const z=Math.round(map.getZoom());if(z<13)return 0;const real=2.1*Math.pow(2,z)/(156543*Math.max(.05,Math.cos(lat*Math.PI/180)));return Math.max(real,[2,2.5,3,4,4.8,5.8,7.6][Math.min(6,z-13)])*(LANE&&LANE.left(lat,lng)?-1:1)}
 /* ---------- other cars ----------
    cf-traffic.js moves them. This puts them on the map, in the right lane, facing the right way. */
 let trafSt={},trafM=[],trafK='';const _cor=new WeakMap();
 function cornersOf(pts){let o=_cor.get(pts);if(o)return o;o=[];const c=cumOf(pts);for(let i=1;i<pts.length-1;i++){const a=atM(pts,c,Math.max(0,c[i]-12)),b=atM(pts,c,Math.min(c[c.length-1],c[i]+12)),d=Math.abs(((bearing([pts[i][1],pts[i][0]],[b[1],b[0]])-bearing([a[1],a[0]],[pts[i][1],pts[i][0]]))%360+540)%360-180);if(d>45&&(!o.length||c[i]-o[o.length-1]>30))o.push(c[i])}_cor.set(pts,o);return o}
 function clearTraffic(){for(const m of trafM)m.remove();trafM=[];trafSt={};trafK=''}
 function drawTraffic(L0,f,now,dt,scale){const z=Math.round(map.getZoom()),tr=S.trip;if(!TRAF||!ART||z<15||tr.mode==='walk'||!L0.sched||L0.pts.length<2){if(trafM.length)clearTraffic();return}
-  const c=cumOf(L0.pts),tot=c[c.length-1],k=tr.mode+L0.t0+'|'+z,sc=z>=18?1:z>=17?.75:z>=16?.6:.5,side=Math.sign(mv.off)*Math.max(Math.abs(mv.off),9*scale+9*sc+1-Math.abs(mv.off));if(trafK!==k){clearTraffic();trafK=k}
+  const c=cumOf(L0.pts),tot=c[c.length-1],k=tr.mode+L0.t0+'|'+z,sc=carK(z)*.94,side=Math.sign(mv.off)*Math.max(Math.abs(mv.off),9*scale+9*sc+1-Math.abs(mv.off));if(trafK!==k){clearTraffic();trafK=k}
   const m=f*tot,mpp=156543*Math.max(.05,Math.cos(L0.pts[0][0]*Math.PI/180))/Math.pow(2,z),sz=map.getSize(),e={tot,m,v:mphNow(tr,now)*MPH,gap:Math.max(8,(24*scale+24*sc+5)*mpp),range:Math.max(150,(Math.hypot(sz.x,sz.y)/2+60)*mpp),corners:cornersOf(L0.pts),oldCars:new Date(now).getFullYear()<1996,
     speed:x=>{const q=clamp(x/tot,0,1),w=30/tot,a=Math.max(0,q-w),b=Math.min(1,q+w),t=schedTime(L0,b)-schedTime(L0,a),r=runAt(L0,q);return clamp(Math.min(t>0?(b-a)*tot/t*1000:99,Math.min(r[1],surfCap(r))*roadSlow(r[1],townAt(L0,q),now,r[2])*MPH),3,45)},
     busy:x=>{const q=clamp(x/tot,0,1);return TRAF.busy(townAt(L0,q),now,runAt(L0,q)[2])},
@@ -2243,8 +2248,8 @@ function moveFrame(now,ts){if(zooming())return;let q=null;const dt=clamp((ts-(mv
     put(vehMarker,p.lat,p.lng);if(!L0.pickup&&meMarker)put(meMarker,p.lat,p.lng);q=p;
     const e=vehMarker._icon&&vehMarker._icon.querySelector('.vrot');
     if(e){const deg=mv.deg||0,z=map.getZoom(),k=tr.mode+z+'|'+Math.round(p.lat*20)+'|'+Math.round(p.lng*20);if(mv.k!==k){mv.k=k;mv.off=(tr.mode==='walk'?walkOff:laneOff)(p.lat,p.lng)}const o=mv.off,g=deg*Math.PI/180;
-      e.style.transform='translate('+(Math.cos(g)*o).toFixed(2)+'px,'+(Math.sin(g)*o).toFixed(2)+'px)'+(e.dataset.turn?' rotate('+deg.toFixed(1)+'deg) scale('+(z>=18?1:z>=17?.9:.8)+')':'')}
-    try{drawTraffic(L0,f,now,dt,map.getZoom()>=18?1:map.getZoom()>=17?.9:.8)}catch(e){clearTraffic()}}
+      e.style.transform='translate('+(Math.cos(g)*o).toFixed(2)+'px,'+(Math.sin(g)*o).toFixed(2)+'px)'+(e.dataset.turn?' rotate('+deg.toFixed(1)+'deg) scale('+carK(z)+')':'')}
+    try{drawTraffic(L0,f,now,dt,carK(map.getZoom()))}catch(e){clearTraffic()}}
   if(q&&ui.follow&&ui.tab==='map')follow(q,dt,ts)}
 /* keep you in the middle of the part of the map the card does not cover */
 function cardPx(){const fl=$('float');return fl.style.display==='none'?0:Math.max(0,$('map').getBoundingClientRect().bottom-fl.getBoundingClientRect().top)}
@@ -2255,6 +2260,8 @@ function follow(q,dt,ts){if(map._panAnim&&map._panAnim._inProgress)return;const 
   /* now and then let the map catch up: the acre grid and the ends of the route line */
   if(mv.px>60||(mv.px>0&&ts-(mv.me||0)>1500)){mv.px=0;mv.me=ts;glide=1;try{map.fire('moveend')}finally{glide=0}}}
 function frame(ts){frameId=0;if(!gliding()||ui.tab!=='map')return;try{moveFrame(NOW(),ts)}catch(e){return}frameId=requestAnimationFrame(frame)}
+/* a sign or a light stands beside the road where you stop, not in the middle of the crossing */
+function signAt(L0,g){if(g._c)return g._c;const p=roadAt(L0.pts,g[0]);let o=[g[3],g[4]];if(p.deg!=null){const a=(p.deg+(LANE&&LANE.left(p.lat,p.lng)?-90:90))*Math.PI/180,k=8/111320;o=[p.lat+Math.cos(a)*k,p.lng+Math.sin(a)*k/Math.max(.05,Math.cos(p.lat*Math.PI/180))]}Object.defineProperty(g,'_c',{value:o});return o}
 function drawMoving(now){if(!map||!S.garage||!S.loc)return;const p=playerPos(now);
   if(!meMarker)meMarker=L.marker([p.me.lat,p.me.lng],{icon:icon('<span class="pin me">🧍</span>'),zIndexOffset:900}).addTo(map).on('click',followOn);
   if(!p.riding)meMarker.setLatLng([p.me.lat,p.me.lng]);meMarker.setOpacity(p.riding||S.race?0:1);
@@ -2263,20 +2270,25 @@ function drawMoving(now){if(!map||!S.garage||!S.loc)return;const p=playerPos(now
   else if(vehMarker){vehMarker.remove();vehMarker=null;mv={};clearTraffic()}
   const near=[],tr=S.trip,st=tr&&tr.mode!=='walk'?tripNow(now):null;
   if(st&&!st.done){const L0=tr.legs[st.leg];if(tr.mode==='drive'&&tr.v2)for(const c of tr.cops){const d=(c.f-st.f)*tr.mi;if(d<0.6&&d>-0.3)near.push([c.lat,c.lng,'<span class="emo">🚓</span>',800])}
-    for(const g of (L0.sigs||[])){const d=(g[0]-st.f)*L0.mi;if(d<0.5&&d>-0.08)near.push([g[3],g[4],'<span class="emo" style="font-size:17px">'+(g[1]==='s'?'🛑':g[2]>0&&g[0]>=st.f-2e-6?'🔴':'🟢')+'</span>',700])}}
+    for(const g of (L0.sigs||[])){const d=(g[0]-st.f)*L0.mi;if(d<0.5&&d>-0.08){const q=signAt(L0,g);near.push([q[0],q[1],'<span class="emo" style="font-size:17px">'+(g[1]==='s'?'🛑':g[2]>0&&g[0]>=st.f-2e-6?'🔴':'🟢')+'</span>',700])}}}
   const ck=JSON.stringify(near);if(ck!==copKey){copKey=ck;copLayer.clearLayers();for(const x of near)L.marker([x[0],x[1]],{icon:icon(x[2]),zIndexOffset:x[3]}).addTo(copLayer)}
   const rc=S.race;if(raceMe&&(!rc||raceMe._rc!==rc.t0)){raceMe.remove();raceOp.remove();raceMe=raceOp=null}
   if(rc&&!raceMe){const o=rc.pts[0];raceOp=L.marker(o,{icon:icon('<span class="pin">'+rc.opp.ic+' '+esc(rc.opp.name)+'</span>'),zIndexOffset:950}).addTo(map);raceMe=L.marker(o,{icon:icon('<span class="pin me">🏁 you</span>'),zIndexOffset:1000}).addTo(map);raceMe._rc=rc.t0;mv={}}
   if(gliding()){mv.card=cardPx();if(!frameId){moveFrame(now,performance.now());if(ui.tab==='map')frameId=requestAnimationFrame(frame)}}
   else if(ui.follow&&ui.tab==='map'){const z=map.getZoom();map.panTo(map.unproject(map.project([p.me.lat,p.me.lng],z).add([0,Math.round(cardPx()/2)]),z),{animate:true,duration:.8})}}
+/* every car standing somewhere: yours and the ones you are going to look at. The close-up map finds each one a real place to park */
+function parkedCars(){if(!S||!S.garage||!ART)return[];const l=[],add=(id,o,p,home,own)=>{if(!o.spec.trl&&p&&p.lat!=null)l.push({id,lat:p.lat,lng:p.lng,home,own,color:ART.paint(o)[1],kind:ART.bodyOf(o.spec),bike:isBike(o)?1:0})};
+  for(const c of S.cars){if(S.trip&&S.trip.carId===c.id&&S.trip.mode==='drive'||c.onTrl)continue;if(c.at==='garage'&&!c.inside)add('c'+c.id,c,S.props.find(p=>p.id===c.prop),1,1);else if(c.at==='seller'||c.at==='road')add('c'+c.id,c,c.loc,0,1)}
+  for(const x of S.listings)if(x.addr&&x.meet&&!x.deliv)add('l'+x.id,x,x.meet,1,0);return l}
+const parkedAt=(id,p)=>{const w=SCENE&&SCENE.where?SCENE.where(id):null;return w||[p.lat,p.lng]},parkUp=id=>SCENE&&SCENE.where&&SCENE.where(id)?' style="position:relative;top:-'+(map.getZoom()>18?34:24)+'px"':'';
 function drawMap(){if(!map||!S.garage)return;layer.clearLayers();tripLayer.clearLayers();
   for(const pp of S.props){if(pp.s!=null)L.rectangle([[pp.s,pp.w],[pp.n,pp.e]],{color:'#5fd38d',weight:2,fillOpacity:.25,interactive:false}).addTo(layer);L.marker([pp.lat,pp.lng],{icon:icon('<span class="emo">'+BUILD[pp.type].ic+'</span>')}).addTo(layer).on('click',()=>G.tab('garage'))}
   try{drawStaff()}catch(e){}
   if(S.pois&&map.getZoom()>=12){const ctr=map.getCenter(),cc={lat:ctr.lat,lng:ctr.lng};S.pois.list.filter(q=>q.k==='fuel'||q.k==='parts'||q.k==='dealer').map(q=>({q,d:hav(cc,q)})).sort((a,b)=>a.d-b.d).slice(0,60).forEach(x=>L.marker([x.q.lat,x.q.lng],{icon:icon('<span class="emo" style="font-size:18px">'+(x.q.k==='fuel'?'⛽':x.q.k==='parts'?'🔩':'🚘')+'</span>')}).addTo(layer).on('click',()=>{if(S.trip||S.shift||S.race)return;ui.pt={lat:x.q.lat,lng:x.q.lng,label:x.q.n,k:x.q.k,h:x.q.h};render()}))}
   if(S.shift&&S.shift.job){const jb=S.shift.job;L.marker([jb.pick.lat,jb.pick.lng],{icon:icon('<span class="pin">📦 '+esc(jb.pick.label)+'</span>')}).addTo(layer);L.marker([jb.drop.lat,jb.drop.lng],{icon:icon('<span class="pin car">🏁 '+esc(jb.drop.label)+'</span>')}).addTo(layer)}
   if(ui.pt&&!S.trip){const c=cellOf(ui.pt.lat,ui.pt.lng);L.rectangle([[c.s,c.w],[c.n,c.e]],{color:'#ffb347',weight:2,fillOpacity:.15,interactive:false}).addTo(layer)}
-  for(const l of S.listings)if(l.addr&&l.meet&&!l.deliv)L.marker([l.meet.lat,l.meet.lng],{icon:icon('<span class="pin">📍 '+esc(l.seller.name)+'</span>')}).addTo(layer).on('click',()=>G.open(l.id));
-  for(const c of S.cars)if((c.at==='seller'||c.at==='road')&&!(S.trip&&S.trip.carId===c.id&&S.trip.mode==='drive'))L.marker([c.loc.lat,c.loc.lng],{icon:icon('<span class="pin car">'+(ART?ART.side(c,34,ownLook(c)):carIcon(c.spec))+' yours</span>')}).addTo(layer).on('click',()=>G.tab('garage'));
+  for(const l of S.listings)if(l.addr&&l.meet&&!l.deliv)L.marker(parkedAt('l'+l.id,l.meet),{icon:icon('<span class="pin"'+parkUp('l'+l.id)+'>📍 '+esc(l.seller.name)+'</span>')}).addTo(layer).on('click',()=>G.open(l.id));
+  for(const c of S.cars)if((c.at==='seller'||c.at==='road')&&!(S.trip&&S.trip.carId===c.id&&S.trip.mode==='drive'))L.marker(parkedAt('c'+c.id,c.loc),{icon:icon('<span class="pin car"'+parkUp('c'+c.id)+'>'+(ART?ART.side(c,34,ownLook(c)):carIcon(c.spec))+' yours</span>')}).addTo(layer).on('click',()=>G.tab('garage'));
   if(ui.pt&&!S.trip)L.marker([ui.pt.lat,ui.pt.lng],{icon:icon('<span class="emo">📌</span>')}).addTo(layer);
   if(S.race){L.polyline(S.race.pts,{color:'#ffb347',weight:4,opacity:.85}).addTo(tripLayer);L.marker([S.race.fin.lat,S.race.fin.lng],{icon:icon('<span class="pin car">🏁 '+esc(S.race.fin.label)+'</span>')}).addTo(layer)}
   else{const nw=NOW();meetsTonight(nw).forEach(m=>{if(nw>=m.open-6*HOUR&&nw<m.close)L.marker([m.lat,m.lng],{icon:icon('<span class="pin">🏁 Meet '+(nw<m.open?'tonight':'now')+'</span>')}).addTo(layer).on('click',()=>G.meet(m.i))})}
@@ -2333,8 +2345,11 @@ function vThread(l){let h='<h3>Messages</h3><div class="card">';if(!l.msgs.lengt
 function healthLines(o,n){let h='';const est=hpEstimate(o,n),ce=capEstimate(o);if(PART&&!o.spec.trl){const a=bandName(bandOf(est.exact!=null?est.exact:est.lo)),b=bandName(bandOf(est.exact!=null?est.exact:est.hi));return'<li>From what you can tell, it is in <b>'+a+(a!==b?'</b> to <b>'+b:'')+'</b> shape overall.</li>'+(ce?'<li>With work it could get back to <b>'+bandName(bandOf(ce.exact!=null?ce.exact:(ce.lo+ce.hi)/2))+'</b> shape.</li>':'')}
   h+='<li>From what you can tell, its health is '+hpText(est)+'.</li>';
   h+='<li>'+(ce?'With work it could be brought back to '+(ce.exact!=null?'about <b>'+ce.exact+'</b>':'somewhere between <b>'+ce.lo+'</b> and <b>'+ce.hi+'</b>')+'.':'<span class="dim">You cannot tell yet how far it could be brought back. The miles and the year are your best clue.</span>')+'</li>';return h}
+/* what the photos in an ad show. The seller will not point it out for you */
+function adSee(l){if(!EYE||l.spec.trl)return'';const e=EYE.ex(l);if(!e)return'';const o=[];if(e.smash)o.push('a smashed front end');if(e.frame)o.push('doors that do not line up');if(e.rust>.22)o.push(e.rust>.6?'heavy rust':'rust along the bottom');if(e.dent>.5)o.push('dents');if(e.fade>.5)o.push('peeling paint');if(e.crack)o.push('a cracked windshield');if(e.lamp)o.push('a broken light');if(e.exh)o.push(l.spec.bike?'a rusty exhaust':'the exhaust hanging down');
+  return o.length?'In the photos you see '+(o.length>1?o.slice(0,-1).join(', ')+' and '+o[o.length-1]:o[0])+'. ':'Nothing bad shows in the photos. '}
 function vListing(l){const delivered=!!(l.deliv&&l.deliv.paid&&atHome());const here=delivered||(!S.trip&&S.loc.place==='listing'&&S.loc.id===l.id);const heading=S.trip&&S.trip.destKind==='listing'&&S.trip.destId===l.id;
-  let h='<button class="b g" onclick="G.back()">‹ Back to listings</button><button class="b g" onclick="G.star('+l.id+')">'+(l.star?'★ Saved':'☆ Save')+'</button><h2>'+esc(carName(l.spec))+'</h2><div class="card"><div style="padding:0 0 8px">'+carHero(l,adLook(l),here?S.loc:null)+(ART?'<div class="dim" style="margin-top:4px">'+(l.spec.trl?'':ART.paint(l)[0]+'. ')+(l.did&&l.did.look?'Drawn the way it looks from the outside.':here?'Walk around it to see what shape it is in.':'Drawn from the ad. You cannot see what shape it is in until you go look.')+'</div>':'')+'</div><div class="row"><span class="price" style="font-size:20px">'+fmt(l.ask)+'</span><span class="dim">listed '+ago(l.t)+'</span></div><div class="dim">About '+fmt(buyTotal(l.ask))+' with '+(licOK()?'':'sales tax and ')+'title at this price</div>'+(()=>{const K=k=>here||kn(l,k),nl='<span class="dim">not listed</span>';if(here&&l.know){l.know.mi=l.know.spec=l.know.runs=l.know.title=l.know.mods=1}return(l.spec.trl?'':'<div>'+(K('mi')?num(l.miles)+' miles':'Miles: '+nl)+'</div>')+'<div class="dim">'+(K('spec')?esc(specLine(l.spec)):'Engine and transmission: not listed')+'</div><div class="dim">'+esc(l.spec.cls)+' · '+(K('title')?TITLES[l.title].n:'title not mentioned')+'</div>'+(K('mods')?(hasMods(l)?'<div><b>Upgrades:</b> '+esc(modLine(l))+'</div>':''):'<div class="dim">Upgrades: not listed</div>')+(l.spec.trl||!K('spec')||!K('mods')?'':'<div class="dim">'+statLine(l)+'</div>')+(K('mi')&&K('spec')&&K('runs')&&K('title')&&K('mods')?'':'<div class="dim" style="margin-top:4px">The ad leaves things out. Message the seller to ask, or go see it.</div>')})()+'<div class="say">'+esc(l.desc)+'</div><div class="dim">Seller: '+esc(l.seller.name)+' · '+esc(l.town||'rural area')+' · about '+num(approxMi(l))+' mi from your garage</div></div>';
+  let h='<button class="b g" onclick="G.back()">‹ Back to listings</button><button class="b g" onclick="G.star('+l.id+')">'+(l.star?'★ Saved':'☆ Save')+'</button><h2>'+esc(carName(l.spec))+'</h2><div class="card"><div style="padding:0 0 8px">'+carHero(l,adLook(l),here?S.loc:null)+(ART?'<div class="dim" style="margin-top:4px">'+(l.spec.trl?'':ART.paint(l)[0]+'. ')+(l.did&&l.did.look?'Drawn the way it looks from the outside.':netEra()?adSee(l)+(here?'Walk around it to look closer.':'Photos show the outside only. Ask, then go look.'):here?'Walk around it to see what shape it is in.':'Drawn from the newspaper ad. There are no photos, so you cannot see what shape it is in until you go look.')+'</div>':'')+'</div><div class="row"><span class="price" style="font-size:20px">'+fmt(l.ask)+'</span><span class="dim">listed '+ago(l.t)+'</span></div><div class="dim">About '+fmt(buyTotal(l.ask))+' with '+(licOK()?'':'sales tax and ')+'title at this price</div>'+(()=>{const K=k=>here||kn(l,k),nl='<span class="dim">not listed</span>';if(here&&l.know){l.know.mi=l.know.spec=l.know.runs=l.know.title=l.know.mods=1}return(l.spec.trl?'':'<div>'+(K('mi')?num(l.miles)+' miles':'Miles: '+nl)+'</div>')+'<div class="dim">'+(K('spec')?esc(specLine(l.spec)):'Engine and transmission: not listed')+'</div><div class="dim">'+esc(l.spec.cls)+' · '+(K('title')?TITLES[l.title].n:'title not mentioned')+'</div>'+(K('mods')?(hasMods(l)?'<div><b>Upgrades:</b> '+esc(modLine(l))+'</div>':''):'<div class="dim">Upgrades: not listed</div>')+(l.spec.trl||!K('spec')||!K('mods')?'':'<div class="dim">'+statLine(l)+'</div>')+(K('mi')&&K('spec')&&K('runs')&&K('title')&&K('mods')?'':'<div class="dim" style="margin-top:4px">The ad leaves things out. Message the seller to ask, or go see it.</div>')})()+'<div class="say">'+esc(l.desc)+'</div><div class="dim">Seller: '+esc(l.seller.name)+' · '+esc(l.town||'rural area')+' · about '+num(approxMi(l))+' mi from your garage</div></div>';
   if(heading)return h+'<div class="card">You are on your way here.</div>'+vThread(l);
   if(BIKE)h+=BIKE.lotHtml(l);if(REAL)h+=REAL.lotHtml(l);
   if(!here){h+=vThread(l);const d=l.deliv;
