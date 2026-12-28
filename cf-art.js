@@ -80,6 +80,9 @@ function wearG(e,g,S,c,seed,roofY){const r=rng(seed),[x0,x1]=S.x,R=S.r,n1=q=>q.t
   const nd=Math.round(e.dent*4);for(let i=0;i<nd;i++){const x=[70,44,14,104][i]+r()*8-4,y=26+r()*4,w=2.6+r()*3.4;b+='<ellipse cx="'+n1(x+w*.12)+'" cy="'+n1(y+w*.2)+'" rx="'+n1(w*1.25)+'" ry="'+n1(w*.8)+'" fill="url(#cfdl)"/><ellipse cx="'+n1(x)+'" cy="'+n1(y)+'" rx="'+n1(w*1.15)+'" ry="'+n1(w*.68)+'" fill="url(#cfdd)"/><path d="M'+n1(x-w*.5)+' '+n1(y+w*.1)+'l'+n1(w*.8)+' '+n1(-w*.22)+'" stroke="#000" stroke-width=".3" opacity=".45"/>'}
   const nm=e.dent>.05?2+Math.round(e.dent*3):0;for(let i=0;i<nm;i++){const x=18+r()*76,y=23+r()*9,l=3+r()*8;b+='<path d="M'+n1(x)+' '+n1(y)+'l'+n1(l)+' '+n1(r()*1.6-.8)+'" stroke="'+(parseInt(c.substr(1,2),16)<136?'#c9ced4':'#4b4f55')+'" stroke-width=".35" opacity=".8"/>'}
   return[a,b]}
+/* road dirt: heavy at the bottom, thin toward the roof, thrown up behind the wheels. Road salt dries white */
+function mud(e,n,seed,lite){const k=Math.min(1,e.dirt),f=e.salt>.35?'#c9ccca':'#7d6a4b',r=rng(seed*.7+.1);let s='<linearGradient id="cfm'+n+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+f+'" stop-opacity="'+(k*.18).toFixed(2)+'"/><stop offset=".55" stop-color="'+f+'" stop-opacity="'+(k*.42).toFixed(2)+'"/><stop offset="1" stop-color="'+f+'" stop-opacity="'+(k*.92).toFixed(2)+'"/></linearGradient><rect y="4" width="120" height="37" fill="url(#cfm'+n+')"/>';
+  if(!lite)for(let i=0;i<k*46;i++)s+='<circle cx="'+(6+r()*108).toFixed(1)+'" cy="'+(37-Math.pow(r(),2)*20).toFixed(1)+'" r="'+(.25+r()*.75*k).toFixed(2)+'" fill="'+f+'" opacity="'+(.4+r()*.45).toFixed(2)+'"/>';return s}
 /* one car as drawing parts on a 120 by 48 field. o: a car, an ad or a spec. opt.ex: what you can see of the outside; opt.v: a health number
    to draw from when there is no ex. Both left out when you have not seen the car. opt.low: lowered by handling parts. opt.lite: small picture */
 function carG(o,opt){opt=opt||{};const s=o.spec||o,t=bodyOf(s),e=opt.ex||exFrom(opt.v)||{rust:0,dent:0,fade:0},lite=opt.lite;defs();
@@ -99,7 +102,7 @@ function carG(o,opt){opt=opt||{};const s=o.spec||o,t=bodyOf(s),e=opt.ex||exFrom(
      :'<path d="M'+n1(x1+R+1.4)+' '+n1(fy+5.6)+'Q112 '+n1(fy+5.2)+' 119 '+n1(fy+6.4)+'M'+n1(x0-R-1.4)+' '+n1(ty+6.6)+'H0" stroke="'+line+'" stroke-width=".4" fill="none"/><path d="M109.6 '+n1(fy+9)+'L119 '+n1(fy+8)+'V'+n1(fy+11.6)+'H111.4Z" fill="#08090b" opacity=".9"/>')
    +'<path d="M0 '+(old?35.6:clad?34.4:36)+'H120V41H0Z" fill="#0f1113" opacity="'+(clad?1:.82)+'"/>'
    +(B.bed?'<path d="M0 '+(t==='pickup'?(old?18.2:17):old?20:18.6)+'H'+(t==='pickup'?41:50)+'" stroke="#000" stroke-width=".9" opacity=".55"/><path d="M0 '+(t==='pickup'?(old?19.1:17.9):old?20.9:19.5)+'H'+(t==='pickup'?41:50)+'" stroke="#fff" stroke-width=".35" opacity=".5"/>':'')
-   +W[1]+(clad?lip('#101214',2.6,1.4):lip(dkc?'#4a4f57':'#ffffff',.55,1.75).replace(/\/>/g,' opacity=".5"/>'))+arch+'</g>';
+   +W[1]+(e.dirt>.1?mud(e,n,seed,lite):'')+(clad?lip('#101214',2.6,1.4):lip(dkc?'#4a4f57':'#ffffff',.55,1.75).replace(/\/>/g,' opacity=".5"/>'))+arch+'</g>';
   /* panel gaps: a dark line with a thin light edge */
   b+='<path d="'+g.d+'" stroke="#fff" stroke-width=".35" fill="none" opacity=".3" transform="translate(.45 0)"/><path d="'+g.d+'" stroke="'+line+'" stroke-width=".5" fill="none"/>';
   if(!lite&&!['van','pvan'].includes(t))b+='<rect x="'+n1(x0-2.4)+'" y="'+n1(hy-1.3)+'" width="4" height="3.1" rx=".7" fill="none" stroke="'+line+'" stroke-width=".35"/>';
