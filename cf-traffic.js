@@ -26,7 +26,7 @@ function step(s,e,dt){dt=Math.max(0,Math.min(.25,dt));if(!s.cars||s.gap!==e.gap|
   const mine=s.cars.filter(c=>!c.lane&&!c.out).sort((a,b)=>a.m-b.m);let p={m:e.m,v:e.v};
   for(const c of mine.filter(c=>c.m>=e.m)){c.v=Math.max(c.v,p.v-(c.m-p.m-e.gap)/1.2);c.m=Math.max(c.m+c.v*dt,p.m+e.gap*.85);p=c}
   p={m:e.m,v:e.v};for(const c of mine.filter(c=>c.m<e.m).reverse()){c.v=Math.max(0,Math.min(c.v,p.v+(p.m-c.m-e.gap)/1.2));c.m=Math.min(c.m+c.v*dt,p.m-e.gap*.85);p=c}
-  for(const d of[1,-1]){const l=s.cars.filter(c=>c.lane&&!c.out&&c.dir===d).sort((a,b)=>(b.m-a.m)*d);p=null;for(const c of l){if(p)c.v=Math.max(0,Math.min(c.v,p.v+((p.m-c.m)*d-e.gap)/1.2));c.m+=c.v*dt*d;p=c}}
+  for(const d of[1,-1]){const l=s.cars.filter(c=>c.lane&&!c.out&&c.dir===d).sort((a,b)=>(b.m-a.m)*d);p=null;for(const c of l){if(e.red&&d<0&&c.m>=e.red){const q=c.m-e.red;c.v=Math.min(c.v,Math.sqrt(6*Math.max(0,q-.5)));if(q<.8)c.v=0}if(p)c.v=Math.max(0,Math.min(c.v,p.v+((p.m-c.m)*d-e.gap)/1.2));c.m+=c.v*dt*d;p=c}}
   for(const c of s.cars){if(c.out)c.m+=c.v*dt*c.dir;const was=c.was==null?c.m:c.was;c.was=c.m;
     /* at a corner about half of them go another way. You only see the road you are on, so they fade out */
     if(!c.out&&(c.m<25||c.m>e.tot-25||laneDir(e,c.m,c.lane)!==c.dir||(e.corners.some(k=>(was-k)*(c.m-k)<0)&&Math.random()<.55)))c.out=1;

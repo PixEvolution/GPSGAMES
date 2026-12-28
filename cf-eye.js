@@ -26,7 +26,7 @@ const EMPTY={x:0,lv:0,sg:{}},ey=()=>S.ey||EMPTY,lvAt=x=>{let l=0;while(l<MAX&&x>
 /* fixing cars trains the eye as well, about half as fast */
 const lv=()=>Math.max(ey().lv,Math.floor((S.skill||0)/2)),knows=id=>!!(ey().sg[id]||(S.lrn||{})[id]);
 /* on your own car you have all the time in the world and the repair book next to you */
-const lvFor=o=>o&&o.at!=null?Math.min(MAX,lv()+2):lv();
+const lvFor=o=>o&&o.at!=null?Math.min(MAX,lv()+2):Math.min(MAX,lv()+(o&&o.tx?1:0));
 const sees=(o,id,k,l)=>{if(o.ppi)return true;const n=(NEED[k]||{})[id];return n==null?F[id].by===k&&l>=6||k==='look'&&id!=='clutch'&&l>=6:l>=n||knows(id)&&l>=n-3};
 function gain(n,quiet){if(!S.ey)migrate();const e=ey();if(e.lv>=MAX)return;e.x+=n;const l=lvAt(e.x);if(l>e.lv){e.lv=l;if(!quiet)log('👁 You are getting better at checking cars: level '+l+'. '+news(l))}}
 const NEWS={1:'You know how to lift a hood now: the dipstick, the battery, the coolant.',2:'You can tell a tired belt, a leaking hose and a slipping clutch.',3:'You get down and look underneath now, and you can guess what a noise means.',4:'Brake lines, struts and driveshafts make sense to you now.',5:'You can tell which seal an oil leak comes from.',6:'You hardly miss a sign anymore.'};
