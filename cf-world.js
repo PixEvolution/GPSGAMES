@@ -8,7 +8,7 @@
 (function(){
 const CFW_KEY='';
 const HOUR=3600000,DAY=86400000,BLOCK=5,FC_BACK=60,FC_AHEAD=6;
-const real=()=>Date.now();
+const real=()=>Date.now();/* the game clock shows the time of day where you live. The sun and the weather need the time of the world */const TZ=()=>window.CFLAND?CFLAND.tz():0;
 const cache={};let busy=false,failT=0,order=[];
 const cell=x=>Math.round(x*4)/4;
 /* which real day to read for a moment on the game clock */
@@ -37,17 +37,17 @@ function classify(h,i){const v=(k,n)=>{const a=h[k];return a&&a[n]!=null?a[n]:0}
   else if(wetBefore>=.2)k='wet';
   return{k,temp:Math.round(T),wind:Math.round(v('wind_speed_10m',i)),gust:Math.round(v('wind_gusts_10m',i)),storm:code>=95?1:0,snowIn:+(v('snow_depth',i)*39.37).toFixed(1)}}
 /* the weather at a moment and place, or null when it has not been looked up yet */
-function at(t,lat,lng){const s=source(t),c=cache[keyOf(lat,lng,blockOf(s.t))];if(!c||!c.h)return null;const tm=c.h.time,i=Math.floor((s.t/1000-tm[0])/3600);if(!(i>=0&&i<tm.length)||!c.h.temperature_2m||c.h.temperature_2m[i]==null)return null;
+function at(t,lat,lng){t-=TZ();const s=source(t),c=cache[keyOf(lat,lng,blockOf(s.t))];if(!c||!c.h)return null;const tm=c.h.time,i=Math.floor((s.t/1000-tm[0])/3600);if(!(i>=0&&i<tm.length)||!c.h.temperature_2m||c.h.temperature_2m[i]==null)return null;
   if(!c.r[i]){c.r[i]=classify(c.h,i);c.r[i].src=s.kind}return c.r[i]}
 /* look up the weather around now if we do not have it. One request at a time. */
-async function ensure(t,lat,lng){const s=source(t),key=keyOf(lat,lng,blockOf(s.t)),c=cache[key];
+async function ensure(t,lat,lng){t-=TZ();const s=source(t),key=keyOf(lat,lng,blockOf(s.t)),c=cache[key];
   if(c&&(s.api==='archive'||real()-c.got<HOUR))return false;if(busy||real()-failT<2*60000)return false;busy=true;
   const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),15000);
   try{const r=await fetch(urlFor(lat,lng,s),{signal:ctl.signal});if(!r.ok)throw 0;const j=await r.json();if(!j.hourly||!j.hourly.time||!j.hourly.time.length)throw 0;
     if(!cache[key])order.push(key);cache[key]={h:j.hourly,got:real(),r:{}};while(order.length>16)delete cache[order.shift()];return true}
   catch(e){failT=real();return false}finally{clearTimeout(tm);busy=false}}
 /* how high the sun is, in degrees, worked out from the date and place. Below zero it has set. */
-function sun(t,lat,lng){const q=Math.PI/180,d=t/DAY-10957.5,g=(357.529+.98560028*d)*q,l=(280.459+.98564736*d+1.915*Math.sin(g)+.02*Math.sin(2*g))*q,e=(23.439-3.6e-7*d)*q,
+function sun(t,lat,lng){t-=TZ();const q=Math.PI/180,d=t/DAY-10957.5,g=(357.529+.98560028*d)*q,l=(280.459+.98564736*d+1.915*Math.sin(g)+.02*Math.sin(2*g))*q,e=(23.439-3.6e-7*d)*q,
   dec=Math.asin(Math.sin(e)*Math.sin(l)),ra=Math.atan2(Math.cos(e)*Math.sin(l),Math.cos(l)),st=(18.697374558+24.06570982441908*d)*15*q+lng*q;
   return Math.asin(Math.sin(lat*q)*Math.sin(dec)+Math.cos(lat*q)*Math.cos(dec)*Math.cos(st-ra))/q}
 

@@ -60,17 +60,18 @@ function draw(c,o){const s=c.spec,k=look(s,o.night),id='ds'+(++uid),top=topOf(s)
   b+=face(296,78,42);const sm=(cy,a,z,t,hot)=>'<path d="'+arc(296,cy,27,-52,52)+'" stroke="'+k.num+'" stroke-width=".8" fill="none" opacity=".8"/>'+(hot?'<path d="'+arc(296,cy,27,smallA(.88),52)+'" stroke="#e0382c" stroke-width="2.600" fill="none"/>':'<path d="'+arc(296,cy,27,-52,smallA(.11))+'" stroke="#e0382c" stroke-width="2.600" fill="none"/>')+[0,.25,.5,.75,1].map(q=>tick(296,cy,28,smallA(q),q%.5?3:5,1)).join('')+num(296,cy,20,-60,a,7)+num(296,cy,20,60,z,7)+t;
   b+=sm(74,'E','F','<g transform="translate(296 57) scale(.55)" fill="'+k.num+'" stroke="'+k.num+'">'+IC.fuel+'</g>',0)+nd(296,74,23,smallA(o.fuel==null?0:o.fuel),'nf',1.1)+sm(112,'C','H','<g transform="translate(296 96) scale(.55)" fill="'+k.num+'" stroke="'+k.num+'">'+IC.temp+'</g>',1)+nd(296,112,23,smallA(heat(o.T==null?60:o.T)),'nh',1.1);
   /* speedometer */
-  b+=face(180,72,58);for(let i=0;i<=top;i+=top===85?5:10)b+=tick(180,72,56,speedA(s,i),i%step?4:7,i%step?.8:1.5);for(let i=0;i<=top;i+=step)b+=num(180,72,42,speedA(s,i),i,8.5);
-  if(top===85)b+=tick(180,72,56,speedA(s,55),7,2.200,'#ff7d2a');
-  if(k.mod)b+='<text class="dv" x="180" y="66" font-size="17" font-weight="700" text-anchor="middle" fill="'+k.num+'">'+Math.round(o.v||0)+'</text>';b+='<text x="180" y="'+(k.mod?74:60)+'" font-size="5.500" text-anchor="middle" fill="'+k.num+'" opacity=".75">mph</text>';
+  b+=face(180,72,58);{const km=KM()?1.60934:1,T2=top*km,st=km>1?T2>170?40:20:step,sm=km>1?st/2:top===85?5:10;for(let i=0;i<=T2+.01;i+=sm)b+=tick(180,72,56,speedA(s,i/km),i%st?4:7,i%st?.8:1.5);for(let i=0;i<=T2+.01;i+=st)b+=num(180,72,42,speedA(s,i/km),i,8.5)}
+  if(top===85&&!KM())b+=tick(180,72,56,speedA(s,55),7,2.200,'#ff7d2a');
+  if(k.mod)b+='<text class="dv" x="180" y="66" font-size="17" font-weight="700" text-anchor="middle" fill="'+k.num+'">'+SPD(o.v||0)+'</text>';b+='<text x="180" y="'+(k.mod?74:60)+'" font-size="5.500" text-anchor="middle" fill="'+k.num+'" opacity=".75">'+(KM()?'km/h':'mph')+'</text>';
   b+='<text class="dg" x="180" y="97" font-size="10" font-weight="700" text-anchor="middle" fill="'+k.num+'">'+(o.gear||'P')+'</text>';
   b+='<rect x="156" y="101" width="48" height="11" rx="1.500" fill="#000" stroke="#333" stroke-width=".6"/><text class="do" x="180" y="109.500" font-size="8.500" font-family="ui-monospace,Menlo,monospace" text-anchor="middle" fill="'+(s.y<2000?'#f0f0ea':k.num)+'">'+odo(o.odo)+'</text>'+nd(180,72,k.mod?0:49,speedA(s,o.v||0),'ns',1.700);
   if(k.mod)b=b.replace(/<g class="nd ns"[^>]*>.*?<\/g><circle[^>]*>$/,'<g class="nd ns" style="transform-origin:180px 72px;transform:rotate('+speedA(s,o.v||0).toFixed(1)+'deg)"><path d="M178.400 41L179.400 18h1.200L181.600 41z" fill="'+k.nd+'"/></g>');
   b+='<circle cx="64" cy="78" r="42" fill="url(#'+id+')"/><circle cx="296" cy="78" r="42" fill="url(#'+id+')"/><circle cx="180" cy="72" r="58" fill="url(#'+id+')"/>';
   /* the row of lights */
   const l=ORD.filter(q=>s.y>=from(s,q)),w=22;b+='<g>'+l.map((q,i)=>lamp(q,(o.on||{})[q],180+(i-(l.length-1)/2)*w,142,.92)).join('')+'</g>';return b+'</svg>'}
-const odo=m=>String(Math.floor(Math.max(0,m||0))).padStart(6,'0');
-function set(el,c,o){const s=c.spec,r=(q,a)=>{const e=el.querySelector(q);if(e)e.style.transform='rotate('+a.toFixed(1)+'deg)'},t=(q,x)=>{const e=el.querySelector(q);if(e&&e.textContent!==String(x))e.textContent=x};r('.ns',speedA(s,o.v||0));r('.nt',tachA(s,o.rpm||0));r('.nf',smallA(o.fuel||0));r('.nh',smallA(heat(o.T)));t('.dv',Math.round(o.v||0));t('.dg',o.gear);t('.do',odo(o.odo));el.querySelectorAll('.lp').forEach(e=>{const v=String((o.on||{})[e.dataset.k]||0);if(e.dataset.on!==v)e.dataset.on=v})}
+const KM=()=>!!window.CFLAND&&CFLAND.metric(),SPD=v=>window.CFLAND?CFLAND.sp(v):Math.round(v);
+const odo=m=>String(Math.floor(Math.max(0,m||0)*(KM()?1.60934:1))).padStart(6,'0');
+function set(el,c,o){const s=c.spec,r=(q,a)=>{const e=el.querySelector(q);if(e)e.style.transform='rotate('+a.toFixed(1)+'deg)'},t=(q,x)=>{const e=el.querySelector(q);if(e&&e.textContent!==String(x))e.textContent=x};r('.ns',speedA(s,o.v||0));r('.nt',tachA(s,o.rpm||0));r('.nf',smallA(o.fuel||0));r('.nh',smallA(heat(o.T)));t('.dv',SPD(o.v||0));t('.dg',o.gear);t('.do',odo(o.odo));el.querySelectorAll('.lp').forEach(e=>{const v=String((o.on||{})[e.dataset.k]||0);if(e.dataset.on!==v)e.dataset.on=v})}
 /* the same shift points the engine sound uses */
 const GEAR=[14,27,42,58,200];
 function rev(s,v,cold){const bk=s.bike?redOf(s)/6500:1;if(v<1)return[(cold?1250:s.fuel==='D'?700:760)*(s.bike?1.5:1),0];const k=Math.max(0,GEAR.findIndex(x=>v<x)),lo=k?GEAR[k-1]:0;return[(k===4?1500+v*11:1300+(v-lo)/(GEAR[k]-lo)*1500)*(s.fuel==='D'?.8:1)*bk,k+1]}
