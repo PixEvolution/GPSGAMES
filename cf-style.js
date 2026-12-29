@@ -4,7 +4,7 @@
 (function(){
 const hs=(a,b)=>{let h=Math.imul(a|0,374761393)^Math.imul(b|0,668265263);h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)>>>0)/4294967296},cv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 let cur='hd',ORG=null,DET=null;
-const want=()=>{const k=window.CFUI?CFUI.get('look'):'hd';return k==='ps1'||k==='hd'?k:'ps2'};
+const want=()=>{const k=window.CFUI?CFUI.get('look'):'ps1';return k==='ps2'||k==='hd'?k:'ps1'};
 /* called once when the 3D view starts, before anything is painted */
 function init(T,R){cur=want();DET=null;const C=T.ShaderChunk;if(!ORG)ORG={project_vertex:C.project_vertex,dithering_fragment:C.dithering_fragment};Object.assign(C,ORG);if(cur==='hd')return;
   /* corners land on whole dots. What is right in front of your eyes stays put, or the dash would shake */
@@ -35,6 +35,6 @@ function sheet(T){if(DET)return DET;const N=128,d=new Uint8Array(N*N*4),nz=(x,y,
 function skin(T,m,how,scale){if(cur==='hd'||!m)return m;const old=m.onBeforeCompile,ok=m.customProgramCacheKey,U={value:sheet(T)},K=how||0;m.onBeforeCompile=function(s,r){if(old)old.call(this,s,r);s.uniforms.lkD=U;s.vertexShader='varying vec3 lkP,lkN;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlkP=position;lkN=normal;');
     s.fragmentShader='uniform sampler2D lkD;varying vec3 lkP,lkN;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n{vec3 an=abs(lkN);vec2 q=an.y>max(an.x,an.z)?lkP.zx:an.x>an.z?lkP.zy:lkP.xy;vec4 a=texture2D(lkD,q*'+(scale||.62).toFixed(3)+'),b=texture2D(lkD,q*'+((scale||.62)*.21).toFixed(3)+'+.3);vec3 c=diffuseColor.rgb;'+(K===1?'float t=mix(.5,a.b*.6+b.b*.4,.35);':K===2?'float t=mix(.5,a.a,.55);':'float mx=max(c.r,max(c.g,c.b)),sa=(mx-min(c.r,min(c.g,c.b)))/(mx+.001),wd=smoothstep(.28,.5,sa)*step(c.g,c.r)*step(c.b,c.g)*(1.-smoothstep(.45,.7,mx))*smoothstep(.25,.4,c.g/(c.r+.001));float t=mix(mix(a.r*.6+b.r*.4,a.b*.6+b.b*.4,smoothstep(.08,.35,sa)),a.g*.75+b.g*.25,wd);')+'diffuseColor.rgb*=.42+1.16*t;}')};m.customProgramCacheKey=function(){return'lk'+cur+K+(scale||'')+(ok?ok.call(this):'')};return m}
 /* a chain-link fence is a picture with holes in it */
-function link(T,canvas){const t=new T.CanvasTexture(canvas(64,64,x=>{x.clearRect(0,0,64,64);x.lineWidth=5;for(const[c,o]of[['#59615e',1.5],['#a9b3b0',0]]){x.strokeStyle=c;x.beginPath();for(const s of[-64,0,64]){x.moveTo(s+o,-1+o);x.lineTo(s+66+o,65+o);x.moveTo(s+66+o,-1+o);x.lineTo(s+o,65+o)}x.stroke();x.lineWidth=3.4}}));t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;return filt(T,t)}
+function link(T,canvas){const t=new T.CanvasTexture(canvas(64,64,x=>{x.clearRect(0,0,64,64);x.lineWidth=3.4;for(const[c,o]of[['#59615e',1.5],['#a9b3b0',0]]){x.strokeStyle=c;x.beginPath();for(const s of[-64,0,64]){x.moveTo(s+o,-1+o);x.lineTo(s+66+o,65+o);x.moveTo(s+66+o,-1+o);x.lineTo(s+o,65+o)}x.stroke();x.lineWidth=2.2}}));t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;return filt(T,t)}
 window.CFSTYLE={init,ratio,filt,shrink,age,skin,link,get:()=>cur,want}
 })();
