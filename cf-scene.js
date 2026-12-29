@@ -309,10 +309,19 @@ const KC={food:'#c2571a',store:'#2563a8',trade:'#7a5a12',repair:'#46515c',bar:'#
 function over(c,d,v,z,px,pois){const M=d.M,x=c.getContext('2d'),near16=z>16;
   if(E.dark){const late=E.hour>=23||E.hour<5,on=late?.07:E.hour>=21?.32:.5;if(near16)for(const f of d.build){if(f.p.tw||f.p.k==='small'||!hit(f.B,v,20))continue;const p=f.p.k==='biz'?(late?.12:.34):f.p.k==='ware'?.05:on;panes(f,M,(a,b,w,h,r,n)=>{const q=hash(f.i,n);if(q>p)return;x.fillStyle=q<p*.75?'rgba(255,214,132,.95)':'rgba(214,230,255,.9)';x.save();x.translate(a,b);x.rotate(r);x.fillRect(-w/2,-h/2,w,h);x.restore()})}
     near(d.lamp,v,20,2,(a,b)=>{x.drawImage(glow(),a-15,b-15,30,30);if(near16){x.fillStyle='#fff3cf';x.beginPath();x.arc(a,b-(z>17?2.7:0),.45,0,7);x.fill()}})}
-  if(!near16)return;const u=1/px,put=[];x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';
-  const txt=(s,a,b,r,sz,col,al)=>{x.save();x.translate(a,b);x.rotate(r);x.font=(PX()?'':'600 ')+sz*u*(PX()?1.5:1)+'px '+(PX()?PX().font():'')+'system-ui,sans-serif';x.lineWidth=3*u;x.strokeStyle=E.dark?'rgba(12,16,22,.85)':'rgba(255,255,255,.88)';x.fillStyle=E.dark?'#e8edf2':col;x.strokeText(s,0,0);x.fillText(s,0,0);x.restore()};
-  for(const n of d.name){const a=n[1]*M,b=n[2]*M;if(hit([a,b,a,b],v,90*u*2))txt(n[0],a,b,n[3],z>17?11.5:10,'#2b3138')}
-  if(z>17)for(const q of pois){const a=(q.X-d.x)*M,b=(q.Y-d.y)*M;if(!hit([a,b,a,b],v,170*u))continue;split(q.n,24).forEach((s,i,l)=>txt(s,a,b+(i-(l.length-1)/2)*12*u,0,10.5,KC[q.k]||'#39424c'))}}
+  if(near16)labels(c,d,v,z,px,pois)}
+/* Names, drawn in screen pixels: letters set at a tiny size and blown up run into each other on a phone. Streets get a green sign that stays level, places get plain words.
+   Where everything goes is worked out once for the whole piece of map, so no two names cover each other and none is cut off where two pictures meet. */
+const LF=n=>PX()?n[1]+'px '+PX().font()+'system-ui,sans-serif':'600 '+n[0]+'px system-ui,sans-serif',FS=()=>LF([11.5,15]),FP=()=>LF([10.5,14.5]);
+function layout(x,d,z,px,pois){const f=window.CFRETRO&&PX()&&document.fonts?document.fonts.check('15px "CF Pixel"')?2:1:0,k=[z,f,d.x,d.y].join();if(d.lb&&d.lb.k===k&&d.lb.p===PO.k)return d.lb.l;const l=[],M=d.M,S=M*px,free=(q,g)=>!l.some(o=>q.x-q.w/2-g<o.x+o.w/2&&q.x+q.w/2+g>o.x-o.w/2&&q.y-q.h/2-g<o.y+o.h/2&&q.y+q.h/2+g>o.y-o.h/2);
+  if(z>17){x.font=FP();for(const q of pois){const a=(q.X-d.x)*S,b=(q.Y-d.y)*S;if(a<-200||b<-200||a>S+200||b>S+200)continue;const t=split(q.n,24),o={t,x:a,y:b,w:Math.max(...t.map(s=>x.measureText(s).width))+6,h:t.length*14+4,c:KC[q.k]||'#39424c'};/* two places at one spot: the second one goes below */for(let i=0;i<4&&!free(o,0);i++)o.y+=14;if(free(o,0))l.push(o)}}
+  x.font=FS();const big=z>17,h=big?20:18;for(const n of d.name){const w=x.measureText(n[0]).width+14;if(w>S)continue;const y0=n[2]*S,o={s:n[0],x:Math.max(w/2+2,Math.min(S-w/2-2,n[1]*S)),y:Math.max(h/2+2,Math.min(S-h/2-2,y0)),w,h};if(l.some(q=>q.s===o.s&&Math.hypot(q.x-o.x,q.y-o.y)<260))continue;for(const e of[0,-24,24]){o.y=Math.max(h/2+2,Math.min(S-h/2-2,y0+e));if(free(o,5)){l.push(o);break}}}
+  d.lb={k,p:PO.k,l};return l}
+function labels(c,d,v,z,px,pois){const x=c.getContext('2d'),r=c.width/256,p=!!PX();x.save();x.setTransform(r,0,0,r,-v[0]*px*r,-v[1]*px*r);x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';const X0=v[0]*px,Y0=v[1]*px;
+  for(const o of layout(x,d,z,px,pois)){if(o.x+o.w/2+3<X0||o.x-o.w/2-3>X0+256||o.y+o.h/2+3<Y0||o.y-o.h/2-3>Y0+256)continue;const a=Math.round(o.x),b=Math.round(o.y);
+    if(o.s){const w=Math.round(o.w/2)*2,h=o.h,box=(e,f)=>{x.fillStyle=f;x.beginPath();if(p||!x.roundRect)x.rect(a-w/2-e,b-h/2-e,w+e*2,h+e*2);else x.roundRect(a-w/2-e,b-h/2-e,w+e*2,h+e*2,3+e);x.fill()};box(2,'#0a3f28');box(1,'#e9efe9');box(0,E.dark?'#0a4a2e':'#0c5a37');x.font=FS();x.fillStyle=E.dark?'#dfe8e2':'#fff';x.fillText(o.s,a,b+(p?0:.5));continue}
+    x.font=FP();x.lineWidth=3;x.strokeStyle=E.dark?'rgba(12,16,22,.9)':'rgba(255,255,255,.92)';x.fillStyle=E.dark?'#e8edf2':o.c;o.t.forEach((s,i)=>{const y=b+(i-(o.t.length-1)/2)*14;x.strokeText(s,a,y);x.fillText(s,a,y)})}
+  x.restore()}
 /* a long name goes on two lines, broken where it is most even. Never cut off */
 function split(n,max){if(n.length<=max)return[n];const w=n.split(' ');let b=[n],e=1e9;for(let i=1;i<w.length;i++){const p=w.slice(0,i).join(' '),q=w.slice(i).join(' '),m=Math.max(p.length,q.length);if(m<e){e=m;b=[p,q]}}return b}
 /* ---------- the map layers ---------- */
@@ -323,7 +332,7 @@ let PO={k:null,l:[],a:[]};/* all: also gas stations, parts stores and dealers, w
 function run(j){const{c,z,k,o,kind}=j,d=o.d;if(d)try{const M=d.M,n=Math.pow(2,z-14),s=M/n,fx=(k.x/n-Math.floor(k.x/n))*M,fy=(k.y/n-Math.floor(k.y/n))*M,px=256/s,x=c.getContext('2d'),r=c.width/256;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.setTransform(px*r,0,0,px*r,-fx*px*r,-fy*px*r);const v=[fx,fy,fx+s,fy+s];kind?over(c,d,v,z,px,pois()):paint(c,d,v,z,px)}catch(e){window.CFSCERR=e;c.getContext('2d').setTransform(1,0,0,1,0,0);if(!kind)c.getContext('2d').clearRect(0,0,c.width,c.height)}c._job=j;if(j.fresh){j.fresh=0;j.done(null,c)}}
 const PX=()=>window.CFRETRO&&CFRETRO.on()?CFRETRO:null;
 function look(){for(const q of[base,top])if(q&&q._map){q.remove();q.addTo(map)}}
-const Lay=L.GridLayer.extend({createTile(k,done){const c=document.createElement('canvas'),r=PX()?1/PX().dot:Math.min(2,window.devicePixelRatio||1);c.width=c.height=Math.round(256*r);const n=Math.pow(2,k.z-14),X=Math.floor(k.x/n),Y=Math.floor(k.y/n),o=get(X,Y),j={c,z:k.z,k:{x:k.x,y:k.y},o,kind:this.options.kind,done,fresh:1};o.p.then(d=>{if(d){d.x=X;d.y=Y}push(j)});return c}});
+const Lay=L.GridLayer.extend({createTile(k,done){const c=document.createElement('canvas'),r=PX()&&!this.options.kind?1/PX().dot:Math.min(PX()?3:2,window.devicePixelRatio||1);c.width=c.height=Math.round(256*r);const n=Math.pow(2,k.z-14),X=Math.floor(k.x/n),Y=Math.floor(k.y/n),o=get(X,Y),j={c,z:k.z,k:{x:k.x,y:k.y},o,kind:this.options.kind,done,fresh:1};o.p.then(d=>{if(d){d.x=X;d.y=Y}push(j)});return c}});
 function start(m,h){map=m;hooks=h||{};env(Date.now(),40,-95,'clear',0);const o={minZoom:16,maxZoom:21,updateWhenIdle:false,updateInterval:200,keepBuffer:1};
   const p=map.createPane('cfTop');p.style.zIndex=250;p.style.pointerEvents='none';base=new Lay({...o,zIndex:5,attribution:'&copy; Overture Maps Foundation'});top=new Lay({...o,kind:1,pane:'cfTop'})}
 function show(on){if(!map||on===shown)return;shown=on;for(const l of[base,top])on?l.addTo(map):l.remove()}
