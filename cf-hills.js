@@ -3,13 +3,26 @@
    tiles are missing, roads are treated as flat, the way they were before. */
 (function(){
 const SRC='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/',G=9.81,MILE=1609.34;
-const cache=new Map();
-/* one tile: 256 by 256 heights in meters */
-function tile(z,x,y){const k=z+'/'+x+'/'+y;if(cache.has(k))return cache.get(k);
+const cache=new Map(),bare=new Map();
+/* one tile as it comes: 256 by 256 heights in meters */
+function raw(z,x,y){const k=z+'/'+x+'/'+y;if(cache.has(k))return cache.get(k);
   const p=(async()=>{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),9000);try{const r=await fetch(SRC+k+'.png',{signal:ctl.signal});if(!r.ok)throw 0;
     const bm=await createImageBitmap(await r.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'}),c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(bm,0,0);
-    const d=g.getImageData(0,0,256,256).data,h=new Float32Array(65536);for(let i=0;i<65536;i++)h[i]=d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768;return h}finally{clearTimeout(tm)}})();
+    const d=g.getImageData(0,0,256,256).data,h=new Float32Array(65536);for(let i=0;i<65536;i++)h[i]=d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768;return spikes(h)}finally{clearTimeout(tm)}})();
   cache.set(k,p);p.catch(()=>cache.delete(k));while(cache.size>80)cache.delete(cache.keys().next().value);return p}
+/* a single point far above or below everything around it is a mistake in the data, not a mountain */
+function spikes(h){const n=256;for(let y=0;y<n;y++)for(let x=0;x<n;x++){const v=h[y*n+x];let lo=1e9,hi=-1e9;for(let q=-2;q<=2;q+=2)for(let u=-2;u<=2;u+=2){if(!q&&!u)continue;const a=x+u,b=y+q;if(a<0||b<0||a>=n||b>=n)continue;const w=h[b*n+a];if(w<lo)lo=w;if(w>hi)hi=w}if(v-hi>45)h[y*n+x]=hi;else if(lo-v>45)h[y*n+x]=lo}return h}
+/* Where the land was measured from space, the height of a downtown is the height of its roofs, and the streets would climb over
+   the skyscrapers. North America and Europe have the real ground. Everywhere else, whatever is narrower than a city block and
+   stands up from the land is taken off. Slopes stay as they are. */
+const GROUND=new Set('US CA PR GB IE FR DE ES PT IT NL BE LU AT CH LI NO SE FI DK IS EE LV LT PL CZ SK HU SI HR GR NZ'.split(' '));
+function flat(S,n,R){const pass=(s,op)=>{const a=new Float32Array(n*n),b=new Float32Array(n*n);for(let y=0;y<n;y++)for(let x=0;x<n;x++){let v=s[y*n+x];for(let q=Math.max(0,x-R),e=Math.min(n-1,x+R);q<=e;q++){const w=s[y*n+q];if(op?w>v:w<v)v=w}a[y*n+x]=v}for(let y=0;y<n;y++)for(let x=0;x<n;x++){let v=a[y*n+x];for(let q=Math.max(0,y-R),e=Math.min(n-1,y+R);q<=e;q++){const w=a[q*n+x];if(op?w>v:w<v)v=w}b[y*n+x]=v}return b};return pass(pass(S,0),1)}
+function tile(z,x,y){if(z!==14)return raw(z,x,y);const k=x+'/'+y;if(bare.has(k))return bare.get(k);const lat=Math.atan(Math.sinh(Math.PI*(1-2*(y+.5)/16384)))*180/Math.PI,lng=(x+.5)/16384*360-180,L=window.CFLAND,cc=L&&L.at?L.at(lat,lng):'US';if(!cc||GROUND.has(cc))return raw(z,x,y);
+  const p=(async()=>{const T=await Promise.all([-1,0,1].flatMap(j=>[-1,0,1].map(i=>raw(z,(x+i+16384)%16384,y+j).catch(e=>{if(!i&&!j)throw e;return null}))));const M=40075016.7*Math.cos(lat*Math.PI/180)/4194304,R=Math.max(2,Math.round(85/M)),P=2*R+2*Math.max(2,Math.round(48/M))+1,n=256+2*P,S=new Float32Array(n*n),c=T[4];
+    for(let b=0;b<n;b++)for(let a=0;a<n;a++){const X=a-P,Y=b-P,i=X<0?0:X>255?2:1,j=Y<0?0:Y>255?2:1,t=T[j*3+i];S[b*n+a]=t?t[((Y+256)%256)*256+(X+256)%256]:c[Math.min(255,Math.max(0,Y))*256+Math.min(255,Math.max(0,X))]}
+    const o=flat(S,n,R),B=new Float32Array(n*n),h=new Float32Array(65536);for(let i=0;i<n*n;i++)B[i]=Math.min(S[i],o[i]+1);
+    /* that kind of measuring is grainy too: rounded off over about 50 meters, so no steps are left */const q=Math.max(2,Math.round(48/M)),C=new Float32Array(n*n);const bl=(A,O,dx)=>{for(let b=q;b<n-q;b++)for(let a=q;a<n-q;a++){let s=0,w=0;for(let u=-q;u<=q;u++){const g=q+1-Math.abs(u);s+=A[b*n+a+u*dx]*g;w+=g}O[b*n+a]=s/w}};bl(B,C,1);bl(C,B,n);for(let b=0;b<256;b++)for(let a=0;a<256;a++)h[b*256+a]=B[(b+P)*n+a+P];return h})();
+  bare.set(k,p);p.catch(()=>bare.delete(k));while(bare.size>40)bare.delete(bare.keys().next().value);return p}
 const zoomFor=d=>d<60000?12:d<250000?10:d<900000?9:8;
 /* where a point falls on the grid of heights, in pixels */
 function pix(lat,lng,z){const n=256*Math.pow(2,z),s=Math.sin(lat*Math.PI/180);return[(lng+180)/360*n,(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*n]}
