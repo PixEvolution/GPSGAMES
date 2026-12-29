@@ -3,7 +3,7 @@
 (function(){
 const T=window.CFTL;if(!T||!window.L)return;const hash=T.hash,Q=Math.PI/180;
 /* ---------- getting the squares, off to the side so driving stays smooth ---------- */
-let wk=null,wn=0;const wait={},sq=new Map(),MAXSQ=9;
+let wk=null,wn=0;const wait={},sq=new Map(),MAXSQ=14;
 try{if(typeof DecompressionStream!=='undefined'){wk=new Worker('cf-tiles.js');wk.onmessage=e=>{const w=wait[e.data[0]];delete wait[e.data[0]];if(w)e.data[1]?w[0](e.data[1]):w[1](Error(e.data[2]))};wk.onerror=()=>{wk=null;for(const k in wait){wait[k][1](Error('worker'));delete wait[k]}}}}catch(e){wk=null}
 const LH=(x,y)=>!!(window.CFLANE&&window.CFLANE.left(Math.atan(Math.sinh(Math.PI*(1-2*(y+.5)/16384)))/Q,(x+.5)/16384*360-180));
 const LC=(x,y)=>window.CFLAND&&window.CFLAND.at?window.CFLAND.at(Math.atan(Math.sinh(Math.PI*(1-2*(y+.5)/16384)))/Q,(x+.5)/16384*360-180):'';
@@ -15,7 +15,22 @@ function get(x,y){const k=x+','+y,o=sq.get(k);if(o&&!(o.fail&&Date.now()-o.fail>
 const path=(g,M,open)=>{const p=new Path2D();for(const l of g){for(let i=0;i<l.length;i+=2)i?p.lineTo(l[i]*M,l[i+1]*M):p.moveTo(l[0]*M,l[1]*M);if(!open)p.closePath()}return p};
 /* what streets and houses look like in this part of the world: cf-land.js. Without it, like the US */
 const US0={c:'US',yel:1,stop:'STOP',sig:0,home:0};
-function prep(d){const M=d.M;try{d.st=window.CFLAND?CFLAND.style(Math.atan(Math.sinh(Math.PI*(1-2*(d.y+.5)/16384)))/Q,(d.x+.5)/16384*360-180):US0}catch(e){d.st=US0}
+/* the towers of a big bridge. The map has each one as a single block right across the lanes. Here it gets legs beside the lanes and beams over them.
+   The deck itself is drawn by the road, so its outline on the map is not a building */
+function towers(d){const M=d.M,br=d.road.filter(r=>r.p.br&&r.p.k!=='cross'),add=[],gone=new Set(),near=[];if(!br.length)return;
+  const cross=(g,b)=>{const o=[];for(const r of br){if(r.b[0]>b[2]||r.b[2]<b[0]||r.b[1]>b[3]||r.b[3]<b[1])continue;for(const l of r.g)for(let i=2;i<l.length;i+=2){const ax=l[i-2],ay=l[i-1],dx=l[i]-ax,dy=l[i+1]-ay,L=Math.hypot(dx,dy)*M,n=Math.ceil(L/2);for(let k=0;k<=n;k++)if(T.inPoly(g,ax+dx*k/n,ay+dy*k/n)){o.push({r,x:(ax+dx*k/n)*M,y:(ay+dy*k/n)*M,u:dx*M/L,v:dy*M/L});break}}}return o};
+  for(const f of d.build){const p=f.p,st=p.c==='bridge_structure';if(!st&&!(p.lo>8))continue;const X=cross(f.g,f.b);if(!X.length)continue;if(!st){/* the deck, drawn a second time */if(p.h-p.lo<=2.5){gone.add(f);continue}p.tw=1;near.push([f.b[0]*M,f.b[1]*M,p.fc]);continue}
+    if(p.h<=22){gone.add(f);continue}
+    const m=X.find(q=>q.r.p.k==='road')||X[0],u=m.u,v=m.v,g=f.g[0];let a0=1e9,a1=-1e9,c0=1e9,c1=-1e9;for(let i=0;i<g.length;i+=2){const x=g[i]*M-m.x,y=g[i+1]*M-m.y,a=x*u+y*v,c=-x*v+y*u;a0=Math.min(a0,a);a1=Math.max(a1,a);c0=Math.min(c0,c);c1=Math.max(c1,c)}
+    if(a1-a0>c1-c0+4||a1-a0>40){gone.add(f);continue}
+    const op=X.filter(q=>Math.abs(q.u*u+q.v*v)>.8).map(q=>{const c=-(q.x-m.x)*v+(q.y-m.y)*u,w=(q.r.p.w||2)+1;return[c-w,c+w]}).sort((a,b)=>a[0]-b[0]),O=[];for(const q of op){const l=O[O.length-1];if(l&&q[0]<l[1]+1.6)l[1]=Math.max(l[1],q[1]);else O.push(q)}
+    const legs=[];let at=Math.min(c0,O[0][0]-2.6);for(const q of O){if(q[0]-at>1.2)legs.push([at,q[0]]);at=q[1]}legs.push([at,Math.max(c1,at+2.6)]);const e0=legs[0][0],e1=legs[legs.length-1][1],c=/^#(..)(..)(..)$/.exec(p.fc||''),rgb=c?c.slice(1).map(h=>parseInt(h,16)):null,stone=rgb&&Math.min(...rgb)>165,fc=p.fc||'#6d7a80';
+    if(!stone&&a1-a0>9){const z=(a0+a1)/2;a0=z-4;a1=z+4}
+    const box=(k0,k1,lo,h)=>{const w=[[a0,k0],[a1,k0],[a1,k1],[a0,k1]],G=[];for(const[a,k]of w)G.push((m.x+a*u-k*v)/M,(m.y+a*v+k*u)/M);const xs=G.filter((_,i)=>!(i%2)),ys=G.filter((_,i)=>i%2);add.push({p:{c:'part',h,f:0,r:'',rc:fc,fc,n:'',lo,k:'biz',tw:1},g:[G],b:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]})};
+    for(const l of legs)box(l[0],l[1],0,p.h);for(const[lo,h]of stone?[[.62,1]]:[[.34,.4],[.64,.69],[.94,.99]])box(e0+.05,e1-.05,p.h*lo,p.h*h-.05);gone.add(f)}
+  if(near.length)for(const f of d.build)if(!f.p.tw&&f.p.c==='part'&&near.some(q=>(q[2]===f.p.fc||!f.p.fc&&!f.p.lo&&f.p.h<25)&&Math.hypot(f.b[0]*M-q[0],f.b[1]*M-q[1])<45))f.p.tw=1;
+  if(gone.size){d.build=d.build.filter(f=>!gone.has(f)).concat(add);d.build.sort((a,b)=>a.b[3]-b.b[3])}}
+function prep(d){const M=d.M;try{towers(d)}catch(e){}try{d.st=window.CFLAND?CFLAND.style(Math.atan(Math.sinh(Math.PI*(1-2*(d.y+.5)/16384)))/Q,(d.x+.5)/16384*360-180):US0}catch(e){d.st=US0}
   /* where a subway comes out of its tunnel the map leaves short pieces that are neither under the ground nor on a bridge. No street crosses those */
   d.road=d.road.filter(f=>{if(f.p.k!=='rail'||f.p.rc!=='subway'||f.p.br)return true;let l=0;for(const g of f.g)for(let i=2;i<g.length;i+=2)l+=Math.hypot(g[i]-g[i-2],g[i+1]-g[i-1]);if(l*M<70)return false;if(d.st.c==='US')return true;/* and a street on top of one means that it is still under the ground there */
     for(const r of d.road)if(r.p.k==='road'&&!r.p.br&&!r.p.tu)for(const g of f.g)for(let i=2;i<g.length;i+=2){const x=g[i-2],y=g[i-1],u=g[i]-x,v=g[i+1]-y;for(const h of r.g)for(let j=2;j<h.length;j+=2){const p=h[j-2]-x,q=h[j-1]-y,m=h[j]-h[j-2],n=h[j+1]-h[j-1],D=u*n-v*m;if(!D)continue;const a=(p*n-q*m)/D,b=(p*v-q*u)/D;if(a>=0&&a<=1&&b>=0&&b<=1)return false}}return true});
@@ -117,7 +132,7 @@ function box(f,M){if(f.o)return f.o;const g=f.g[0];let l=0,a=0;for(let i=0;i<g.l
   let X=(x0+x1)/2,Y=(y0+y1)/2,w=(x1-x0)/2,h=(y1-y0)/2,A=a;const cx=X*u-Y*v,cy=X*v+Y*u;if(h>w){[w,h]=[h,w];A+=Math.PI/2}return f.o={cx,cy,a:A,w,h,s:ar>0?1:-1,ar:Math.abs(ar)}}
 const lift=h=>Math.min(15,h*.42);
 /* what the walls are made of */
-const skin=f=>{const p=f.p,h=p.h,H=f.hm||0;/* outside North America: brick rows, plaster, and glass only on some of the tall ones */if(H&&p.k!=='small'&&p.k!=='ware'){const r=hash(f.i,8);if(p.k==='house')return H===1&&r>.2?'brick':'stucco';if(h>30)return r>.6?'stucco':'office';if(p.k==='apt'||p.c===''||h>9.5)return r>.88&&h>12?'office':H===1&&r>.35?'brick':'stucco';return'store'}return p.k==='house'?(hash(f.i,8)>.78?'brick':'house'):p.k==='small'||p.k==='ware'?'ware':h>19?'office':p.k==='apt'?'brick':h<9.5?'store':hash(f.i,8)>.5?'office':'brick'};
+const skin=f=>{const p=f.p,h=p.h,H=f.hm||0;if(p.tw)return'blank';/* outside North America: brick rows, plaster, and glass only on some of the tall ones */if(H&&p.k!=='small'&&p.k!=='ware'){const r=hash(f.i,8);if(p.k==='house')return H===1&&r>.2?'brick':'stucco';if(h>30)return r>.6?'stucco':'office';if(p.k==='apt'||p.c===''||h>9.5)return r>.88&&h>12?'office':H===1&&r>.35?'brick':'stucco';return'store'}return p.k==='house'?(hash(f.i,8)>.78?'brick':'house'):p.k==='small'||p.k==='ware'?'ware':h>19?'office':p.k==='apt'?'brick':h<9.5?'store':hash(f.i,8)>.5?'office':'brick'};
 function sheet(f,M){const s=f.p;if(f.c)return f.c;const sk=skin(f);f.c={roof:css(s.rc)||(s.k==='house'||s.k==='apt'&&f.B[2]-f.B[0]<40?(ROOFS[f.hm||0])[Math.floor(hash(f.i,1)*8)]:FLAT[Math.floor(hash(f.i,2)*6)]),wall:css(s.fc)||(f.hm?WALLS[f.hm]:WALL)[Math.floor(hash(f.i,3)*(s.k==='house'?6:8))]};if(sk==='office')f.c.wall=mix(f.c.wall,'#c4ced6',.6);else if(sk==='ware')f.c.wall=mix(f.c.wall,'#c9ccce',.5);return f.c}
 /* ---------- roofs ----------
    One roof for each building, used by the 2D map and the 3D view. The outline is cut into the biggest boxes that fit in it. Every box has slopes of the same
@@ -284,7 +299,7 @@ function house(x,f,M,z){const g=f.g[0],p=f.p,RF=roof(f,M),L=lift(wallH(f,M)),lo=
 let GLOW=null;function glow(){if(GLOW)return GLOW;const c=document.createElement('canvas');c.width=c.height=96;const x=c.getContext('2d'),g=x.createRadialGradient(48,48,0,48,48,48);g.addColorStop(0,'rgba(255,214,140,.62)');g.addColorStop(.25,'rgba(255,196,110,.3)');g.addColorStop(1,'rgba(255,180,90,0)');x.fillStyle=g;x.fillRect(0,0,96,96);return GLOW=c}
 const KC={food:'#c2571a',store:'#2563a8',trade:'#7a5a12',repair:'#46515c',bar:'#8a3b86',hotel:'#7b3fa0',post:'#2b4f9e',wash:'#1b7f98',gym:'#a12e3c',hair:'#a03c78',wear:'#b0486a',laundry:'#2f7d86',sos:'#24476e',library:'#5a4632',cinema:'#6a2c91',park:'#2f7a37'};
 function over(c,d,v,z,px,pois){const M=d.M,x=c.getContext('2d'),near16=z>16;
-  if(E.dark){const late=E.hour>=23||E.hour<5,on=late?.07:E.hour>=21?.32:.5;if(near16)for(const f of d.build){if(f.p.k==='small'||!hit(f.B,v,20))continue;const p=f.p.k==='biz'?(late?.12:.34):f.p.k==='ware'?.05:on;panes(f,M,(a,b,w,h,r,n)=>{const q=hash(f.i,n);if(q>p)return;x.fillStyle=q<p*.75?'rgba(255,214,132,.95)':'rgba(214,230,255,.9)';x.save();x.translate(a,b);x.rotate(r);x.fillRect(-w/2,-h/2,w,h);x.restore()})}
+  if(E.dark){const late=E.hour>=23||E.hour<5,on=late?.07:E.hour>=21?.32:.5;if(near16)for(const f of d.build){if(f.p.tw||f.p.k==='small'||!hit(f.B,v,20))continue;const p=f.p.k==='biz'?(late?.12:.34):f.p.k==='ware'?.05:on;panes(f,M,(a,b,w,h,r,n)=>{const q=hash(f.i,n);if(q>p)return;x.fillStyle=q<p*.75?'rgba(255,214,132,.95)':'rgba(214,230,255,.9)';x.save();x.translate(a,b);x.rotate(r);x.fillRect(-w/2,-h/2,w,h);x.restore()})}
     near(d.lamp,v,20,2,(a,b)=>{x.drawImage(glow(),a-15,b-15,30,30);if(near16){x.fillStyle='#fff3cf';x.beginPath();x.arc(a,b-(z>17?2.7:0),.45,0,7);x.fill()}})}
   if(!near16)return;const u=1/px,put=[];x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';
   const txt=(s,a,b,r,sz,col,al)=>{x.save();x.translate(a,b);x.rotate(r);x.font='600 '+sz*u+'px system-ui,sans-serif';x.lineWidth=3*u;x.strokeStyle=E.dark?'rgba(12,16,22,.85)':'rgba(255,255,255,.88)';x.fillStyle=E.dark?'#e8edf2':col;x.strokeText(s,0,0);x.fillText(s,0,0);x.restore()};

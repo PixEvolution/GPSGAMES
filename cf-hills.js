@@ -8,10 +8,21 @@ const cache=new Map(),bare=new Map();
 function raw(z,x,y){const k=z+'/'+x+'/'+y;if(cache.has(k))return cache.get(k);
   const p=(async()=>{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),9000);try{const r=await fetch(SRC+k+'.png',{signal:ctl.signal});if(!r.ok)throw 0;
     const bm=await createImageBitmap(await r.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'}),c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(bm,0,0);
-    const d=g.getImageData(0,0,256,256).data,h=new Float32Array(65536);for(let i=0;i<65536;i++)h[i]=d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768;return spikes(h)}finally{clearTimeout(tm)}})();
+    const d=g.getImageData(0,0,256,256).data,h=new Float32Array(65536);for(let i=0;i<65536;i++)h[i]=d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768;return z>11?pits(spikes(h),40075016.7*Math.cos(Math.atan(Math.sinh(Math.PI*(1-2*(y+.5)/2**z))))/2**z/256):spikes(h)}finally{clearTimeout(tm)}})();
   cache.set(k,p);p.catch(()=>cache.delete(k));while(cache.size>80)cache.delete(cache.keys().next().value);return p}
 /* a single point far above or below everything around it is a mistake in the data, not a mountain */
-function spikes(h){const n=256;for(let y=0;y<n;y++)for(let x=0;x<n;x++){const v=h[y*n+x];let lo=1e9,hi=-1e9;for(let q=-2;q<=2;q+=2)for(let u=-2;u<=2;u+=2){if(!q&&!u)continue;const a=x+u,b=y+q;if(a<0||b<0||a>=n||b>=n)continue;const w=h[b*n+a];if(w<lo)lo=w;if(w>hi)hi=w}if(v-hi>45)h[y*n+x]=hi;else if(lo-v>45)h[y*n+x]=lo}return h}
+function spikes(h){const n=256;for(let y=0;y<n;y++)for(let x=0;x<n;x++){const v=h[y*n+x];let lo=1e9,hi=-1e9;for(let q=-2;q<=2;q+=2)for(let u=-2;u<=2;u+=2){if(!q&&!u)continue;const a=x+u,b=y+q;if(a<0||b<0||a>=n||b>=n)continue;const w=h[b*n+a];if(w<lo)lo=w;if(w>hi)hi=w}if(v-hi>45)h[y*n+x]=hi;else if(lo-v>45)h[y*n+x]=lo;/* or a whole line of them, one or two points wide */else for(const e of[1,n]){const c=e===1?x:y;if(c<2||c>n-3)continue;const p=h[y*n+x-2*e],q=h[y*n+x+2*e];if(v-Math.max(p,q)>45||Math.min(p,q)-v>45){h[y*n+x]=(p+q)/2;break}}}return h}
+/* a hole with no way out for water, where a city never has one: broken data (up to 700 m deep in New York and Seattle) or a building pit
+   that was open the day it was measured. Filled up to its rim. M: meters in one point */
+function pits(d,M){const n=256,N=65536,f=new Float32Array(N),s=new Uint8Array(N);
+  /* the rim of the tile is where water leaves, so it has to be sound itself */const rim=(a,st)=>{const c=[];for(let i=0;i<n;i++)c.push(d[a+i*st]);for(let i=0;i<n;i++){const w=c.slice(Math.max(0,i-30),i+31).sort((p,q)=>p-q),m=w[w.length>>1];if(c[i]<m-60&&c[i]<w[w.length>>2]-40)d[a+i*st]=w[w.length>>2]}};rim(0,1);rim((n-1)*n,1);rim(0,n);rim(n-1,n);
+  const K=[],V=[];const put=(i,v)=>{let c=K.length;K.push(i);V.push(v);while(c){const q=(c-1)>>1;if(V[q]<=v)break;K[c]=K[q];V[c]=V[q];c=q}K[c]=i;V[c]=v},pop=()=>{const t=K[0],a=K.pop(),v=V.pop(),L=K.length;if(L){let c=0;for(;;){let q=2*c+1;if(q>=L)break;if(q+1<L&&V[q+1]<V[q])q++;if(v<=V[q])break;K[c]=K[q];V[c]=V[q];c=q}K[c]=a;V[c]=v}return t};
+  for(let i=0;i<n;i++)for(const j of[i,(n-1)*n+i,i*n,i*n+n-1])if(!s[j]){s[j]=1;f[j]=d[j];put(j,d[j])}
+  while(K.length){const i=pop(),x=i&255,y=i>>8,v=f[i];for(const j of[x<255?i+1:-1,x?i-1:-1,y<255?i+n:-1,y?i-n:-1])if(j>=0&&!s[j]){s[j]=1;f[j]=d[j]>v?d[j]:v;put(j,f[j])}}
+  /* first the bottomless parts by themselves, then whatever is left */
+  const go=(th,ok)=>{const z=new Uint8Array(N);for(let i=0;i<N;i++){if(z[i]||f[i]-d[i]<th)continue;const q=[i],a=[];z[i]=1;let mx=0,x0=n,x1=0,y0=n,y1=0;while(q.length){const j=q.pop(),x=j&255,y=j>>8;a.push(j);if(f[j]-d[j]>mx)mx=f[j]-d[j];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;for(const e of[x<255?j+1:-1,x?j-1:-1,y<255?j+n:-1,y?j-n:-1])if(e>=0&&!z[e]&&f[e]-d[e]>=th){z[e]=1;q.push(e)}}
+    const w=(x1-x0+1)*M,h=(y1-y0+1)*M;if(ok(mx,Math.max(w,h),a.length*M*M/w/h))for(const j of a)d[j]=f[j]}};
+  go(25,(m,b)=>m>70&&b<700);go(.5,(m,b,k)=>m>4&&b<160&&k>.45||m>70&&b<700);return d}
 /* Where the land was measured from space, the height of a downtown is the height of its roofs, and the streets would climb over
    the skyscrapers. North America and Europe have the real ground. Everywhere else, whatever is narrower than a city block and
    stands up from the land is taken off. Slopes stay as they are. */
