@@ -12,7 +12,7 @@ function init(T,R){cur=want();DET=null;const C=T.ShaderChunk;if(!ORG)ORG={projec
   const by='\n#ifdef TONE_MAPPING\n{vec2 p=floor(mod(gl_FragCoord.xy,4.));vec2 a=mod(p,2.),b=floor(p*.5);float d=(mod(a.x*2.+a.y*3.,4.)*4.+mod(b.x*2.+b.y*3.,4.))/16.;gl_FragColor.rgb=floor(clamp(gl_FragColor.rgb,0.,1.)*LV+d)/LV;}\n#endif\n';
   C.dithering_fragment+=by.replace(/LV/g,cur==='ps1'?'31.':'95.');
   /* the color of those years: shade a bit cool, light a bit warm, less candy green */
-  C.tonemapping_pars_fragment=C.tonemapping_pars_fragment.replace('return clamp(mix(vec3(l),c,.9),0.,1.);',cur==='ps1'?'c=mix(vec3(l),c,.8);c=mix(c,c*c*(3.-2.*c),.35);return clamp(c*mix(vec3(.94,.98,1.04),vec3(1.05,1.01,.93),l),0.,1.);':'c=mix(vec3(l),c,.8);c=mix(c,c*c*(3.-2.*c),.3);return clamp(c*mix(vec3(.93,.98,1.06),vec3(1.08,1.02,.9),smoothstep(.05,.8,l)),0.,1.);')}
+  C.tonemapping_pars_fragment=C.tonemapping_pars_fragment.replace('return clamp(mix(vec3(l),c,.9),0.,1.);',cur==='ps1'?'c=mix(vec3(l),c,1.02);c=mix(c,c*c*(3.-2.*c),.55*smoothstep(.03,.32,l))*1.07;c+=.005*(1.-smoothstep(0.,.2,l));return clamp(c*mix(vec3(.9,.97,1.1),vec3(1.09,1.02,.9),smoothstep(.05,.75,l)),0.,1.);':'c=mix(vec3(l),c,.8);c=mix(c,c*c*(3.-2.*c),.3);return clamp(c*mix(vec3(.93,.98,1.06),vec3(1.08,1.02,.9),smoothstep(.05,.8,l)),0.,1.);')}
 /* how many dots: about what those machines put on a TV */
 const ratio=(w,h,p,low)=>cur==='hd'?0:Math.min(p,(cur==='ps1'?[260,240,220,200]:[500,440,380,300])[low]/Math.max(200,Math.min(w,h)));
 /* pictures on things: hard dots up close, or a soft smear */

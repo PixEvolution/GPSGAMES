@@ -22,7 +22,7 @@ function read(){const l=pads(),o={on:0,st:0,g:0,b:0,c:null,cd:0,mx:0,my:0,lx:0,l
   for(const p of l){if(!std(p)||W&&W.st&&W.st.id===p.id)continue;const B=i=>p.buttons[i]?p.buttons[i].value||(p.buttons[i].pressed?1:0):0,x=dz(p.axes[0],.11),y=dz(p.axes[1],.14);if(!o.st)o.st=Math.sign(x)*Math.pow(Math.abs(x),1.45);/* a trigger moves very little: the first half of it is for small amounts */o.g=Math.max(o.g,Math.pow(cl((B(7)-.03)/.94,0,1),1.5));o.b=Math.max(o.b,Math.pow(cl((B(6)-.03)/.94,0,1),1.3));o.cd=o.cd||B(4)>.5?1:0;o.mx=x;o.my=-y;o.run=B(10)>.5||B(7)>.4?1:0;o.lx=dz(p.axes[2],.14);o.ly=dz(p.axes[3],.14);o.on=o.on||1}
   return o}
 /* buttons do one thing when you press them */
-function press(k){const P=PLAY();if(!P)return;const on=P.on();if(k==='ctl'){if(on)P.cmd(0);else{const b=document.querySelector('[onclick="G.play(1)"]');if(b)b.click();else P.cmd(1)}return}if(k==='cam'){if(window.CF3D)CF3D.next();return}if(!on)return;
+function press(k){const P=PLAY();if(!P||window.CFHUD&&CFHUD.pad(k))return;const on=P.on();if(k==='ctl'){if(on)P.cmd(0);else{const b=document.querySelector('[onclick="G.play(1)"]');if(b)b.click();else P.cmd(1)}return}if(k==='cam'){if(window.CF3D)CF3D.next();return}if(!on)return;
   if(k==='ok'){const b=[...document.querySelectorAll('#ply .bt button')].find(b=>!/'out'/.test(b.getAttribute('onclick')||''));if(b)b.click()}else if(k==='out')P.cmd('out');else if(k==='up'||k==='dn')P.shift(k==='up'?1:-1);else if(k==='4u'||k==='4d')P.four(k==='4u'?1:-1);else if(k==='lane')P.cmd('lane');else if(k==='clu')P.cmd('clu');else if(k==='gm')P.cmd('gm')}
 const SB={0:'ok',1:'up',2:'dn',3:'cam',5:'up',8:'out',9:'ctl',10:'gm',12:'4u',13:'4d',14:'lane',15:'clu'};let was={};
 function edge(k,v){const a=was[k];was[k]=v;return v&&!a}
