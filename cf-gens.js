@@ -48,7 +48,7 @@ acura.*(rl)|1996-2004|large|499 182 143 291|acu|bar|e1
 acura.*(rl)|2005-2008|sedan|492 185 145 280|acu|slim|
 acura.*(cl)|1997-2003|coupe|483 178 139 272|acu|slim|e1
 acura rsx.*|2002-2006|coupe|438 173 139 257|acu|dot|sp1
-acura slx.*|1996-1999|suv|466 184 184 276|std|vert|e1 cl
+acura slx.*|1996-1999|suv|466 184 184 276|acu|vert|e1 cl
 acura mdx.*|2001-2006|suv|479 196 174 270|acu|vert|
 acura mdx.*|2007-2009|suv|484 199 173 275|acu|slim|
 acura rdx.*|2007-2009|cross|459 187 166 265|acu|vert|
@@ -763,6 +763,103 @@ nissan (rogue|pathfinder|armada).*|2018-2026|cross2|501 198 179 290|nissan|bar|
 mazda (cx).*(50|70|90).*|2022-2026|cross2|512 200 175 312|mazda|slim|cl
 jeep (grand cherokee|wagoneer|grand wagoneer).*|2021-2026|cross2|520 198 182 309|jeep|bar|chr
 (ford|chevrolet|gmc|ram|dodge|toyota|nissan) (f150|f250|f350|silverado|sierra|1500|2500|3500|ram|tundra|titan|c1500|k1500).*|2007-2026|mod|589 203 192 368|*|vert|
-(chevrolet|gmc|toyota|nissan|ford|honda|jeep) (colorado|canyon|tacoma|frontier|ranger|ridgeline|gladiator).*|2015-2026|mod|535 190 180 324|*|vert|`;
+(chevrolet|gmc|toyota|nissan|ford|honda|jeep) (colorado|canyon|tacoma|frontier|ranger|ridgeline|gladiator).*|2015-2026|mod|535 190 180 324|*|vert|
+volkswagen eos.*|2007-2016|convert|441 179 144 258|vw|std|
+volkswagen cc.*|2009-2017|cabf|480 186 142 271|vw|slim|
+aston martin lagonda.*|1984-1989|brick|528 181 130 291|horse|bar|chr
+aston martin (saloon|vantage|volante|v8).*|1984-1989|coupe|467 183 133 261|horse|std|chr
+ford laser.*|1984-1989|hatch|396 163 139 240|fo80|std|
+subaru wagon.*|1984-1989|wagon|441 166 142 246|s80|vert|rk
+alfa romeo spider.*|1984-1994|convert|425 163 129 225|low|bar|
+alfa romeo 164.*|1991-1995|brick|456 176 140 266|low|bar|e1
+alfa romeo milano.*|1987-1989|brick|433 163 140 251|low|bar|
+mercedes-benz (cl).*(5|6).*|1998-2006|coupe|499 186 140 289|mb|std|
+mercedes-benz (cl).*(5|6).*|2007-2014|coupe|507 187 142 296|mb|std|
+mercedes-benz clk.*(cabriolet|convert).*|1999-2010|convert|464 174 141 272|mb|std|
+mercedes-benz clk.*|1998-2010|coupe|464 174 141 272|mb|std|
+mercedes-benz (e55|e500|e63).*|1996-2009|cabf|482 182 144 285|mb|std|
+mercedes-benz (560|500|380|420) ?sec.*|1984-1992|cpe90|495 183 141 285|mb|std|chr
+mercedes-benz (560|500|380|420) ?sel.*|1984-1991|lbox|516 182 144 307|mb|std|chr
+mercedes-benz (190).*|1984-1993|brick|443 168 139 267|mb|std|
+mercedes-benz (260e|300e|400e|300d|320e|420e).*|1986-1995|brick|474 174 143 280|mb|std|
+mercedes-benz (500|560|380|300|600|320) ?sl.*|1984-1993|convert|447 181 130 252|mb|std|
+mercedes-benz amg gl[ab].*|2021-2026|cross2|444 184 161 273|mb|slim|
+chevrolet avalanche.*|2002-2013|modc|562 201 195 330|chevn|vert|
+honda cr-z.*|2011-2016|hatch|408 174 140 243|honda|vert|
+nissan versa.*|2012-2026|sedan|448 174 146 260|nissan|std|
+nissan z .*|2023-2026|coupe|438 185 131 255|low|slim|
+bmw 3.series.*|1984-1991|brick|433 165 138 257|round4b|std|
+bmw (alpina )?(6.series|6[0-9]+).*|1984-1989|cpe90|475 173 137 262|round4b|std|
+bmw m6.*|1987-1989|cpe90|475 173 137 262|round4b|std|sp1
+bmw (m6|6[0-9]+).*conv.*|2004-2018|convert|482 186 137 278|bmw|std|
+bmw (m6|6[0-9]+).*|2004-2018|coupe|482 186 137 278|bmw|std|
+bmw (8[0-9]+).*|1990-1997|coupe|478 186 134 268|pop|bar|
+bmw alpina xb7.*|2021-2026|suv|515 200 180 311|bmw|slim|
+chevrolet t10.*|1984-1990|sq|452 164 155 275|bt80|vert|
+gmc t15.*|1984-1990|sq|452 164 155 275|bt80|vert|
+toyota cargo van.*|1984-1989|cabp|435 167 183 224|s80|vert|
+lotus esprit.*|1984-2004|cpe90|434 186 114 242|pop|std|sp1
+mitsubishi space wagon.*|1984-1991|wagon|429 164 152 263|s80|vert|
+mitsubishi mirage g4.*|2014-2026|sedan|430 167 150 255|mitsu0|vert|
+daihatsu charade.*|1984-1994|hatch|375 162 139 234|h90|vert|
+audi (coupe gt|coupe).*|1984-1991|cpe90|442 168 135 254|h90|bar|
+audi v8.*|1990-1994|aero|486 181 142 270|h90|bar|e1
+audi cabriolet.*|1994-1998|convert|437 172 138 256|h90|std|e1
+pontiac sunburst.*|1984-1991|kbox|441 165 137 257|pont|bar|
+porsche 928.*|1984-1995|coupe|452 184 128 250|pop|bar|
+chevrolet optra.*wagon.*|2004-2008|wagon|458 173 146 260|chevy|vert|
+chevrolet optra.*|2004-2008|sedan|450 173 145 260|chevy|std|
+chrysler newport.*|1984-1989|lbox|524 188 140 286|chry|vert|chr
+(chrysler|dodge) conquest.*|1984-1989|cpe90|440 169 128 244|pop|bar|
+maserati (biturbo|spyder).*(spyder|conv).*|1984-1991|convert|404 171 131 240|quad84|std|
+maserati spyder.*|1984-1991|convert|404 171 131 240|quad84|std|
+maserati.*|1984-1992|brick|415 171 131 251|quad84|std|
+renault fuego.*|1984-1986|cpe90|436 169 131 244|h90|bar|
+ford courier.*|1984-1989|sq|452 164 155 275|fo80t|vert|
+buick coachbuilder.*|1990-1996|wagon|553 203 153 294|bui|vert|wd rk
+jaguar vanden plas.*|1984-1999|lbox|502 180 134 287|round4b|std|chr
+wallace environmental.*|1991-1992|micro|369 154 142 229|s80|std|
+j.k. motors.*|1992-1993|brick|474 174 143 280|mb|std|
+mercedes-benz s55.*|2001-2005|cabf|504 186 144 309|mb|std|
+mercedes-benz (e4[0-9]+|e3[0-9]+).*|1996-2009|cabf|482 182 144 285|mb|std|
+mercedes-benz (c32).*|2001-2007|cabf|453 173 143 272|mb|std|
+mercedes-benz slr.*|2005-2009|sports|466 191 126 270|mb|std|
+mercedes-benz amg g .*|2019-2026|gbox|487 198 197 289|roundbox|vert|
+mercedes-benz r[0-9]+.*|2006-2012|wagon|516 192 166 322|mb|std|rk
+mercedes-benz (amg )?cle.*|2024-2026|coupe|485 186 143 287|mb|slim|
+gmc jimmy.*|1995-2005|xj|460 172 164 272|gm99|vert|e1
+chevrolet el camino.*|1984-1987|sq|512 183 137 298|gm88|bar|chr
+gmc caballero.*|1984-1987|sq|512 183 137 298|gm88|bar|chr
+subaru brat.*|1984-1987|sq|443 161 142 245|s80|vert|
+chevrolet postal.*|1991-1994|sq|452 164 155 275|bt80|vert|
+jeep comanche.*|1984-1993|sq|493 182 164 287|jeepb|vert|
+pininfarina spider.*|1984-1985|convert|414 161 125 228|round|std|
+chevrolet turbo sprint.*|1984-1990|micro|364 155 135 225|s80|std|
+volvo 780.*|1984-1991|cpe90|479 175 140 277|volvob|std|chr
+cx automotive.*|1984-1993|aero|481 177 137 285|slim|bar|
+nissan axxess.*|1989-1995|cvan|437 169 164 261|nis0|vert|
+nissan nx.*|1991-1996|cpe90|414 168 132 243|low|bar|e1
+honda del sol.*|1993-1997|convert|400 170 126 237|h90|bar|e1
+bmw (z8|m roadster).*|1996-2003|convert|402 174 128 245|bmw|std|e1
+bmw m coupe.*|1998-2002|hatch|402 174 128 245|bmw|std|e1
+bmw m5.*|1984-1995|brick|472 175 140 276|round4b|std|
+bmw xm.*|2023-2026|suv|511 201 176 311|bmw|slim|
+bitter.*|1984-1988|cpe90|491 182 135 268|h90|bar|
+pontiac safari wagon.*|1984-1989|wagon|547 201 148 295|pont|vert|wd rk
+(chevrolet|gmc) r1500 suburban.*|1984-1991|xj|557 202 183 329|bt80|vert|
+chrysler tc.*|1989-1991|convert|447 174 132 237|chry|bar|chr
+daihatsu rocky.*|1989-1992|xj|381 158 172 218|h90|vert|
+import trade.*|1984-1993|brick|443 168 139 267|mb|std|
+lotus elan.*|1989-1995|convert|380 173 123 225|pop|bar|e1
+audi s4.*|1992-1994|aero|479 181 144 269|h90|bar|e1
+gmc rally.*|1984-1996|econ|518 201 202 318|gmc|vert|
+chevrolet classic.*|2004-2005|sedan|484 176 143 272|chevy|std|
+chevrolet epica.*|2004-2006|sedan|477 181 145 270|chevy|std|
+ford edge.*|2007-2014|cross|472 193 170 282|bar3|vert|
+ford ecosport.*|2018-2022|cross2|410 177 165 252|fordn|vert|tire
+saab 9-5.*|2010-2012|cabf|501 187 147 284|saab|bar|
+acura tsx wagon.*|2011-2014|wagon|480 184 147 271|acu|vert|
+dodge hornet.*|2023-2026|cross2|452 184 161 264|dodge|bar|
+(vpg|mobility ventures).*|2011-2016|astro|521 202 203 339|fo97|vert|`;
 window.CFGENS={D,TRUCK,RAW};
 })();
