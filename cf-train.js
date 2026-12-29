@@ -18,7 +18,7 @@ const every=(n,k)=>k==='E'?7+4*rnd(n||'-','i'):k==='e'?12+9*rnd(n||'-','i'):k===
 /* the train of this line that passes between a and b, if there is one */
 function due(n,k,a,b){const iv=every(n,k)*60000;for(let i=Math.floor(a/iv)-1;i<=Math.floor(b/iv)+1;i++){const t=(i+.15+.7*rnd(n||'-',i))*iv;if(t<a||t>b)continue;if(k!=='f'){const h=new Date(t).getHours();if(k==='p'?h<5:h>0&&h<5)continue}return{t,i,id:(n||'-')+i}}return null}
 /* the tracks in one map square, cut off at its edge: [{n, k, p:[[x,y,s]], x:[[s0,s1]], f}] */
-const PC=new WeakMap();function pieces(d){let o=PC.get(d);if(o)return o;PC.set(d,o=[]);const M=d.M,S=SC();S.xings(d);for(const f of d.road){if(f.p.k!=='rail'||f.p.du||S.tram(f.p))continue;for(const t of S.rails(d,f)){let c=[];const put=()=>{if(c.length>1&&c[c.length-1][2]-c[0][2]>.5)o.push({n:f.p.n||'',k:rail(f.p.n||'',kindOf(f),d.st&&d.st.c),p:c,x:t.x,f,id:o.length});c=[]};
+const PC=new WeakMap();function pieces(d){let o=PC.get(d);if(o)return o;PC.set(d,o=[]);const M=d.M,S=SC();S.xings(d);for(const f of d.road){if(f.p.k!=='rail'||f.p.du||S.tram(f.p)||f.p.rc==='light_rail')continue;for(const t of S.rails(d,f)){let c=[];const put=()=>{if(c.length>1&&c[c.length-1][2]-c[0][2]>.5)o.push({n:f.p.n||'',k:rail(f.p.n||'',kindOf(f),d.st&&d.st.c),p:c,x:t.x,f,id:o.length});c=[]};
     for(let i=1;i<t.p.length;i++){const a=t.p[i-1],b=t.p[i];let t0=0,t1=1;for(const[u,w]of[[a[0],b[0]],[a[1],b[1]]]){const v=w-u;if(Math.abs(v)<1e-9){if(u<0||u>M)t1=-1;continue}const q=[(0-u)/v,(M-u)/v].sort((x,y)=>x-y);t0=Math.max(t0,q[0]);t1=Math.min(t1,q[1])}
       if(t1<=t0){put();continue}const at=k=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k];if(t0>1e-6)put();if(!c.length)c.push(at(t0));c.push(at(t1));if(t1<1-1e-6)put()}put()}}return o}
 const yard=q=>YARD.test(q.n);
@@ -124,7 +124,7 @@ function mesh(){const db=CF3D.dbg(),w=CF3D.world(),T=db.T,B=CF3D.port.Buf;if(!T|
 const arms=new Map();
 /* called for every picture of the 3D view */
 function draw3(ts,dt,dark){const X=X3();if(dead||!X)return;const m=mesh();if(!m)return;const O=X.O(),now=NOW(),cam=CF3D.world().cam.position,n={};for(const k in m.m)n[k]=0;const set=(k,q)=>{const i=n[k];if(i>=CAP[k])return;n[k]++;for(const g of m.m[k])g.setMatrixAt(i,m.mx);if(q&&m.m[k][0].instanceColor){m.c.set(q);m.m[k][0].instanceColor.setXYZ(i,m.c.r,m.c.g,m.c.b)}};let best=1e9;
-  if(R&&R.ok){let s=head(R,now);const pt=v=>{const p=at(R,v);if(!p)return null;const x=(p.x-O.x)*O.M,z=(p.y-O.y)*O.M;return[x,X.H(x,z)+.1+.25*p.r+p.h,z]};
+  if(R&&R.ok){let s=head(R,now);const pt=v=>{const p=at(R,v);if(!p)return null;const x=(p.x-O.x)*O.M,z=(p.y-O.y)*O.M;return[x,(X.railY?X.railY(x,z,p.h):X.H(x,z)+p.h)+.1+.25*p.r,z]};
     for(let i=0;i<R.cars.length;i++){const c=R.cars[i],mid=s-c.len/2,bg=c.len/2-3.1;s-=c.len;if(mid+bg<R.s0||mid-bg>R.s1)continue;const a=pt(mid+bg),b=pt(mid-bg);if(!a||!b)continue;const x=(a[0]+b[0])/2,z=(a[2]+b[2])/2,D=Math.hypot(x-cam.x,z-cam.z);best=Math.min(best,D);if(D>VIEW)continue;const y=(a[1]+b[1])/2,l=Math.hypot(a[0]-b[0],a[2]-b[2])||1;/* the second engine runs backward, like they often do */const back=c.t==='loco'&&i%2===1;m.e.set(Math.atan2(a[1]-b[1],l)*(back?-1:1),-Math.atan2(a[0]-b[0],-(a[2]-b[2]))+(back?Math.PI:0),Math.sin(ts/610+i*1.7)*.004);m.q.setFromEuler(m.e);m.p.set(x,y,z);m.s.set(1,1,1);m.mx.compose(m.p,m.q,m.s);set(c.t,c.c);if(!i)set(c.t==='loco'?'beam':'cab');if(c.t==='coach')set('win')}}
   m.win.color.set(dark?'#ffe2a6':'#24303a');
   /* the gates and the lamps, whether a train comes or not */
