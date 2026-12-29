@@ -19,12 +19,12 @@ const dz=(v,d)=>{const a=Math.abs(v||0);return a<d?0:Math.sign(v)*(a-d)/(1-d)};
 /* what your hands and feet are doing right now. cf-play.js asks for this in every step */
 function read(){const l=pads(),o={on:0,st:0,g:0,b:0,c:null,cd:0,mx:0,my:0,lx:0,ly:0,h:null,run:0};if(!l.length||wiz||busy())return o;
   if(wheelOn(l)){const s=W.st,v=raw(s,l),x=(v-s.c)*(s.L-s.c)>0?-(v-s.c)/(s.L-s.c):(v-s.c)/((s.R-s.c)||1);o.on=2;o.st=cl(dz(x,.006)*(W.k||2),-1,1);o.g=pedal(W.g,l)||0;o.b=pedal(W.b,l)||0;o.c=W.c?pedal(W.c,l):null;if(W.H){o.h=0;for(const g of GR)if(W.H[g]&&down(W.H[g],l))o.h=+g}}
-  for(const p of l){if(!std(p)||W&&W.st&&W.st.id===p.id)continue;const B=i=>p.buttons[i]?p.buttons[i].value||(p.buttons[i].pressed?1:0):0,x=dz(p.axes[0],.11),y=dz(p.axes[1],.14);if(!o.st)o.st=Math.sign(x)*Math.pow(Math.abs(x),1.45);o.g=Math.max(o.g,B(7));o.b=Math.max(o.b,B(6));o.cd=o.cd||B(4)>.5?1:0;o.mx=x;o.my=-y;o.run=B(10)>.5||B(7)>.4?1:0;o.lx=dz(p.axes[2],.14);o.ly=dz(p.axes[3],.14);o.on=o.on||1}
+  for(const p of l){if(!std(p)||W&&W.st&&W.st.id===p.id)continue;const B=i=>p.buttons[i]?p.buttons[i].value||(p.buttons[i].pressed?1:0):0,x=dz(p.axes[0],.11),y=dz(p.axes[1],.14);if(!o.st)o.st=Math.sign(x)*Math.pow(Math.abs(x),1.45);/* a trigger moves very little: the first half of it is for small amounts */o.g=Math.max(o.g,Math.pow(cl((B(7)-.03)/.94,0,1),1.5));o.b=Math.max(o.b,Math.pow(cl((B(6)-.03)/.94,0,1),1.3));o.cd=o.cd||B(4)>.5?1:0;o.mx=x;o.my=-y;o.run=B(10)>.5||B(7)>.4?1:0;o.lx=dz(p.axes[2],.14);o.ly=dz(p.axes[3],.14);o.on=o.on||1}
   return o}
 /* buttons do one thing when you press them */
 function press(k){const P=PLAY();if(!P)return;const on=P.on();if(k==='ctl'){if(on)P.cmd(0);else{const b=document.querySelector('[onclick="G.play(1)"]');if(b)b.click();else P.cmd(1)}return}if(k==='cam'){if(window.CF3D)CF3D.next();return}if(!on)return;
-  if(k==='ok'){const b=[...document.querySelectorAll('#ply .bt button')].find(b=>!/'out'/.test(b.getAttribute('onclick')||''));if(b)b.click()}else if(k==='out')P.cmd('out');else if(k==='up'||k==='dn')P.shift(k==='up'?1:-1);else if(k==='4u'||k==='4d')P.four(k==='4u'?1:-1);else if(k==='lane')P.cmd('lane');else if(k==='clu')P.cmd('clu')}
-const SB={0:'ok',1:'up',2:'dn',3:'cam',5:'up',8:'out',9:'ctl',12:'4u',13:'4d',14:'lane',15:'clu'};let was={};
+  if(k==='ok'){const b=[...document.querySelectorAll('#ply .bt button')].find(b=>!/'out'/.test(b.getAttribute('onclick')||''));if(b)b.click()}else if(k==='out')P.cmd('out');else if(k==='up'||k==='dn')P.shift(k==='up'?1:-1);else if(k==='4u'||k==='4d')P.four(k==='4u'?1:-1);else if(k==='lane')P.cmd('lane');else if(k==='clu')P.cmd('clu');else if(k==='gm')P.cmd('gm')}
+const SB={0:'ok',1:'up',2:'dn',3:'cam',5:'up',8:'out',9:'ctl',10:'gm',12:'4u',13:'4d',14:'lane',15:'clu'};let was={};
 function edge(k,v){const a=was[k];was[k]=v;return v&&!a}
 function loop(){const l=pads();if(!l.length){if(seen){seen=0;was={};document.body.classList.remove('padon');say('Controller disconnected.')}setTimeout(loop,700);return}
   if(!seen){seen=1}for(const p of l)if(!told[p.id]){told[p.id]=1;say(std(p)?'🎮 '+nm(p)+' connected. The buttons are listed under Me, Controller and wheel.':wheelOn(l)?'🎮 '+nm(p)+' connected.':'🎮 '+nm(p)+' found. Set it up once under Me, Controller and wheel.')}
@@ -34,7 +34,7 @@ function loop(){const l=pads();if(!l.length){if(seen){seen=0;was={};document.bod
   requestAnimationFrame(loop)}
 const say=t=>{try{toast(t)}catch(e){}};
 document.addEventListener('pointerdown',e=>{if(e.isTrusted&&e.pointerType!=='mouse')document.body.classList.remove('padon')},true);
-const st=document.createElement('style');st.textContent='body.padon #ply .pd,body.padon #ply .wh,body.padon #ply .st,body.padon #ply .gx,body.padon #ply .gr{opacity:0;pointer-events:none}.pbar{display:block;height:10px;border-radius:5px;background:#2a3038;overflow:hidden;margin:4px 0 10px;position:relative}.pbar i{position:absolute;left:0;top:0;bottom:0;background:#ff5a47;border-radius:5px}';document.head.appendChild(st);
+const st=document.createElement('style');st.textContent='body.padon #ply .wh,body.padon #ply .st,body.padon #ply .gx,body.padon #ply .gr{opacity:0;pointer-events:none}.pbar{display:block;height:10px;border-radius:5px;background:#2a3038;overflow:hidden;margin:4px 0 10px;position:relative}.pbar i{position:absolute;left:0;top:0;bottom:0;background:#ff5a47;border-radius:5px}';document.head.appendChild(st);
 /* a shake in the hands when something hits or grinds */
 function buzz(k){const s={crash:[1,1,420],grind:[.2,.9,260],clunk:[.7,.3,140],chirp:[.1,.4,120]}[k];if(!s||!ctl())return;for(const p of pads()){const v=p.vibrationActuator;if(v&&v.playEffect)try{const r=v.playEffect('dual-rumble',{duration:s[2],strongMagnitude:s[0],weakMagnitude:s[1]});if(r&&r.catch)r.catch(()=>{})}catch(e){}}}
 /* ---------- the set-up: move each part once ---------- */
