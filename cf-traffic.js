@@ -57,7 +57,9 @@ function want(W,e,R,c){const i=R.at(c.m);if(c.me)return Math.max(1.5,Math.min(R.
 function follow1(W,e,R,c,o,v0){const T=c.o.T,s0=2.2;return o?idm(c.v,v0,gapTo(c,o),c.v-o.v,T,c.o.a,c.o.b,s0):idm(c.v,v0,1e9,0,T,c.o.a,c.o.b,s0)}
 /* what makes this driver stop: a light, a stop sign, a turn across traffic. Gives the distance left, or a big number */
 function lines(W,e,R,c,L,dt,lead){let d=1e9,why=0;
-  for(const g of e.sigs){const lt=g[1]==='l',ln=c.dir>0?g[0]:g[0]+(lt?31:24),x=(ln-c.m)*c.dir;if(x<-1.6||x>220||c.held===g)continue;
+  for(const g of e.sigs){const lt=g[1]==='l',ln=c.dir>0?g[0]:g[0]+(g[4]||(lt?31:24)),x=(ln-c.m)*c.dir;if(x<-1.6||x>220||c.held===g)continue;
+    /* a railroad: stop while a train is coming, and never on the tracks when the road ahead is full */
+    if(g[1]==='r'){const T=window.CFTRAIN,q=T&&T.shut(g[2].key,e.t+W.t*1000),stop=c.v*c.v/(2*Math.max(1.5,c.o.b*1.2));let no=q&&x>-1&&(x>stop*.8||q[2]-e.t-W.t*1000<9000);if(!no&&x>-1&&lead&&lead.v<2.2&&(lead.m-ln)*c.dir>0&&(lead.m-ln)*c.dir-lead.o.len/2<(g[4]||14)+c.o.len+2)no=1;if(no&&x<d){d=Math.max(.05,x);why=10}continue}
     if(lt){const s=light(g[2],e.t+W.t*1000,g[3]),stop=c.v*c.v/(2*Math.max(1.5,c.o.b*(c.o.p===3||c.sty===3?1.7:1.15)));let red=s.k==='r'||(s.k==='y'&&x>stop);if(red&&s.k==='r'&&x<0)red=false;if(s.k==='r'&&s.on<1.1&&c.v>6&&x<stop*.7)red=false;
       if(s.k==='g'&&c.gr!==g&&c.v<.5&&x<12){c.gr=g;c.lag=c.o.p===4?1.5+c.o.ph/33:c.o.p===3?.1:.5+c.o.ph/99}if(c.lag>0&&s.k==='g'&&x<12){c.lag-=dt;red=true}if(s.k!=='g')c.gr=null;
       /* never wait in the middle of the crossing: if there is no room on the other side, stay behind the line */
@@ -100,7 +102,7 @@ function plan(W,e,R,c,dt,FW,BW){const L=c.dir>0?FW:BW,i=R.at(c.m),/* 0 the other
       const f=ok&&ahead(L,o,0,0);if(f&&gapTo(o,f)<16+o.v*.5)ok=false;if(ok&&!L.some(q=>q.ps)){c.ps=o;c.pt=0;c.ln=1;c.stuck=0}}}
   if(c.ps){const t=c.ps;c.pt+=dt;const gone=t.st||W.cars.indexOf(t)<0&&!t.me,x=(c.m-t.m)*c.dir;let bad=false;for(const q of vs){const z=(q.m-c.m)*c.dir;if(z>0&&z/Math.max(1,q.v+c.v)<gainT(14-x,c.v-t.v,Math.max(1,c.o.a*.75),Math.max(3,Math.min(9,v0-t.v)))+.5)bad=true}
     if(gone||x>(c.o.len+t.o.len)/2+6+(c.me&&e.sty===3?0:4)){c.ln=0;if(c.y<.25)c.ps=null}else if(bad&&x<-2){a=Math.min(a,-4.5);if(x<-(c.o.len+t.o.len)/2-2)c.ln=0,c.y<.25&&(c.ps=null)}else if(bad)a=c.o.a;why=7;hold=t;if(c.pt>25){c.ln=0;c.ps=null}}
-  if(c.me){if(!why&&o&&a<free-.25&&gapTo(c,o)<70+c.v*2){why=1;hold=o}if(why===2&&o&&gapTo(c,o)<14&&o.v<1.5)why=6,hold=o;if(why===1&&o&&o.v<1){const g=nextOf(e.sigs,c.m,1);if(g&&g[0]-c.m<130){why=g[1]==='l'?6:9;hold=o}}if(!why&&R.te[i]<R.me[i]-2)why=4;c.why=why;c.who=hold}
+  if(c.me){if(!why&&o&&a<free-.25&&gapTo(c,o)<70+c.v*2){why=1;hold=o}if(why===2&&o&&gapTo(c,o)<14&&o.v<1.5)why=6,hold=o;if(why===1&&o&&o.v<1){const g=nextOf(e.sigs,c.m,1);if(g&&g[0]-c.m<130){why=g[1]==='l'?6:g[1]==='r'?11:9;hold=o}}if(!why&&R.te[i]<R.me[i]-2)why=4;c.why=why;c.who=hold}
   c.na=a}
 function stepW(W,e,R,dt){const FW=[],BW=[];for(const c of W.cars)if(!c.st)(c.dir>0?FW:BW).push(c);const me=W.me;if(me&&me.on)FW.push(me);W.m=me?me.m:W.m;
   for(const c of FW)plan(W,e,R,c,dt,FW,BW);for(const c of BW)plan(W,e,R,c,dt,FW,BW);

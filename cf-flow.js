@@ -53,7 +53,7 @@ const live=L=>X&&X.L===L?X:null;
 function why(L,now){const x=live(L);if(!x)return null;if(x.live)return null;const st=legState(L,now,1);if(st.stop)return null;const P=x.sim.P[at(st.t)],v=P[2],w=P[3],o=P[4],mph=Math.round(P[7]/MPH),r={w,v};
   if(w===1)r.t=P[7]<1?(v<1?'🚗 Stopped behind another car':'🚗 Slowing for a stopped car'):(o&&o.p===0?'🐢 Behind a slow driver doing ':o&&o.p===4?'🤳 Behind someone who is not paying attention, doing ':'🚗 Behind a car doing ')+mph;
   else if(w===2){const g=(L.sigs||[]).find(g=>g[1]==='l'&&(g[0]-st.f)*L.dist>-2),k=g&&TRAF.light(g,now,limitAt(L,g[0])>38).k;r.t=k==='g'&&v<1?(((g[0]-st.f)*L.dist)<14&&P[7]<2&&o?'🟢 No room past the light, so you keep the crossing open':'🟢 The light just turned green'):v<1?'🔴 Waiting at a red light':'🔴 Slowing for a red light'}
-  else if(w===3)r.t=v<1?'🛑 Stopped at a stop sign':'🛑 Slowing for a stop sign';else if(w===5)r.t='👀 Waiting for a gap to pull out';else if(w===6)r.t='🔴 In line at a red light';else if(w===9)r.t='🛑 In line at a stop sign';
+  else if(w===10){const g=L._j&&L._j.g.find(g=>g[1]==='r'&&g[0]-st.f*L.dist>-2),T=window.CFTRAIN,q=g&&T&&T.shut(g[2].key,now);r.t=!q&&v<1?'🚂 No room past the tracks, so you wait before them':v<1?'🚂 Waiting for a train':'🚂 Slowing for a railroad crossing'}else if(w===11)r.t='🚂 In line at the railroad crossing';else if(w===3)r.t=v<1?'🛑 Stopped at a stop sign':'🛑 Slowing for a stop sign';else if(w===5)r.t='👀 Waiting for a gap to pull out';else if(w===6)r.t='🔴 In line at a red light';else if(w===9)r.t='🛑 In line at a stop sign';
   else if(w===7)r.t='↖️ Passing '+(o&&o.p===0?'a slow driver':'another car');else if(w===8)r.t='↙️ Your lane ends. Merging';else r.t='';return r}
 /* ---------- the picture ---------- */
 function geo(L,m,z,mpp){const l=lanes(L,clampN(m/L.dist,0,1)),n=Math.max(1,l[0]),o=l[1],k=Math.max(.14,.17/mpp),x=([1.6,1.25][z-16]||1)/mpp;return{n,o,k,lp:(n===1&&o===1?4.2:3.4)*x}}
@@ -70,7 +70,7 @@ function frame(L,f,now,dt){tick(now,1);const x=live(L);if(!x||!map||!ART)return 
     const sa=a[4],sb=b[4];if(sa||sb){const J=sa?a[10]:b[10],br=sa?a[11]:b[11],pos=q=>q[4]===2?-q[5]:q[4]===1?q[5]:(q[1]-J)*q[6],p=pos(a)+(pos(b)-pos(a))*k,out=sb===1||sa===1;c.J=J;c.b=br;if(out?p>0:p<0){c.s=Math.abs(p);c.side=out?1:2}else c.m=J+p*a[6]}l.push(c)}
   const kk=1-Math.exp(-dt/.45),lines=L._j?L._j.g:[];
   for(const d of[1,-1]){const row=l.filter(c=>c.dir===d&&!c.side).sort((a,b)=>(b.m-a.m)*d),prev={};for(const c of row){const g=geo(L,c.m,z,mpp),vl=28*g.k*mpp+1.3,ex=Math.max(0,(vl-6)/2),ln=Math.round(c.y),pos=c.m*d;let want=0;
-      if(ex>0){for(const G of lines){const lx=d>0?G[0]:G[0]+(G[1]==='l'?31:24),q=(lx-c.m)*d;if(q>-2&&q<30)want=Math.max(want,ex*clampN((5-c.v)/4,0,1)*(1-q/30))}if(prev[ln]!=null)want=Math.max(want,Math.min(70,pos-(prev[ln]-vl)))}
+      if(ex>0){for(const G of lines){const lx=d>0?G[0]:G[0]+(G[4]||(G[1]==='l'?31:24)),q=(lx-c.m)*d;if(q>-2&&q<30)want=Math.max(want,ex*clampN((5-c.v)/4,0,1)*(1-q/30))}if(prev[ln]!=null)want=Math.max(want,Math.min(70,pos-(prev[ln]-vl)))}
       const s=V[c.id]||(V[c.id]={sh:want,off:null,deg:null});s.sh+=(want-s.sh)*kk;s.seen=now;c.at=c.m-s.sh*d;prev[ln]=pos-s.sh}}
   for(const i in V)if(V[i].seen!==now&&!l.some(c=>c.id===+i))delete V[i];
   x.l=l;const g=gm,s=V[0],off=((g.n+g.o)/2-.5-y)*g.lp*sd;s.off=s.off==null?off:s.off+(off-s.off)*(1-Math.exp(-dt/.3));s.k=s.k==null?g.k:s.k+(g.k-s.k)*kk;return{shift:s.sh/tot,off:s.off,k:s.k,z,mpp,bl:P?P[6]:0}}
@@ -89,5 +89,5 @@ const chips=()=>on()?'<div style="display:flex;gap:5px;margin-top:7px" role="gro
 /* police see how you drive, not only how fast. Returns 1 when that is what you get stopped for */
 const wild=()=>sty()===3&&Math.random()<.16;
 const blink=now=>{if(!X||!X.sim)return 0;const st=legState(X.L,now,1);return X.sim.P[at(st.t)][6]||0};
-window.CFFLOW={world:()=>X&&X.l||null,blink,tick,why,frame,draw,clear,set,chips,wild,extra:()=>on()?FAST[sty()]:0,lanes,on:L=>!!live(L),risk:()=>RISK[sty()],wear:()=>WEAR[sty()],mpg:()=>GAS[sty()],cop:()=>COP[sty()],STYLE,state:()=>X};
+window.CFFLOW={redo:()=>{if(X&&X.sim)X.sched=null},world:()=>X&&X.l||null,blink,tick,why,frame,draw,clear,set,chips,wild,extra:()=>on()?FAST[sty()]:0,lanes,on:L=>!!live(L),risk:()=>RISK[sty()],wear:()=>WEAR[sty()],mpg:()=>GAS[sty()],cop:()=>COP[sty()],STYLE,state:()=>X};
 })();
