@@ -106,7 +106,7 @@ const needs=c=>c.job&&c.job.nd?c.job.nd:c.plan?c.plan.need:[],missing=c=>needs(c
 const wait=c=>!!(c.job&&c.job.nd&&missing(c).length);
 function price(c,n,src,q){const p=n.k==='tool'?dol(TL[n.id][1]):n.k==='sup'?dol(SP[n.id][1]):partCost(c,FF()[n.id])*(n.n||1);if(n.k!=='part')return Math.round(p*(src==='net'?.85:src==='dealer'?1.3:1));return Math.round(p*({net:.76,yard:.32,dealer:1.85}[src]||1)*(q==='eco'&&(src==='store'||src==='ship'||src==='net')?.66:1))}
 const QL={eco:.6,std:1,dealer:1.35};
-const inStock=(c,n,st)=>n.k!=='part'||seeded('stk'+st.n+n.id+c.spec.model+Math.floor(NOW()/DAY))()<(price(c,n,'store')<dol(100)?.92:price(c,n,'store')<dol(300)?.72:.4);
+const inStock=(c,n,st)=>n.k!=='part'||!c.spec.imp&&seeded('stk'+st.n+n.id+c.spec.model+Math.floor(NOW()/DAY))()<(price(c,n,'store')<dol(100)?.92:price(c,n,'store')<dol(300)?.72:.4);
 const store=c=>nearStore(c.loc&&c.at!=='shop'?c.loc:S.garage),dealer=()=>{const x=nearPois(S.garage,['dealer'],0,60000).sort((a,b)=>a.d-b.d)[0];return x?{n:x.p.n,lat:x.p.lat,lng:x.p.lng,d:x.d}:null};
 /* the map has no pick-and-pull yards, so this one is made up. It stays in the same place */
 const yard=()=>{const r=seeded('yard'+(S.garage.cell||S.garage.lat)),q=offset(S.garage,6000+r()*9000,r()*360);return{n:'the salvage yard',lat:+q.lat.toFixed(5),lng:+q.lng.toFixed(5),d:hav(S.garage,q),made:1}};
@@ -136,8 +136,8 @@ function order(c,quiet){const sh=ui.sh,now=NOW(),want=missing(c).filter(n=>!comi
   if(src==='yard'){if(!hasTool('hand')){toast('You need your own socket set to pull parts.');return}}else if(!pay(tot+fee,'Parts and supplies for the '+carName(c.spec)))return;
   const mk=n=>({k:n.k,id:n.id,car:c.id,pr:price(c,n,src,sh.q),q:src==='dealer'?QL.dealer:QL[sh.q]||1,lend:src==='store'&&n.k==='tool'&&TL[n.id][2]&&!sh.buy?1:0}),put=(l,mode,at,store)=>{if(l.length)ords().push({id:S.nextId++,car:c.id,items:l.map(mk),mode,at:Math.round(at),store})};
   if(src!=='yard')c.spent=(c.spent||0)+Math.round(buy.filter(n=>n.k!=='tool').reduce((a,n)=>a+price(c,n,src,sh.q),0)+fee);
-  if(src==='store'||src==='ship'){const a=buy.filter(n=>inStock(c,n,st)),b=buy.filter(n=>!a.includes(n)),tm=new Date(now+DAY);tm.setHours(10,0,0,0);const s={n:st.n,lat:st.lat,lng:st.lng};if(src==='store'){put(a,'pick',now,s);put(b,'pick',tm.getTime(),s)}else{put(a,'ship',nextStoreOpen(now)+R(1.5,4)*H,s);put(b,'ship',tm.getTime()+R(1,4)*H,s)}}
-  else if(src==='net')put(buy,'ship',now+(netEra()?R(2,5):R(7,14))*DAY,{n:netEra()?'the online store':'mail order'});
+  if(src==='store'||src==='ship'){const a=buy.filter(n=>inStock(c,n,st)),b=buy.filter(n=>!a.includes(n)),tm=new Date(now+(c.spec.imp?Math.round(R(6,13)):1)*DAY);/* parts for a car nobody sells here come from far away */tm.setHours(10,0,0,0);const s={n:st.n,lat:st.lat,lng:st.lng};if(src==='store'){put(a,'pick',now,s);put(b,'pick',tm.getTime(),s)}else{put(a,'ship',nextStoreOpen(now)+R(1.5,4)*H,s);put(b,'ship',tm.getTime()+R(1,4)*H,s)}}
+  else if(src==='net')put(buy,'ship',now+(netEra()?c.spec.imp?R(8,16):R(2,5):R(7,14))*DAY,{n:netEra()?'the online store':'mail order'});
   else if(src==='yard'){const y=yard();put(buy,'yard',now,{n:y.n,lat:y.lat,lng:y.lng})}
   else{const d=dealer(),tm=new Date(now+DAY);tm.setHours(10,0,0,0);put(buy,'pick',tm.getTime(),{n:d.n,lat:d.lat,lng:d.lng,deal:1})}
   log(src==='yard'?'You plan to pull '+buy.map(label).join(', ').toLowerCase()+' at the salvage yard.':'You ordered '+buy.map(label).join(', ').toLowerCase()+' for the '+carName(c.spec)+'.');sh.off={};if(quiet)return;tick(now);save();render();sheet(c.id)}

@@ -20,7 +20,8 @@ function rule(p){return p&&p.h&&real()?parse(p.h):null}
 function at(p,t,def){let w=rule(p);if(!w){if(!def)return null;w=DAY.map((_,i)=>def[2]&&def[2].includes(i)?[]:[[def[0],def[1]]])}
   for(let i=-1;i<8;i++){const d=mid(t);d.setDate(d.getDate()+i);for(const[a,b]of w[d.getDay()]){const x=when(d,a),y=when(d,b);if(t>=x&&t<y){let e=y;for(let n=1;n<8;n++){const q=new Date(d);q.setDate(q.getDate()+n);const z=w[q.getDay()][0];if(z&&when(q,z[0])<=e)e=when(q,z[1]);else break}return{o:1,t:e,all:e-t>6*D}}if(x>t)return{o:0,t:x}}}return{o:0,t:0}}
 const day=(t,n)=>{const a=mid(t)-mid(n),k=Math.round(a/D);return k===0?'':k===1?' tomorrow':' '+new Date(t).toLocaleDateString([],{weekday:'long'})};
-const say=(p,t,def)=>{const s=at(p,t,def);if(!s)return'';return s.all?'Open 24 hours.':s.o?'Open now, until '+clock(s.t)+(s.t-t>20*H?day(s.t,t):'')+'.':s.t?'<span class="bad">Closed now.</span> Opens'+day(s.t,t)+' at '+clock(s.t)+'.':'<span class="bad">Closed.</span>'};
+const hm=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const say=(p,t,def)=>{const s=at(p,t,def);if(!s)return'';return s.all?'Open 24 hours.':s.o?'Open now, until '+hm(s.t)+(s.t-t>20*H?day(s.t,t):'')+'.':s.t?'<span class="bad">Closed now.</span> Opens'+day(s.t,t)+' at '+hm(s.t)+'.':'<span class="bad">Closed.</span>'};
 /* ---------- which name the agency uses for a car ---------- */
 const SKIP=/^(2WD|4WD|AWD|FWD|RWD|PICKUP|CAB|CHASSIS|CONVERTIBLE|COUPE|SEDAN|WAGON|HATCHBACK|FFV|CARGO|PASSENGER|SPORT|UTILITY|TRUCK|BASIC|XL|LX|SE|LE|EX|DX|GT|SI|S|CREW|QUATTRO|XDRIVE|4MATIC|4MOTION|AUTO|ECO|TURBO|INCOMPLETE|LARGE|MIDSIZE|HYBRID|POLICE|5-DOOR|3-DOOR|2-DOOR|4-DOOR|4DR|2DR|NEW|ALL|WHEEL|DRIVE|VAN)$/;
 const norm=s=>s.replace(/[^A-Z0-9]/g,''),SER={BMW:1},big=m=>m.toUpperCase();
