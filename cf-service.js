@@ -83,7 +83,7 @@ function bias(o){const m={};eachLate(o,(i,u)=>{for(const k in i.b)m[k]=(m[k]||1)
 function wear(o){let x=1;eachLate(o,(i,u)=>{if(u>1)x+=i.wx*Math.min(2,u-1)});return x}
 const flat=o=>o.sv?(tread(o)<=3?2:1)*(psi(o)<26?1.5:1):1,wet=o=>o.sv&&tread(o)<4?.82:1,mpg=o=>o.sv?1-.002*Math.min(20,Math.max(0,35-psi(o))):1;
 /* miles that were just driven. Tires that are low or never rotated wear faster */
-function drove(o,mi){if(!o.sv||!o.sv.tires)return;const x=(used(o,'rot')>1?.25:0)+(psi(o)<28?.25:0);o.sv.tires[0]-=Math.round(mi*x)}
+function drove(o,mi){if(!o.sv||!o.sv.tires)return;const x=(used(o,'rot')>1?.25:0)+(psi(o)<28?.25:0)+(window.CFWH?CFWH.wear(o):0);if(window.CFWH)CFWH.drove(o,mi);o.sv.tires[0]-=Math.round(mi*x)}
 function done(o,id){ensure(o);if(!o.sv||!I[id])return;const T=temp();o.sv[id]=[o.miles,now(),1];if(id==='air')o.sv.air.push(35,T==null?60:T);if(id==='tires')for(const k of['air','rot'])done(o,k)}
 /* a repair that includes the service */
 const BY={plugs:['plugs'],dist:['plugs'],tires:['tires'],atf:['atf'],trans:['atf'],deadtr:['atf'],belt:['belt'],alt:['belt'],deadalt:['belt'],batt:['batt'],deadbatt:['batt'],tbelt:['tbelt'],hose:['cool'],rad:['cool'],wpump:['cool'],hgask:['cool','oil','plugs'],rings:['oil','cool','plugs'],seized:['oil','cool','plugs','belt','tbelt'],oilpan:['oil'],calip:['brk'],bline:['brk']};
