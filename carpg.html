@@ -14,7 +14,7 @@ html,body{overscroll-behavior:none;touch-action:pan-x pan-y;-webkit-text-size-ad
 #top{position:absolute;top:0;left:0;right:0;z-index:1000;background:#161616;border-bottom:1px solid #333;padding:calc(6px + env(safe-area-inset-top)) 10px 6px;display:flex;gap:10px;align-items:center}
 #cash{font-weight:700;color:#5fd38d;font-size:17px;white-space:nowrap}
 #status{flex:1;font-size:12.5px;color:#bbb;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#map{position:absolute;top:44px;bottom:calc(58px + env(safe-area-inset-bottom));left:0;right:0;background:#222}
+#map{position:absolute;isolation:isolate;top:44px;bottom:calc(58px + env(safe-area-inset-bottom));left:0;right:0;background:#222}
 #nav{position:absolute;bottom:0;left:0;right:0;z-index:1000;background:#161616;border-top:1px solid #333;display:flex;padding-bottom:env(safe-area-inset-bottom)}
 #nav button{flex:1;background:none;border:0;color:#999;padding:8px 0 9px;font-size:11px}
 #nav button b{display:block;font-size:19px;font-weight:400}
@@ -112,7 +112,10 @@ details.gd{border-bottom:1px solid var(--line)}details.gd summary{padding:13px 2
 <script src="cf-rent.js" onerror="void 0"></script>
 <script src="cf-start.js" onerror="void 0"></script>
 <script src="cf-hills.js" onerror="void 0"></script>
+<script src="cf-lineup.js" onerror="void 0"></script>
+<script src="cf-gens.js" onerror="void 0"></script>
 <script src="cf-looks.js" onerror="void 0"></script>
+<script src="cf-body.js" onerror="void 0"></script>
 <script src="cf-art.js" onerror="void 0"></script>
 <script src="cf-tiles.js" onerror="void 0"></script>
 <script src="cf-scene.js" onerror="void 0"></script>
@@ -147,7 +150,7 @@ details.gd{border-bottom:1px solid var(--line)}details.gd summary{padding:13px 2
 
 <script>
 /* CARPG — Redline Digital. Engine file. Car table lives in cf-cars.js. */
-const CF_VERSION='3.40.0';
+const CF_VERSION='3.41.0';
 const MIN=60000, HOUR=3600000, DAY=86400000, MI=1609.34;
 const REAL_Y=new Date().getFullYear();
 const START_CASH=6500, GAS_PRICE=3.30, TAX=0.06, TITLE_FEE=15;
@@ -218,7 +221,11 @@ const BUDGET={'Kia':.9,'Hyundai':.9,'Geo':.75,'Daewoo':.7,'Yugo':.5,'Suzuki':.8,
 const HOLDS={'Toyota':1.25,'Honda':1.25,'Lexus':1.2,'Subaru':1.15,'Jeep':1.12};
 const EUROLUX=['BMW','Mercedes-Benz','Audi','Jaguar','Land Rover','Saab','Volvo','MINI'];
 function makeWeight(m,s){const ab=window.CFABR&&CFABR.weight(m,s);if(ab!=null)return ab;if(COMMON.includes(m))return 1;if(PREMIUM[m])return m==='Porsche'?0.08:0.35;if(UNCOMMON.includes(m))return 0.3;return 0.004}
-function randomSpec(){if(IMP){const s=IMP.stray();if(s)return s}const N=ROWN();for(let n=0;n<400;n++){const s=specAt(Math.floor(Math.random()*N));const age=NOWY()-s.y;const wa=age<8?0.45:age<=25?1:age<=33?0.3:0.12;if(Math.random()<wa*makeWeight(s.make,s))return s}return specAt(Math.floor(Math.random()*N))}
+/* pk: a number a car is born with. It decides its cab, its trim and its package (cf-lineup.js) */
+function randomSpec(){const s=randomSpec0();if(s&&s.pk==null&&!s.bike)s.pk=1+Math.floor(Math.random()*9999);return s}
+/* the trim it came with, in words. '' when there is nothing to say, and for cars from before 3.41 */
+function trimOf(s){if(!s||s.pk==null||s.bike||s.trl||!window.CFLINE||!ART)return'';const k=ART.bodyOf(s);let t=window.CFLINE.pack(s,k);if((k==='pickup'||k==='truck')&&window.CFLOOK&&!/Cab|Crew/i.test(t)){const c=CFLOOK.cabWord(s,k);if(c)t=c+(t?' · '+t:'')}return t}
+function randomSpec0(){if(IMP){const s=IMP.stray();if(s)return s}const N=ROWN();for(let n=0;n<400;n++){const s=specAt(Math.floor(Math.random()*N));const age=NOWY()-s.y;const wa=age<8?0.45:age<=25?1:age<=33?0.3:0.12;if(Math.random()<wa*makeWeight(s.make,s))return s}return specAt(Math.floor(Math.random()*N))}
 function classBase(c){if(c.includes('Two Seaters'))return 38000;if(c.includes('Minicompact'))return 26000;if(c.includes('Subcompact'))return 20000;if(c.includes('Compact'))return 22000;if(c.includes('Midsize Cars'))return 27000;if(c.includes('Large'))return 33000;if(c.includes('Wagon'))return 27000;if(c.includes('Small Pickup'))return 26000;if(c.includes('Pickup'))return 38000;if(c.includes('Minivan'))return 32000;if(c.includes('Small Sport'))return 28000;if(c.includes('Standard Sport'))return 42000;if(c.includes('Sport Utility'))return 33000;if(c.includes('Van'))return 34000;return 30000}
 const isTruck=s=>s.cls.includes('Pickup');
 const isBike=c=>!!(c&&c.spec&&c.spec.bike);
@@ -266,6 +273,7 @@ const qualText=q=>q>=.9?'The work looks clean.':q>=.7?'The work looks okay. A fe
 const hillStat=o=>{const v=Math.floor(HILLS.climbMph(pullOf({spec:o.spec,m:o.m},100),6,0));return v>=100?'holds highway speed up a steep hill':'holds about '+v+' mph up a steep hill'};
 function statLine(o){const z=quickBase(o),g=baseGrip(o.spec)*gripMult(o),f=fixOf(o.spec);return'about '+hpNow(o)+' hp · '+num(wtOf(o.spec))+' lb · 0 to 60 in about '+z.toFixed(1)+' s when healthy · corner grip '+g.toFixed(2)+' g'+(HILLS&&!o.spec.trl?' · '+hillStat(o):'')+(f&&f.hp||isBike(o)&&!o.spec.est?'':' · estimated')}
 const pickEng=o=>{const e=engOf(o);return{hp:Math.round(baseHp(o)*(o.m&&o.m.fi?1.4:1)),cyl:e.cyl,L:e.L,fuel:e.fuel,flags:(e.flags.includes('T')?'T':'')+(e.flags.includes('S')?'S':''),from:o.m&&o.m.sw?o.m.sw.from:carName(o.spec)}};
+const BODY=()=>ART&&window.CFBODY||null;
 /* cars on SwapLot: most are stock, some have a mod or two, a few are fully built */
 function rollMods(spec,type){if(spec.trl||spec.bike||spec.flags.includes('H'))return null;const fi0=spec.flags.includes('T')||spec.flags.includes('S'),tall=spec.cls.includes('Pickup')||spec.cls.includes('Sport Utility')||spec.cls.includes('Van');
   const sporty=spec.cls.includes('Two Seaters')||(spec.trans==='M'&&(fi0||spec.cyl>=6))||(spec.cyl>=8&&!tall),dull=spec.cls.includes('Van');
@@ -281,6 +289,7 @@ function modOptions(c){const m=modsOf(c),k=modScale(c.spec),b=boosted(c),out=[],
   if((m.p||0)<3){const i=m.p||0;out.push({t:'p',n:'Power stage '+(i+1)+': '+(b?POWN.fi:POWN.na)[i],parts:(b&&!m.fi?MODP.fi:MODP.na)[i]*k,hrs:MODP.hrsP[i],skill:MODP.skill[i],inside:i===2,gain:'about '+Math.round(((b?[1.15,1.3,1.5]:[1.06,1.15,1.28])[i]/(b?[1,1.15,1.3]:[1,1.06,1.15])[i]-1)*100)+'% more power'})}
   if((m.h||0)<3){const i=m.h||0;out.push({t:'h',n:'Handling stage '+(i+1)+': '+HANDN[i],parts:MODP.h[i]*k,hrs:MODP.hrsH[i],skill:MODP.skill[i],inside:i===2,gain:'about '+[8,7,8][i]+'% more grip in turns'})}
   if(!b&&!e.flags.includes('H')&&e.fuel!=='D'){out.push({t:'fiT',n:'Turbo kit',parts:4500*k,hrs:30,skill:6,inside:true,gain:'a lot more power, and a lot more strain'});out.push({t:'fiS',n:'Supercharger kit',parts:5500*k,hrs:26,skill:6,inside:true,gain:'a lot more power, and a lot more strain'})}
+  if(BODY()&&!c.trailer&&!isBike(c))out.push(...BODY().options(c,k,S.cars));
   return out}
 const swapDonors=c=>S.cars.filter(d=>d.id!==c.id&&!d.trailer&&!isBike(d)&&d.at==='garage'&&c.at==='garage'&&d.prop===c.prop&&!d.job&&!d.lookT1&&!d.onTrl&&!rigged(d)&&!(d.sale&&d.sale.buyer)&&!engOf(d).flags.includes('H')&&!c.spec.flags.includes('H'));
 function swapPlan(c,d){const k=modScale(c.spec),cross=(c.spec.drive==='F')!==(d.spec.drive==='F');return{parts:1500*k*(cross?1.4:1),hrs:40*(cross?1.4:1),skill:5,cross}}
@@ -291,7 +300,8 @@ function showMods(id){const c=carById(id);if(!c||c.trailer||isBike(c))return;con
   h+='<p class="dim">Upgrades make the car quicker or better in turns, but more power wears it harder: it breaks down more often and burns more gas. You get back about a third of what you spend when you sell. A shop does clean work. Your own work is only as good as your cars skill, and rough work breaks more.</p>';
   const row=(o,call)=>{const dq=modQuote(c,o,'diy'),sq=modQuote(c,o,'shop'),can=S.skill>=o.skill&&ws.k!=='road'&&!(ws.k==='lot'&&o.hrs>2.5)&&(!o.inside||ws.k==='in');
     return'<div class="say"><div class="t">'+esc(o.n)+'</div><div class="dim">'+esc(o.gain)+'</div><div class="row"><span>Yourself: '+fmt(dq.cost)+' parts, '+durTxt(dq.ms)+'</span><span class="dim">cars skill '+o.skill+(o.inside?', inside':'')+'</span></div><div class="row"><span>Shop: '+fmt(sq.cost)+', '+durTxt(sq.ms)+'</span></div><button class="b'+(can?'':' g')+'" onclick="'+call('diy')+'">Do it myself</button>'+(c.at==='garage'?'<button class="b g" onclick="'+call('shop')+'">Send it to a shop</button>':'')+'</div>'};
-  modOptions(c).forEach(o=>h+=row(o,kind=>'G.mod('+c.id+',\''+o.t+'\',\''+kind+'\')'));
+  const O=modOptions(c),rw=o=>row(o,kind=>'G.mod('+c.id+',\''+o.t+'\',\''+kind+'\')');O.filter(o=>!o.g).forEach(o=>h+=rw(o));
+  if(BODY()){h+='<h3>Body parts</h3>'+(BODY().line(c)?'<div class="card dim">Now: '+esc(BODY().line(c))+'.</div>':'');for(const[g,t]of[['panel','Panels: hood, doors, front, back'],['look','Spoilers, scoops, racks and wheels']]){const l=O.filter(o=>o.g===g);if(l.length)h+='<details><summary class="b g" style="list-style:none;text-align:center">'+t+'</summary>'+l.map(rw).join('')+'</details>'}}
   const ds=swapDonors(c);h+='<h3>Engine swap</h3>';
   if(!ds.length)h+='<div class="card dim">To swap an engine you need another car of yours parked at the same property. Its engine goes into this car, and this car\'s engine goes into that one, which will not run until someone hooks it up.</div>';
   ds.forEach(d=>{const p=swapPlan(c,d),e=pickEng(d),o={t:'sw',n:'Engine from your '+carName(d.spec)+': '+e.L+'L '+e.cyl+'-cyl'+(e.flags?' with boost':''),parts:p.parts,hrs:p.hrs,skill:p.skill,inside:true,gain:'Health of the two cars gets averaged. Power upgrades on this car\'s old engine go with it.'+(p.cross?' One is front-wheel drive and the other is not, so it is a harder job.':'')};h+=row(o,kind=>'G.mod('+c.id+',\'sw\',\''+kind+'\','+d.id+')')});
@@ -311,7 +321,8 @@ function startMod(id,t,kind,did,parts,fee){const c=carById(id);if(!c||c.trailer|
   c.job={kind,mod,to:c.hp,pts:0,fixDead:0,left:q.ms,lastT:now,t1:now+q.ms,atCap:0};if(parts)c.job.parts=parts;unlist(c);
   if(kind==='shop'){c.at='shop';const rs=nearPois(c.loc,['repair'],0,40000).sort((a,b)=>a.d-b.d)[0];c.job.shop=rs?rs.p.n:''}
   log(kind==='diy'?(parts&&parts.mode==='pick'?'You ordered the parts for the '+carName(c.spec)+': '+o.n+'. They are waiting at '+parts.store.n+'.':parts?'You ordered the parts for the '+carName(c.spec)+': '+o.n+'. They arrive around '+clock(parts.at)+'.':'You started on the '+carName(c.spec)+': '+o.n+'.'):(c.job.shop||'The shop')+' picked up the '+carName(c.spec)+' for '+o.n+'. Back around '+clock(c.job.t1)+'.');G.close();save();render()}
-function applyMod(c,j){const x=j.mod,m=c.m?Object.assign({},c.m):{p:0,h:0,fi:'',q:1};
+function applyMod(c,j){if(j.mod.t.startsWith('b_')){const b=BODY();if(!b)return;const x=b.apply(c,j.mod.t,{byId:carById,undent:o=>{if(FAULT&&(o.fl||[]).some(q=>q[0]==='dents')){o.hp=+Math.min(o.cap,o.hp+FAULT.remove(o,'dents')).toFixed(1);if(PART&&PART.own(o)){PART.match(o);PART.sum(o)}}}});if(j.kind==='diy')addXp(12);log((j.kind==='diy'?'You finished the ':'The shop brought back the ')+carName(c.spec)+'. '+x);return}
+  const x=j.mod,m=c.m?Object.assign({},c.m):{p:0,h:0,fi:'',q:1};
   if(x.t==='p')m.p=Math.min(3,(m.p||0)+1);else if(x.t==='h')m.h=Math.min(3,(m.h||0)+1);else if(x.t==='fiT')m.fi='T';else if(x.t==='fiS')m.fi='S';
   else if(x.t==='sw'){m.sw=x.eng;m.fi='';m.p=0;const hp2=+((c.hp+x.dhp)/2).toFixed(1);c.cap=Math.max(hp2,(c.cap+x.dcap)/2);c.hp=hp2}
   m.q=Math.min(m.q||1,x.q);c.m=m;if(j.kind==='diy')addXp(x.t==='sw'?60:x.t[0]==='f'?50:[15,30,50][(x.t==='p'?m.p:m.h)-1]||15);
@@ -326,7 +337,7 @@ const bandOf=hp=>BANDS.findIndex(b=>hp<b[0]);
 const bandName=i=>BANDS[clamp(i,0,4)][1];
 const bandMid=i=>[10,30,50,70,90][clamp(i,0,4)];
 function rollHealth(s,mi,care){if(s.bike)mi*=2;const age=NOWY()-s.y;const cap=clamp(100-mi/CEILING_MILES-age*0.5*care,15,97);const x=clamp(Math.pow(Math.random(),1.5)*care/1.1,0,1)*clamp((age+1)/7,.12,1);const hp=Math.max(3,cap-(cap-5)*x);const pd=hp<15?.6:hp<30?.3:hp<50?.1:.03;return{hp:+hp.toFixed(1),cap:+cap.toFixed(1),dead:Math.random()<pd?1:0}}
-function valueAt(car,hp,dead){const base=cleanValue(car.spec,car.miles)*TITLES[car.title].m;const g=0.15+0.95*Math.pow(clamp(hp/car.cap,0,1),1.2);return Math.max(scrapValue(car.spec)*(dead?1:2.5),(base*(car.m&&car.m.sw?.92:1)+modValue(car))*g*(dead?0.6:1)*(SERV&&car.basis!=null?SERV.worth(car):1))}
+function valueAt(car,hp,dead){const base=cleanValue(car.spec,car.miles)*TITLES[car.title].m;const g=0.15+0.95*Math.pow(clamp(hp/car.cap,0,1),1.2);return Math.max(scrapValue(car.spec)*(dead?1:2.5),(base*(car.m&&car.m.sw?.92:1)+modValue(car))*g*(dead?0.6:1)*(SERV&&car.basis!=null?SERV.worth(car):1)*(BODY()&&!car.trailer?BODY().worth(car):1))}
 const trueValue=car=>valueAt(car,car.hp,car.dead);
 const runs=car=>!car.dead;
 const milesBetweenFailures=hp=>16.9*Math.exp(0.0711*hp);   // about 5,000 miles at health 80, about 100 miles at health 25
@@ -1820,7 +1831,7 @@ function svHow(id,cid){const i=SERV&&SERV.I[id];if(!i)return;const c=cid&&carByI
 function finishFix(c,j){const F=FAULT.F,good=[],bad=[],redo=[];FAULT.sync(c);let back=0;if(!S.lrn)S.lrn={};const hq=PART&&j.kind==='diy'?PART.quality(j):null;c.jq=hq;
   for(const id of j.fids){const f=F[id],gap=Math.max(0,f.k-S.skill);if(!c.fl.some(x=>x[0]===id)){bad.push(f.n.toLowerCase());c.no=(c.no||[]).concat(id);if(j.kind==='shop')back+=Math.round(partCost(c,f)*1.4+f.h*SHOP_RATE*INF());else if(j.kind==='diy')addXp(3);if(PART&&j.kind==='diy')PART.renew(c,id)}
     else if(j.kind==='diy'&&Math.random()<.1*gap*(hq==null?1:1.3-hq)+(hq!=null&&hq<.45?.15:0)){redo.push(f.n.toLowerCase());addXp(4)}
-    else{c.hp=+Math.min(c.cap,c.hp+FAULT.remove(c,id)).toFixed(1);good.push(f.n.toLowerCase());if(SERV)SERV.fixed(c,id);if(j.kind==='diy'){addXp(8+7*f.k);S.lrn[id]=(S.lrn[id]||0)+1}}}
+    else{c.hp=+Math.min(c.cap,c.hp+FAULT.remove(c,id)).toFixed(1);if(id==='paint')delete c.bp;good.push(f.n.toLowerCase());if(SERV)SERV.fixed(c,id);if(j.kind==='diy'){addXp(8+7*f.k);S.lrn[id]=(S.lrn[id]||0)+1}}}
   c.jq=null;if(PART&&PART.own(c)){PART.done(c,j,j.kind==='diy'?j.fids.filter(f=>good.includes(F[f].n.toLowerCase())):[]);PART.match(c);PART.sum(c)}
   if(c.dead&&!c.fl.some(x=>F[x[0]].dead))c.dead=0;if(j.kind==='shop')c.at='garage';if(back){money(back,'Shop credit, '+carName(c.spec));c.spent=Math.max(0,(c.spent||0)-back)}FAULT.sync(c);
   const who=j.kind==='diy'?'You finished on the ':j.kind==='emp'?((empById(j.eid)||{}).name||'Your mechanic')+' finished the ':'The shop brought back the ';
@@ -2254,7 +2265,7 @@ const tripCar=tr=>tr.mode==='drive'?carById(tr.carId):tr.mode==='test'?listingBy
 /* the turn signal comes on about 45 meters before a corner. -1 left, 1 right */
 function blinkAt(L0,f){const p=L0.pts;if(p.length<3)return 0;const c=cumOf(p),m=f*c[c.length-1],k=cornersOf(p).find(x=>x-m<45&&m-x<9);if(k==null)return 0;const a=atM(p,c,Math.max(0,k-12)),q=atM(p,c,k),b=atM(p,c,Math.min(c[c.length-1],k+12)),d=((bearing([q[1],q[0]],[b[1],b[0]])-bearing([a[1],a[0]],[q[1],q[0]]))%360+540)%360-180;return d<0?-1:1}
 function vehArt(now){const tr=S.trip,dark=darkAt(now,S.loc,new Date(now).getHours()),c=tripCar(tr),v=mphNow(tr,now),st=tripNow(now),slow=v<2||mphNow(tr,now-900)-v>1.6;
-  return ART.top(c?ART.bodyOf(c.spec):tr.mode==='tow'?'tow':'taxi',c?ART.paint(c)[1]:tr.mode==='tow'?'#d8dde3':'#f2c230',0,slow,dark,st&&!st.done&&!st.stop?blinkAt(tr.legs[st.leg],st.f)||(FLOW&&FLOW.blink?FLOW.blink(now):0):0)}
+  return ART.top(c?ART.bodyOf(c.spec):tr.mode==='tow'?'tow':'taxi',c?ART.paint(c)[1]:tr.mode==='tow'?'#d8dde3':'#f2c230',0,slow,dark,st&&!st.done&&!st.stop?blinkAt(tr.legs[st.leg],st.f)||(FLOW&&FLOW.blink?FLOW.blink(now):0):0,c&&c.bp)}
 /* ---------- smooth movement ----------
    The rest of the game thinks once a second. While you travel, these few lines run on every screen refresh and only move
    the pictures and the map. They never change the trip, so arrival times and gas stay exactly the same. */
@@ -2361,7 +2372,7 @@ const lotAt=(pp,q)=>({lat:pp.n-q[1]/111320,lng:pp.w+q[0]/(111320*Math.cos(pp.lat
 function ownMade(){const o=[];for(const pp of S&&S.props||[])if(pp.site&&pp.site.gen&&pp.n!=null)for(const b of pp.site.b)if(b.id===pp.site.b[0].id)o.push({id:pp.cell||pp.id,p:b.p.map(q=>{const a=lotAt(pp,q);return[a.lat,a.lng]})});return o}
 function ownDrives(){const o=[];for(const pp of S&&S.props||[])if(pp.site&&pp.n!=null){spotsOf(pp);for(const d of pp.site.d)if(d[3])o.push([d[0],d[1].map(q=>{const a=lotAt(pp,q);return[+a.lat.toFixed(6),+a.lng.toFixed(6)]})])}return o}
 /* every car standing somewhere: yours and the ones you are going to look at. The close-up map finds each one a real place to park */
-function parkedCars(){if(!S||!S.garage||!ART)return[];const l=[],add=(id,o,p,home,own)=>{if(!o.spec.trl&&p&&p.lat!=null)l.push({id,lat:p.lat,lng:p.lng,home,own,color:ART.paint(o)[1],kind:ART.designOf(o.spec),old:o.spec.y<1997?1:0,age:ART.eraOf(o.spec.y),bike:isBike(o)?1:0})};
+function parkedCars(){if(!S||!S.garage||!ART)return[];const l=[],add=(id,o,p,home,own)=>{if(!o.spec.trl&&p&&p.lat!=null)l.push({id,lat:p.lat,lng:p.lng,home,own,color:ART.paint(o)[1],kind:ART.designOf(o.spec),old:o.spec.y<1997?1:0,age:ART.eraOf(o.spec.y),bike:isBike(o)?1:0,bp:o.bp})};
   const nth={};for(const c of S.cars){if(c.onTrl)continue;const gone=S.trip&&S.trip.carId===c.id&&S.trip.mode==='drive'||S.ctl&&S.ctl.c===c.id;if(c.at==='garage'&&!c.inside&&!c.trailer){const pp=S.props.find(p=>p.id===c.prop);if(!pp)continue;const i=nth[pp.id]=(nth[pp.id]||0)+1,q=spotsOf(pp)[i-1];if(gone)continue;add('c'+c.id,c,q?lotAt(pp,q):pp,1,1);if(q&&l.length&&l[l.length-1].id==='c'+c.id)l[l.length-1].deg=q[3]||0}else if(gone)continue;else if(c.at==='seller'||c.at==='road'){add('c'+c.id,c,c.loc,0,1);const h=c.hdg;if(h&&l.length&&l[l.length-1].id==='c'+c.id&&h[0]===c.loc.lat&&h[1]===c.loc.lng)l[l.length-1].deg=h[2]}}
   for(const x of S.listings)if(x.addr&&x.meet&&!x.deliv&&!(S.trip&&S.trip.mode==='test'&&S.trip.carL===x.id||S.ctl&&S.ctl.td===x.id))add('l'+x.id,x,x.meet,1,0);return l}
 const parkedAt=(id,p)=>{const w=SCENE&&SCENE.where?SCENE.where(id):null;return w||[p.lat,p.lng]},parkUp=id=>SCENE&&SCENE.where&&SCENE.where(id)?' style="position:relative;top:-'+(map.getZoom()>18?34:24)+'px"':'';
@@ -2435,7 +2446,7 @@ function healthLines(o,n){let h='';const est=hpEstimate(o,n),ce=capEstimate(o);i
 function adSee(l){if(!EYE||l.spec.trl)return'';const e=EYE.ex(l);if(!e)return'';const o=[];if(e.smash)o.push('a smashed front end');if(e.frame)o.push('doors that do not line up');if(e.rust>.22)o.push(e.rust>.6?'heavy rust':'rust along the bottom');if(e.dent>.5)o.push('dents');if(e.fade>.5)o.push('peeling paint');if(e.crack)o.push('a cracked windshield');if(e.lamp)o.push('a broken light');if(e.exh)o.push(l.spec.bike?'a rusty exhaust':'the exhaust hanging down');
   return o.length?'In the photos you see '+(o.length>1?o.slice(0,-1).join(', ')+' and '+o[o.length-1]:o[0])+'. ':'Nothing bad shows in the photos. '}
 function vListing(l){const delivered=!!(l.deliv&&l.deliv.paid&&atHome());const here=delivered||(!S.trip&&S.loc.place==='listing'&&S.loc.id===l.id);const heading=S.trip&&S.trip.destKind==='listing'&&S.trip.destId===l.id;
-  let h='<button class="b g" onclick="G.back()">‹ Back to listings</button><button class="b g" onclick="G.star('+l.id+')">'+(l.star?'★ Saved':'☆ Save')+'</button><h2>'+esc(carName(l.spec))+'</h2><div class="card"><div style="padding:0 0 8px">'+carHero(l,adLook(l),here?S.loc:null)+(ART?'<div class="dim" style="margin-top:4px">'+(l.spec.trl?'':ART.paint(l)[0]+'. ')+(l.did&&l.did.look?'Drawn the way it looks from the outside.':netEra()?adSee(l)+(here?'Walk around it to look closer.':'Photos show the outside only. Ask, then go look.'):here?'Walk around it to see what shape it is in.':'Drawn from the newspaper ad. There are no photos, so you cannot see what shape it is in until you go look.')+'</div>':'')+'</div><div class="row"><span class="price" style="font-size:20px">'+fmt(l.ask)+'</span><span class="dim">listed '+ago(l.t)+'</span></div><div class="dim">About '+fmt(buyTotal(l.ask))+' with '+(licOK()?'':'sales tax and ')+'title at this price</div>'+(()=>{const K=k=>here||kn(l,k),nl='<span class="dim">not listed</span>';if(here&&l.know){l.know.mi=l.know.spec=l.know.runs=l.know.title=l.know.mods=1}return(l.spec.trl?'':'<div>'+(K('mi')?num(l.miles)+' miles':'Miles: '+nl)+'</div>')+'<div class="dim">'+(K('spec')?esc(specLine(l.spec)):'Engine and transmission: not listed')+'</div><div class="dim">'+esc(l.spec.cls)+' · '+(K('title')?TITLES[l.title].n:'title not mentioned')+'</div>'+(MOT&&MOT.rule()?'<div class="dim">'+MOT.line(l)+'</div>':'')+(K('mods')?(hasMods(l)?'<div><b>Upgrades:</b> '+esc(modLine(l))+'</div>':''):'<div class="dim">Upgrades: not listed</div>')+(l.spec.trl||!K('spec')||!K('mods')?'':'<div class="dim">'+statLine(l)+'</div>')+(K('mi')&&K('spec')&&K('runs')&&K('title')&&K('mods')?'':'<div class="dim" style="margin-top:4px">The ad leaves things out. Message the seller to ask, or go see it.</div>')})()+'<div class="say">'+esc(l.desc)+'</div><div class="dim">Seller: '+esc(l.seller.name)+' · '+esc(l.town||'rural area')+' · about '+num(approxMi(l))+' mi from your garage</div></div>';
+  let h='<button class="b g" onclick="G.back()">‹ Back to listings</button><button class="b g" onclick="G.star('+l.id+')">'+(l.star?'★ Saved':'☆ Save')+'</button><h2>'+esc(carName(l.spec))+'</h2><div class="card"><div style="padding:0 0 8px">'+carHero(l,adLook(l),here?S.loc:null)+(ART?'<div class="dim" style="margin-top:4px">'+(l.spec.trl?'':ART.paint(l)[0]+'. ')+(l.did&&l.did.look?'Drawn the way it looks from the outside.':netEra()?adSee(l)+(here?'Walk around it to look closer.':'Photos show the outside only. Ask, then go look.'):here?'Walk around it to see what shape it is in.':'Drawn from the newspaper ad. There are no photos, so you cannot see what shape it is in until you go look.')+'</div>':'')+'</div><div class="row"><span class="price" style="font-size:20px">'+fmt(l.ask)+'</span><span class="dim">listed '+ago(l.t)+'</span></div><div class="dim">About '+fmt(buyTotal(l.ask))+' with '+(licOK()?'':'sales tax and ')+'title at this price</div>'+(()=>{const K=k=>here||kn(l,k),nl='<span class="dim">not listed</span>';if(here&&l.know){l.know.mi=l.know.spec=l.know.runs=l.know.title=l.know.mods=1}return(l.spec.trl?'':'<div>'+(K('mi')?num(l.miles)+' miles':'Miles: '+nl)+'</div>')+'<div class="dim">'+(K('spec')?esc(specLine(l.spec)):'Engine and transmission: not listed')+'</div><div class="dim">'+esc(l.spec.cls)+(trimOf(l.spec)?' · '+esc(trimOf(l.spec)):'')+' · '+(K('title')?TITLES[l.title].n:'title not mentioned')+'</div>'+(MOT&&MOT.rule()?'<div class="dim">'+MOT.line(l)+'</div>':'')+(K('mods')?(hasMods(l)?'<div><b>Upgrades:</b> '+esc(modLine(l))+'</div>':''):'<div class="dim">Upgrades: not listed</div>')+(l.spec.trl||!K('spec')||!K('mods')?'':'<div class="dim">'+statLine(l)+'</div>')+(K('mi')&&K('spec')&&K('runs')&&K('title')&&K('mods')?'':'<div class="dim" style="margin-top:4px">The ad leaves things out. Message the seller to ask, or go see it.</div>')})()+'<div class="say">'+esc(l.desc)+'</div><div class="dim">Seller: '+esc(l.seller.name)+' · '+esc(l.town||'rural area')+' · about '+num(approxMi(l))+' mi from your garage</div></div>';
   if(heading)return h+'<div class="card">'+(S.trip.mode==='test'?'You are out on the test drive in it.<button class="b g" onclick="G.tab(\'map\')">Back to the road</button>':'You are on your way here.')+'</div>'+vThread(l);
   if(BIKE)h+=BIKE.lotHtml(l);if(REAL)h+=REAL.lotHtml(l);
   if(!here){h+=vThread(l);const d=l.deliv;

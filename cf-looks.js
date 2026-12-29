@@ -347,17 +347,32 @@ tata.*(nano)|2008-2018|kei|310 150 165 223|slim|vert
 D.cabk=Object.assign({},D.ludov,{as:'van',l:[15,10,2]});
 /* the face a maker gives the rest of its cars */
 const FACE={bmw:'bmw','mercedes-benz':'mb',audi:'audi',volkswagen:'vw',tesla:'slot',chevrolet:'chevy',gmc:'gmc',dodge:'dodge',ram:'dodge',ford:'ford',toyota:'toyota',scion:'toyota',lexus:'lexus',honda:'honda',acura:'lexus',nissan:'nissan',infiniti:'maser',hyundai:'hyundai',genesis:'aston',kia:'kia',mazda:'mazda',subaru:'subaru',volvo:'volvo',renault:'renault',peugeot:'peugeot',citroen:'citroen',mini:'round',porsche:'round','alfa romeo':'alfa',jaguar:'jag','land rover':'lr',cadillac:'cadi',lincoln:'lincoln',jeep:'jeep',mitsubishi:'mitsu',buick:'mb',chrysler:'mb',pontiac:'bmw',opel:'opel',vauxhall:'opel',skoda:'skoda',maserati:'maser'};
-const T5={},r5=v=>Math.round(v/5)*5;
+/* the older generations of cf-gens.js */
+const GN=(()=>{const X=window.CFGENS;if(!X)return[];for(const n in X.D)if(!D[n])D[n]=X.D[n];
+  /* a two-door of the same body: one long door, the post further back */
+  for(const n of['kbox','lbox','aero','smooth','cabf','cvic']){const S=D[n];D[n+'2']=Object.assign({},S,{as:'coupe',n:2,a:S.a.map(q=>q&&Object.assign({},q,{p:[q.p[0]-6.5]}))})}
+  return X.RAW.split('\n').map(l=>{const q=l.split('|'),n=q.length;return{re:new RegExp('^(?:'+q.slice(0,n-6).join('|')+')'),y:q[n-6].split('-').map(Number),d:q[n-5],s:q[n-4].split(' ').map(Number),f:q[n-3],t:q[n-2],ft:q[n-1]}})})();
+const T5={},T6={},r5=v=>Math.round(v/5)*5,nameOf=s=>(s.make+' '+s.model).toLowerCase().replace(/ë/g,'e').replace(/š/g,'s');
+const genOf=(s,n)=>{const k=n+s.y;return T6[k]!==undefined?T6[k]:T6[k]=GN.find(r=>s.y>=r.y[0]&&s.y<=r.y[1]&&r.re.test(n))||null};
+/* which cab an older pickup has: '' short, x stretched, c with four doors. Back then most were short */
+const cabOf=(s,kind,g)=>{if(!g||!window.CFGENS.TRUCK.test(g.d)||kind!=='pickup'&&kind!=='truck')return null;if(kind==='truck')return'';if(s.pk==null)return'c';const p=s.pk%20,big=g.s[0]>500,a=s.y<1990?15:s.y<1998?10:5,b=big?s.y<1998?18:12:s.y<2000?20:13;return p<a?'':p<b?'x':'c'};
 /* the look of one car as a short text. '' when there is nothing special about it. kind: the general kind the game worked out */
-function of(s,kind){if(s.bike||s.trl||!s.make)return'';const n=(s.make+' '+s.model).toLowerCase().replace(/ë/g,'e').replace(/š/g,'s'),k=n+'|'+s.y+kind;if(T5[k]!=null)return T5[k];const hit=RAW.find(r=>s.y>=r.y[0]&&s.y<=r.y[1]&&r.re.test(n)),conv=kind==='convert';let o='';
-  if(hit){let d=hit.d,L=hit.s;/* a model line often has an open car, a wagon and a two-door too */const own=!!D[d];if(conv&&d!=='convert'){d='convert'}else if(kind==='wagon'&&(d==='sedan'||d==='brick'))d=d==='brick'?'brickw':'wagon';else if(d==='sedan'&&kind==='coupe')d='coupe';else if((d==='ludov'||d==='cabk')&&kind!=='van'&&kind!=='hatch')d='ludo';else if(kind==='truck'&&d==='pickup'){d='truck';L=[L[0]-25,L[1],L[2]-3,L[3]-20]}
-    const y=s.wm?[s.wm[0],s.wm[1],s.wm[2]||L[2],s.wm[3]||L[3]]:L;o='d:'+d+'/'+y.map(r5).join('-')+'/'+hit.f+'/'+hit.t+(own?'':'')}
-  else{const f=FACE[s.make.toLowerCase()];if(f||s.wm)o='d:'+kind+'/'+(s.wm?s.wm.map(r5).join('-'):'')+'/'+(f||'')+'/'}
+function of(s,kind){if(s.bike||s.trl||!s.make)return'';const n=nameOf(s),LN=window.CFLINE,rw=LN?LN.pick(s,kind):null,ge=genOf(s,n),cab=rw?null:cabOf(s,kind,ge),lv=LN&&s.pk!=null?LN.lev(s):1,k=n+'|'+s.y+kind+(rw?rw.s:'')+(cab||'')+(lv?'':'0');if(T5[k]!=null)return T5[k];
+  if(rw){if(rw.b==='c'&&kind==='sedan')kind='coupe';else if(rw.b==='p')kind=/Regular/.test(rw.cab)?'truck':'pickup'}const rs=rw?LN.sizeOf(rw).join('-'):'',raw=!ge||ge.f==='*'?RAW.find(r=>s.y>=r.y[0]&&s.y<=r.y[1]&&r.re.test(n)):null,hit=ge||raw,conv=kind==='convert';let o='',ft=(ge&&ge.ft||'').replace(/ +/g,'.');const plain=lv===0&&s.y>=1990&&s.y<2014&&!/^(bmw|mercedes|audi|lexus|acura|infiniti|cadillac|lincoln|jaguar|porsche|land rover|volvo|genesis|mini|bentley|rolls|maserati|tesla|saab)/.test(n)&&!/^(sports|muscle|convert|large)$/.test(kind);
+  const FT=()=>{const a=ft?ft.split('.'):[];if(plain)a.push('w0');return a.length?'//'+a.join('.'):''};
+  if(hit){let d=hit.d,L=hit.s;/* a model line often has an open car, a wagon and a two-door too */const as=D[d]?D[d].as:d,f=ge&&ge.f==='*'?(raw?raw.f:FACE[s.make.toLowerCase()]||''):hit.f;
+    if(conv&&as!=='convert'){d='convert'}else if(kind==='wagon'&&(as==='sedan'||as==='large')){d=d==='brick'?'brickw':'wagon';L=[L[0]+8,L[1],L[2]+4,L[3]]}else if(d==='sedan'&&kind==='coupe')d='coupe';else if(kind==='coupe'&&D[d+'2'])d+='2';else if(d==='econ'&&kind==='pvan')d='econw';else if(d==='econw'&&kind==='van')d='econ';else if((d==='ludov'||d==='cabk')&&kind!=='van'&&kind!=='hatch')d='ludo';
+    else if(kind==='truck'&&d==='pickup'){d='truck';L=[L[0]-25,L[1],L[2]-3,L[3]-20]}
+    else if(ge&&window.CFGENS.TRUCK.test(d)){if(rw)d+=/Regular/.test(rw.cab)?'':/Crew|Mega|Double|Unlimited|^$/.test(rw.cab)?'c':'x';else if(d==='mod'){if(cab==='')L=[L[0]-25,L[1],L[2]-3,L[3]-20];d+=cab||''}else if(cab){d+=cab;const e=cab==='c'?85:45;L=[L[0]+e,L[1],L[2]+2,L[3]+e]}}
+    const y=s.wm?[s.wm[0],s.wm[1],s.wm[2]||L[2],s.wm[3]||L[3]]:L;o='d:'+d+'/'+(rs||y.map(r5).join('-'))+'/'+f+'/'+hit.t+FT()}
+  else{const f=FACE[s.make.toLowerCase()];if(f||s.wm||rs)o='d:'+kind+'/'+(rs||(s.wm?s.wm.map(r5).join('-'):''))+'/'+(f||'')+'/'+FT()}
   return T5[k]=o}
+const cabWord=(s,kind)=>{const c=cabOf(s,kind,genOf(s,nameOf(s)));return c==null?'':c==='c'?'Crew Cab':c==='x'?'Extended Cab':'Regular Cab'};
 /* what strangers drive, so that a street has different cars on it. Only a few, because each one is a model to build */
 const ROAD={us:[['d:pickup/590-205-195-370/fordt/vert',.12],['d:pickup/585-205-190-365/chevy/vert',.08],['d:pickup/580-200-190-355/dodge/vert',.04],['d:sedan/485-185-145-280/toyota/slim',.12],['d:sedan/485-185-145-280/honda/slim',.09],['d:cross/460-185-170-270/toyota/slim',.12],['d:cross/455-185-170-260/honda/vert',.08],['d:suv/500-200-180-300/ford/vert',.09],['d:suv/520-205-190-295/chevy/vert',.06],['d:suvc/475-190-160-290/slot/slim',.05],['d:muscle/480-190-140-270/pony/tri',.03],['d:sedan/465-180-145-280/bmw/ell',.03],['d:minivan/510-200-175-305/honda/vert',.05],['d:golf/425-180-145-260/vw/std',.04]],
  eu:[['d:golf/425-180-145-260/vw/std',.16],['d:golf/405-175-145-260/renault/slim',.12],['d:golf/405-175-145-255/peugeot/slim',.1],['d:golf/410-175-145-255/opel/slim',.09],['d:wagon/470-185-145-270/skoda/ell',.1],['d:sedan/465-180-145-280/bmw/ell',.06],['d:wagon/485-185-145-285/audi/slim',.06],['d:mini/355-165-150-230/round/vert',.06],['d:ludov/440-185-180-280/peugeot/vert',.07],['d:cross/445-185-165-265/nissan/ell',.09],['d:cross/435-180-170-265/slim/vert',.05],['d:fast/470-185-145-290/slot/slim',.04]],
  jp:[['d:kei/340-150-170-250/slim/vert',.3],['d:golf/395-170-150-250/toyota/slim',.14],['d:wedge/450-175-150-270/toyota/vert',.1],['d:ludo/485-180-190-300/lexus/vert',.13],['d:keit/340-150-175-200/slim/dot',.07],['d:cabv/470-170-200-255/slim/vert',.08],['d:kei/400-170-150-255/honda/vert',.08],['d:sedan/485-185-145-280/toyota/slim',.1]]};
 const road=(region,h)=>{const l=ROAD[region]||ROAD.us;let t=0;for(const q of l)t+=q[1];h=(h%1)*t;for(const q of l){h-=q[1];if(h<=0)return q[0]}return l[0][0]};
-window.CFLOOK={D,of,road,ROAD,n:RAW.length,rows:RAW};
+const rowFor=s=>genOf(s,nameOf(s))||RAW.find(r=>s.y>=r.y[0]&&s.y<=r.y[1]&&r.re.test(nameOf(s)))||null;
+window.CFLOOK={D,of,cabWord,rowFor,road,ROAD,n:RAW.length,rows:RAW};
 })();
