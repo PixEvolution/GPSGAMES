@@ -53,7 +53,7 @@ function pumpAt(x,z,max){const X=V(),O=X.O();if(!O)return null;const q=SC().get(
 /* pumps and their posts are solid */
 const solid=(d,a,b,pad)=>{for(const g of prep(d))for(const p of g.pumps){const dx=a-p[0],dy=b-p[1],c=Math.cos(p[2]),s=Math.sin(p[2]);if(Math.abs(dx*c+dy*s)<2.3+pad&&Math.abs(-dx*s+dy*c)<.5+pad)return true}return false};
 /* a real shop door, or the spot on the map when it has no building */
-const KIND={food:1,store:1,parts:1,fuel:1,wash:1,laundry:1,gym:1,hair:1,wear:1,library:1,park:1,cinema:1,dealer:1,bar:1,sos:1};
+const KIND={food:1,store:1,parts:1,fuel:1,wash:1,laundry:1,gym:1,hair:1,wear:1,library:1,park:1,cinema:1,dealer:1,bar:1,sos:1,bowl:1,golf:1,mini:1,arcade:1,kart:1,museum:1,zoo:1,ice:1,stage:1,help:1};
 function doorAt(x,z){let r=null;for(const o of V().doors()){if(!KIND[o.q.k]||!o.q.raw)continue;const D=Math.min(Math.hypot(o.x-x,o.z-z),Math.hypot(o.px-x,o.pz-z));if(D<9&&(!r||D<r.D))r={q:o.q.raw,D}}return r&&r.q}
 const RL=()=>window.CFREAL,openNow=q=>q.k==='sos'&&window.CFSOS?CFSOS.open(q):!(RL()&&RL().rule(q))||!!RL().at(q,NOW()).o;
 /* a car for sale that you are standing next to, once the seller told you where it is */
