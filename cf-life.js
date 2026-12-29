@@ -82,8 +82,10 @@ const say=x=>{log(x);changed=1};
 /* start moving toward a place. Returns 1 when under way, 0 when waiting on the map, -1 when there is no way to get there */
 function travel(to,T,ev){const m=me(),a=S.loc,k=rk(a,to);let r=m.rt[k];const want=ev&&ev.place&&ev.place.car&&carById(ev.place.car),own=want&&canDrive(want)?want:null,how=own||ev&&(ev.k==='cruise'||W()&&W().needsCar(ev.k)&&wheels())?'car':mode(a,to),c=how==='car'?own||wheels():null,kind=to.home?'garage':'point',id=to.home?undefined:{lat:to.lat,lng:to.lng,label:to.label};
   if(how==='ride'&&S.cash<dol(12)&&hav(a,to)>9000)return-1;
-  if(!r&&live(T)){if(!fetching){fetching=1;(window.CFCITY?window.CFCITY.look(to):Promise.resolve()).then(()=>route(a,to)).then(x=>{keep(k,x)}).catch(()=>{keep(k,guess(a,to))}).then(()=>{fetching=0})}return 0}
-  if(r&&r.real===false)delete m.rt[k];r=r||guess(a,to);m.go={k:ev?ev.k:'home',ev,to,car:c?c.id:0};changed=1;ui.pt=null;
+  /* low on gas: work a real station into the drive before leaving */
+  const low=c&&r&&r.real&&!r.gq&&live(T)&&fuelOf(c)<miles(r.dist)/mpgAt(c,30)*1.2+Math.max(.5,tankOf(c.spec)*.1),r0=low?r:null;if(low)r=null;
+  if(!r&&live(T)){if(!fetching){fetching=1;(window.CFCITY?window.CFCITY.look(to):Promise.resolve()).then(()=>r0||route(a,to)).then(x=>c&&x.real?gasRoute(c,x,to).then(y=>Object.assign({},y,{gq:1})):x).then(x=>{keep(k,x)}).catch(()=>{keep(k,guess(a,to))}).then(()=>{fetching=0})}return 0}
+  if(r&&(r.real===false||r.gq))delete m.rt[k];if(r&&!live(T))r=Object.assign({},r,{lax:1});r=r||guess(a,to);m.go={k:ev?ev.k:'home',ev,to,car:c?c.id:0};changed=1;ui.pt=null;
   if(c){const o=S.over;S.over=0;try{beginDrive(c,r,kind,id).life=1}finally{S.over=o}return 1}
   const mi=miles(r.dist),leg={pts:r.pts,mi,t0:T,t1:T+r.dist/1.34*1000};if(r.roads)leg.roads=r.roads;const fare=dol(Math.max(9,3+1.15*mi+.22*r.dur/M));
   if(how==='walk'||S.cash<fare){m.go.t1=leg.t1;S.trip={mode:'walk',destKind:kind,destId:id,legs:[leg],life:1};return 1}
