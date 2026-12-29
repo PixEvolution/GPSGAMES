@@ -408,7 +408,7 @@ const calm=()=>window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)')
 /* evening and night take the light out of the painted map */
 function dusk(alt){const d=Math.max(0,Math.min(1,(alt+8)/14)),g=Math.max(0,1-Math.abs(alt-3)/8);return d>=.99&&g<.02?'':'brightness('+(.48+.52*d).toFixed(2)+') saturate('+(.62+.38*d+.25*g).toFixed(2)+')'+(g>.02?' sepia('+(.32*g).toFixed(2)+')':'')}
 function sky(alt){const p=document.querySelector('#map .leaflet-tile-pane');if(p)p.style.filter=dusk(alt)}
-function weatherOn(k,visible,storm){state={k,on:visible,storm};if(!cv){cv=document.createElement('canvas');cv.id='wxcv';cv.style.cssText='position:fixed;pointer-events:none;z-index:600;left:0;right:0;top:44px;display:none';const m=document.getElementById('map');m.parentNode.insertBefore(cv,m.nextSibling);cx=cv.getContext('2d')}
+function weatherOn(k,visible,storm){state={k,on:visible,storm};if(!cv){cv=document.createElement('canvas');cv.id='wxcv';cv.style.cssText='position:absolute;pointer-events:none;z-index:600;left:0;right:0;top:44px;display:none';const m=document.getElementById('map');m.parentNode.insertBefore(cv,m.nextSibling);cx=cv.getContext('2d')}
   const show=visible&&['rain','hrain','snow','hsnow','fog'].includes(k);cv.style.display=show?'block':'none';if(!show){cancelAnimationFrame(raf);raf=0;return}
   const m=document.getElementById('map').getBoundingClientRect();if(cv.width!==Math.round(m.width)||cv.height!==Math.round(m.height)){cv.width=Math.round(m.width);cv.height=Math.round(m.height);cv.style.width=m.width+'px';cv.style.height=m.height+'px';parts=[]}
   if(!raf)raf=requestAnimationFrame(draw)}
