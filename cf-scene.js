@@ -184,7 +184,7 @@ function paint(c,d,v,z,px,flat){if(SPOT())SPOT().prep(d);const M=d.M,x=c.getCont
   for(const f of d.water)if(hit(f.B,v,12)){f.P=f.P||path(f.g,M,f.t===2);const ice=E.snow?'#b9cbd6':'#5b8fb0';if(f.t===2){x.strokeStyle=ice;x.lineWidth=f.k==='river'?9:3;x.lineJoin='round';x.stroke(f.P)}else{x.fillStyle=f.k==='pool'?(E.season==='winter'?'#5e8f9c':'#58c4dc'):ice;x.fill(f.P,'evenodd');x.save();x.clip(f.P,'evenodd');x.strokeStyle='rgba(10,30,50,.28)';x.lineWidth=f.k==='pool'?.7:3;x.stroke(f.P);x.restore();if(f.k==='pool'){x.strokeStyle='#ddd9cf';x.lineWidth=.7;x.stroke(f.P)}}}
   /* pavement */
   const as=E.snow?'#7d8389':'#595c60',cc=E.snow?'#cdd3d8':'#c2beb4';
-  x.lineJoin='round';const R=d.road.filter(f=>hit(f.B,v,30));for(const f of R)f.P=f.P||path(f.g,M,1);const st=(f,c,w,cap,dash)=>{x.strokeStyle=c;x.lineWidth=w;x.lineCap=cap||'round';x.setLineDash(dash||[]);x.stroke(f.P)};
+  x.lineJoin='round';const R=d.road.filter(f=>hit(f.B,v,30));if(flat&&d.dkr)R.push(...d.dkr.filter(f=>hit(f.B,v,30)));for(const f of R)f.P=f.P||path(f.g,M,1);const st=(f,c,w,cap,dash)=>{x.strokeStyle=c;x.lineWidth=w;x.lineCap=cap||'round';x.setLineDash(dash||[]);x.stroke(f.P)};
   const surf=p=>p.dirt||p.c==='track'?(E.snow?'#c9c4ba':'#a89370'):p.c==='motorway'||p.c==='trunk'?lit(as,.12):p.k==='alley'?lit(as,.14):p.k==='parking_aisle'?(E.snow?'#8d9298':'#66696c'):as;
   const xw=p=>p.k!=='road'||p.c==='service'||p.c==='track'?Math.sqrt(ex):ex,LOT=E.snow?'#8d9298':'#66696c',curbed=p=>p.k==='road'&&!p.dirt&&p.c!=='track',NB=d.node.filter(j=>hit([j.X,j.Y,j.X,j.Y],v,34)),edge=(f,lv)=>st(f,lv?'#d7d3ca':cc,(f.p.w*2+(f.p.br?1.6:.7))*xw(f.p),lv?'butt':'round');
   /* curbs first, then lots, so no curb runs across a parking lot */

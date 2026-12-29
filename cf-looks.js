@@ -363,7 +363,7 @@ function of(s,kind){if(s.bike||s.trl||!s.make)return'';const n=nameOf(s),LN=wind
   if(hit){let d=hit.d,L=hit.s;/* a model line often has an open car, a wagon and a two-door too */const as=D[d]?D[d].as:d,f=ge&&ge.f==='*'?(raw?raw.f:FACE[s.make.toLowerCase()]||''):hit.f;
     if(conv&&as!=='convert'){d='convert'}else if(kind==='wagon'&&(as==='sedan'||as==='large')){d=d==='brick'?'brickw':'wagon';L=[L[0]+8,L[1],L[2]+4,L[3]]}else if(d==='sedan'&&kind==='coupe')d='coupe';else if(kind==='coupe'&&D[d+'2'])d+='2';else if(d==='econ'&&kind==='pvan')d='econw';else if(d==='econw'&&kind==='van')d='econ';else if((d==='ludov'||d==='cabk')&&kind!=='van'&&kind!=='hatch')d='ludo';
     else if(kind==='truck'&&d==='pickup'){d='truck';L=[L[0]-25,L[1],L[2]-3,L[3]-20]}
-    else if(ge&&window.CFGENS.TRUCK.test(d)){if(rw)d+=/Regular/.test(rw.cab)?'':/Crew|Mega|Double|Unlimited|^$/.test(rw.cab)?'c':'x';else if(d==='mod'){if(cab==='')L=[L[0]-25,L[1],L[2]-3,L[3]-20];d+=cab||''}else if(cab){d+=cab;const e=cab==='c'?85:45;L=[L[0]+e,L[1],L[2]+2,L[3]+e]}}
+    else if(ge&&window.CFGENS.TRUCK.test(d)){if(rw)d+=/Regular/.test(rw.cab)?'':/Crew|Mega|Double|Unlimited|^$/.test(rw.cab)?'c':'x';else if(d==='mod'){if(cab==='')L=[L[0]-25,L[1],L[2]-3,L[3]-20];d+=cab||''}else if(cab||L[0]>=550){/* the big ones of the late nineties are written down with the longer cab */d+=cab||'';const l=L[0],e=cab==='c'?l>=550?14:l>=500?65:45:cab?l>=550?0:45:-42;L=[L[0]+e,L[1],L[2]+2,L[3]+e]}}
     const y=s.wm?[s.wm[0],s.wm[1],s.wm[2]||L[2],s.wm[3]||L[3]]:L;o='d:'+d+'/'+(rs||y.map(r5).join('-'))+'/'+f+'/'+hit.t+FT()}
   else{const f=FACE[s.make.toLowerCase()];if(f||s.wm||rs)o='d:'+kind+'/'+(rs||(s.wm?s.wm.map(r5).join('-'):''))+'/'+(f||'')+'/'+FT()}
   return T5[k]=o}
