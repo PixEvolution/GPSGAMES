@@ -185,10 +185,14 @@ if(on){float fd=1.-smoothstep(.004,.02,fy);vec3 sx=dFdx(-vViewPosition),sy=dFdy(
 float nv=max(dot(normal,normalize(vViewPosition)),0.);if(K==20.||K==0.||K==5.)diffuseColor.rgb*=mix(vec3(1.),vec3(1.1,.92,.88),pow(1.-nv,2.));if(K==3.)diffuseColor.rgb+=(diffuseColor.rgb+.02)*(vF.y==5.||vF.y==11.?.12:vF.y==4.?.4:.8)*pow(max(0.,1.-abs(dot(normalize(vViewPosition+vec3(0.,.9,0.)),normal)-.86)*7.),2.);}`).replace('#include <opaque_fragment>',`
 #if NUM_DIR_LIGHTS > 0
 {vec3 Ld=directionalLights[0].direction,Lc=directionalLights[0].color,Vv=normalize(vViewPosition);float nl=dot(normal,Ld),nv2=max(dot(normal,Vv),0.),hs2=max(dot(normal,normalize(Ld+Vv)),0.);
-if(K==20.||K==0.||K==5.||K==6.){/* light goes a little way into skin and comes back out red, and skin is never quite dry */outgoingLight+=diffuseColor.rgb*vec3(.11,.026,.012)*Lc*smoothstep(-.4,.05,nl)*(1.-smoothstep(.05,.5,nl));outgoingLight+=Lc*(.016*pow(hs2,14.)+.012*pow(hs2,50.));}
+if(K==20.||K==0.||K==5.||K==6.){
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+/* in the shade no sun gets into the skin */if(receiveShadow){DirectionalLightShadow dS=directionalLightShadows[0];Lc*=getShadow(directionalShadowMap[0],dS.shadowMapSize,dS.shadowBias,dS.shadowRadius,vDirectionalShadowCoord[0]);}
+#endif
+/* light goes a little way into skin and comes back out red, and skin is never quite dry */outgoingLight+=diffuseColor.rgb*vec3(.11,.026,.012)*Lc*smoothstep(-.4,.05,nl)*(1.-smoothstep(.05,.5,nl));outgoingLight+=Lc*(.016*pow(hs2,14.)+.012*pow(hs2,50.));}
 else if(K==4.||K==15.||K==8.)outgoingLight+=Lc*.03*pow(hs2,26.);else if(K!=3.&&K!=13.)outgoingLight+=diffuseColor.rgb*(.3*pow(1.-nv2,3.))*(.4+Lc*.12);}
 #endif
-#include <opaque_fragment>`)};m.customProgramCacheKey=()=>'cfppl6';
+#include <opaque_fragment>`)};m.customProgramCacheKey=()=>'cfppl7';
   /* the shadow on the ground bends at the same joints */const dm=m.userData.dm=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide});dm.onBeforeCompile=s=>{const q={vertexShader:'@@#include <begin_vertex>',fragmentShader:'',uniforms:{}};m.onBeforeCompile(q);const[a,b]=q.vertexShader.split('@@');s.vertexShader=a+s.vertexShader.replace('#include <begin_vertex>',b.replace('#include <begin_vertex>','#include <begin_vertex>\naS=vec4(mod(aSk.x,8.),sign(aSk.y),aSk.zw);aK=vec3(mod(floor(aSk.x/8.),32.),floor(aSk.x/256.),abs(aSk.y)-1.);'))};dm.customProgramCacheKey=()=>'cfppld1';return m}
 /* ---------- colors and clothes ---------- */
 const lin=h=>[1,3,5].map(i=>{const v=parseInt(h.slice(i,i+2),16)/255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)}),pk={},pack=h=>pk[h]||(pk[h]=lin(h).reduce((a,v)=>a*256+Math.round(Math.sqrt(v)*255),0));
@@ -263,7 +267,7 @@ function step(e){const S=SC(),O=e.O;if(!S||!O)return PP;if(PO!==O){PO=O;PP=[];PT
 /* is it safe to walk from a to b? Looks at every car that could get there first */
 function safe(e,ax,az,bx,bz,T,lit){const mx=(ax+bx)/2,mz=(az+bz)/2,h=Math.hypot(bx-ax,bz-az)/2;for(const c of e.cars){const dx=mx-c.x,dz=mz-c.z,D=Math.hypot(dx,dz);if(D>170)continue;const fx=Math.sin(c.r),fz=-Math.cos(c.r),al=dx*fx+dz*fz,la=Math.abs(dx*fz-dz*fx),v=c.v||0,cross=Math.abs((bx-ax)*fz-(bz-az)*fx)/(2*h||1);if(al<-h-3)continue;const wide=cross>.5?h+2:4;if(D<4.5)return false;if(la<wide&&v>.6&&al<v*(lit?3.2:T)+5)return false}return true}
 function move(p,e,dt){const r=p.e,L=p.ld;p.t+=dt;let v=p.v,tl,stop=0;
-  if(L&&L.e===r&&L.D<999){/* walking with somebody: next to them, step for step */p.u=L.u;p.sd=L.sd;p.dir=L.dir;p.lat=L.lat+(L.sd||1)*.62;p.am=L.am;p.ph=L.ph+.5;p.mode=L.mode}
+  if(L&&L.e===r&&L.D<999){/* walking with somebody: next to them, step for step */p.u=L.u;p.sd=L.sd;p.dir=L.dir;p.of=p.of==null?p.lat-L.lat:p.of+cl((L.sd||1)*.62-p.of,-dt*.8,dt*.8);p.lat=L.lat+p.of;p.am=L.am;p.ph=L.ph+.5;p.mode=L.mode}
   else{/* the person they walked with is gone */if((p.mode==='wait'||p.mode==='cross')&&!p.plan)p.mode='walk';
     if(p.mode==='walk'){/* the next corner */let n=null;for(const x of r.x){const a=(x.at-p.u)*p.dir;if(a>-.2&&a<34&&x!==p.done&&(!n||a<n.a))n={x,a}}
       if(n&&!p.plan){const x=n.x,own=x.own[-p.dir],end=x.at<8||x.at>r.len-8,k=Math.random(),q=own!=null?own:x.at-p.dir*(Math.max(x.mw,3)+2.4);if((q-p.u)*p.dir>.3&&(k<(own!=null||x.lit?.34:.1)||end&&k<.9))p.plan={x,k:'own',u:q,back:end};else p.plan={x,k:x.w[p.sd]?'side':'on',u:x.at-p.dir*((x.w[p.sd]||0)+1.3)}}
@@ -277,7 +281,7 @@ function move(p,e,dt){const r=p.e,L=p.ld;p.t+=dt;let v=p.v,tl,stop=0;
     if(c&&q.k==='own'){const to=-p.fr*r.lat(q.u,-p.fr);p.lat+=Math.sign(to-p.lat)*v*dt;p.u+=(q.u-p.u)*Math.min(1,dt*3);p.hx=-p.fr;if(Math.abs(to-p.lat)<v*dt*1.5){p.sd=-p.fr;p.mode='walk';p.plan=null;p.done=q.back?null:q.x;if(q.back)p.dir=-p.dir;p.done=q.x;p.hx=0}}
     else{p.hx=0;p.am+=((stop?0:1)-p.am)*Math.min(1,dt*7);if(!stop)p.u+=p.dir*v*dt;let t=r.lat(p.u,p.sd)+p.j*.5;const X=q&&q.x;if(X&&X.lt[p.sd]&&q.k==='side'&&Math.abs(X.at-p.u)<(X.w[p.sd]||0)+7)t=X.lt[p.sd];const g=p.sd*t-p.lat;p.lat+=cl(g,-1,1)*Math.min(1,dt*1.6)*(stop?.3:1);if(c&&(p.u-q.x.at)*p.dir>(q.x.w[p.sd]||0)+1.1){p.done=q.x;p.plan=null;p.mode='walk'}}}
   if(p.mode==='cross')p.am+=(1-p.am)*Math.min(1,dt*7);
-  const a=r.at(p.u),x=p.ox+(a[0]-a[3]*p.lat)*p.s,z=p.oz+(a[1]+a[2]*p.lat)*p.s;if(p.x!=null){const dx=x-p.x,dz=z-p.z,m=Math.hypot(dx,dz);if(m>.002){const h=Math.atan2(dx,-dz),k=((h-p.r+Math.PI*3)%TAU+TAU)%TAU-Math.PI;p.r+=k*(1-Math.exp(-dt/.16))}else if(p.mode==='wait'&&p.plan){/* face the other side */const f=p.plan.k==='own'?-p.sd:0,h=f?Math.atan2(-a[3]*f,-a[2]*f):Math.atan2(a[2]*p.dir,-a[3]*p.dir),k=((h-p.r+Math.PI*3)%TAU+TAU)%TAU-Math.PI;p.r+=k*(1-Math.exp(-dt/.3))}if(!L)p.ph+=m*TAU/(p.run?2.3:1.42*p.look.s)}else p.r=Math.atan2(a[2]*p.dir,-a[3]*p.dir);
+  const a=r.at(p.u);{/* around a bend in small steps, not all at once */const b=r.at(p.u-5),c=r.at(p.u+5),l=Math.hypot(c[0]-b[0],c[1]-b[1]);if(l>1){a[2]=(c[0]-b[0])/l;a[3]=(c[1]-b[1])/l}}const x=p.ox+(a[0]-a[3]*p.lat)*p.s,z=p.oz+(a[1]+a[2]*p.lat)*p.s;if(p.x!=null){const dx=x-p.x,dz=z-p.z,m=Math.hypot(dx,dz);if(m>.002){const h=Math.atan2(dx,-dz),k=((h-p.r+Math.PI*3)%TAU+TAU)%TAU-Math.PI;p.r+=k*(1-Math.exp(-dt/.16))}else if(p.mode==='wait'&&p.plan){/* face the other side */const f=p.plan.k==='own'?-p.sd:0,h=f?Math.atan2(-a[3]*f,-a[2]*f):Math.atan2(a[2]*p.dir,-a[3]*p.dir),k=((h-p.r+Math.PI*3)%TAU+TAU)%TAU-Math.PI;p.r+=k*(1-Math.exp(-dt/.3))}if(!L)p.ph+=m*TAU/(p.run?2.3:1.42*p.look.s)}else p.r=Math.atan2(a[2]*p.dir,-a[3]*p.dir);
   p.x=x;p.z=z;p.D=Math.hypot(x-e.x,z-e.z)}
 const poseOf=(p,t)=>{const m=p.am;if(m<.04)return stand(t,p.id);return walk(p.ph,p.run,m)};
 /* ---------- your own walk ----------
