@@ -105,6 +105,7 @@ details.gd{border-bottom:1px solid var(--line)}details.gd summary{padding:13px 2
 <script src="cf-cars2.js" onerror="void 0"></script>
 <script src="cf-world.js" onerror="void 0"></script>
 <script src="cf-lane.js" onerror="void 0"></script>
+<script src="cf-tz.js" onerror="void 0"></script>
 <script src="cf-land.js" onerror="void 0"></script>
 <script src="cf-abroad.js" onerror="void 0"></script>
 <script src="cf-import.js" onerror="void 0"></script>
@@ -1894,7 +1895,7 @@ let _mph=0;function tickSound(now){if(!SND)return;const un=unreadCount(),kn=S.ca
   if(!(DASH&&DASH.idling()))SND.engine(e)}
 
 /* ---------- main tick ---------- */
-function tick(full){if(!S||!S.garage)return;if(LIFE)LIFE.run();const now=NOW();tickTrip(now);if(OWN)OWN.tick(now);if(IMP)IMP.tick(now);tickRace(now);tickImpound(now);tickParts(now);tickLife(now);tickAway(now);tickBiz(now);tickDeal(now);tickTruck(now);tickRacing(now);tickShift(now);tickMsgs(now);if(full){tickTows(now);tickProps(now);if(S.loc&&!S.trip)ensurePois(S.loc);tickMarket(now);tickCars(now);if(!S.towns)fetchTowns();findState();fetchFarTowns();tickWx();save()}if(DASH)DASH.tick(now);gdTick();drawMoving(now);drawStatus(now);drawSky(now);if(!skipping)tickSound(now)}
+function tick(full){if(!S||!S.garage)return;if(LIFE)LIFE.run();if(full&&LAND&&LAND.clock)LAND.clock();const now=NOW();tickTrip(now);if(OWN)OWN.tick(now);if(IMP)IMP.tick(now);tickRace(now);tickImpound(now);tickParts(now);tickLife(now);tickAway(now);tickBiz(now);tickDeal(now);tickTruck(now);tickRacing(now);tickShift(now);tickMsgs(now);if(full){tickTows(now);tickProps(now);if(S.loc&&!S.trip)ensurePois(S.loc);tickMarket(now);tickCars(now);if(!S.towns)fetchTowns();findState();fetchFarTowns();tickWx();save()}if(DASH)DASH.tick(now);gdTick();drawMoving(now);drawStatus(now);drawSky(now);if(!skipping)tickSound(now)}
 
 /* ---------- your own company and the people who work for it ----------
    A company costs a filing fee to start and a small fee every year. Staff work at one of your business properties,

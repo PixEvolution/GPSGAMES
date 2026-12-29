@@ -17,14 +17,14 @@ const my=()=>{const h=home();return h&&h!=='US'?C[h]:null},abroad=()=>!!my();
 let rk='',rv=null;const rules=()=>{const c=my();if(!c)return null;if(rk!==hk){rk=hk;rv=[c[5],.4,c[3],Math.max(.35,Math.min(1.2,.35+.55*c[4])),c[15],c[16],1970]}return rv};
 /* ---------- the clock ---------- */
 const off=(z,t)=>{const p={};for(const x of new Intl.DateTimeFormat('en-US',{timeZone:z,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'}).formatToParts(new Date(t)))p[x.type]=+x.value;return Date.UTC(p.year,p.month-1,p.day,p.hour%24,p.minute)-Math.floor(t/6e4)*6e4};
-function zone(lat,lng){const l=Z[at(lat,lng)];if(!l)return'';let b='',d=1e9;for(const s of l.split(' ')){const[z,a,o]=s.split('|'),e=Math.hypot(lat-a,((lng-o+540)%360-180)*Math.cos(lat*Math.PI/180));if(e<d){d=e;b=z}}return b}
+function zone(lat,lng){if(window.CFTZ)try{const z=CFTZ(lat,((lng+540)%360+360)%360-180);if(z&&!/^Etc/.test(z)){off(z,Date.now());return z}}catch(e){}const l=Z[at(lat,lng)];if(!l)return'';let b='',d=1e9;for(const s of l.split(' ')){const[z,a,o]=s.split('|'),e=Math.hypot(lat-a,((lng-o+540)%360-180)*Math.cos(lat*Math.PI/180));if(e<d){d=e;b=z}}return b}
 /* how far the clock there is ahead of the one on this phone, in ms */
 function ahead(z){try{const t=Date.now();return z?off(z,t)+new Date(t).getTimezoneOffset()*6e4:0}catch(e){return 0}}
 const tz=()=>typeof S!=='undefined'&&S&&S.tz||0;
 /* a new life starts on the clock of that place */
 function born(lat,lng){const z=zone(lat,lng),a=ahead(z);if(!z||Math.abs(a)<18e5)return;S.tzn=z;S.tz=a;if(!S.hard)S.skew=(S.skew||0)+a}
 /* summer time does not start everywhere on the same day */
-let nx=0;function clock(){if(typeof S==='undefined'||!S||!S.tzn||S.hard||Date.now()<nx)return;nx=Date.now()+6e4;if(S.trip||S.ctl||S.shift||S.race)return;const a=ahead(S.tzn);if(a!==S.tz){S.skew=(S.skew||0)+a-S.tz;S.tz=a}}
+let nx=0;function clock(){if(typeof S==='undefined'||!S||!S.garage||Date.now()<nx)return;nx=Date.now()+6e4;if(S.trip||S.ctl||S.shift||S.race)return;/* an older game may have been given the zone of the next town over */const z=zone(S.garage.lat,S.garage.lng);if(!z)return;const a=ahead(z);if(!S.tzn&&Math.abs(a)<18e5)return;S.tzn=z;if(S.hard){S.tz=a;return}if(a!==S.tz){S.skew=(S.skew||0)+a-(S.tz||0);S.tz=a}}
 setInterval(clock,2e4);
 /* ---------- units and money ---------- */
 const SY={SGD:'S$',ARS:'AR$',CLP:'CLP$',COP:'COL$',UYU:'UY$',DOP:'RD$',JMD:'J$',CHF:'CHF ',PLN:'zł ',CZK:'Kč ',HUF:'Ft ',SEK:'kr ',NOK:'kr ',DKK:'kr ',ISK:'kr ',RUB:'₽',UAH:'₴',TRY:'₺',THB:'฿',ZAR:'R ',MYR:'RM ',IDR:'Rp ',EGP:'E£ ',NGN:'₦',KES:'KSh ',PKR:'Rs ',LKR:'Rs ',NPR:'Rs ',GHS:'GH₵',KZT:'₸',GEL:'₾',AMD:'֏',BDT:'৳',PEN:'S/ ',CRC:'₡',PYG:'₲',BOB:'Bs ',AED:'AED ',SAR:'SAR '};
