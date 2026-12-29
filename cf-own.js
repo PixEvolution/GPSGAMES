@@ -44,11 +44,12 @@ const DO={
  park:{k:'park',n:'Take a walk',m:40,$:0,o:[6,21],d:'Free, and good for your mood.'},
  movie:{k:'cinema',n:'See a movie',m:130,$:13,o:[11,23],d:'Two hours of not thinking about bills.'},
  hand:{home:1,n:'Wash it by hand',m:45,$:0,o:[0,24]},hwax:{home:1,n:'Wax it',m:60,$:0,o:[0,24]},hvac:{home:1,n:'Clean the inside',m:30,$:0,o:[0,24]},fit:{home:1,n:'Put it in',m:20,$:0,o:[0,24]},
+ mot:{k:'repair',n:'Vehicle inspection',m:45,$:0,o:[8,18],d:'You wait while they test it.'},
  sos:{k:'sos',n:'Title and plates',m:60,$:0,o:[8,16.5],d:'Take a number and wait.'},
  meet:{n:'Cars and coffee',m:90,$:6,o:[8,10.5],d:'People bring their cars and talk about them.'}};
 /* on the calendar */
 const EVS={wash:['Go to the car wash','🫧',10,'Drives to the nearest car wash and gets the wash with the underbody rinse.'],meet:['Cars and coffee','☕',60,'Saturday morning, 8 to 10:30. Bring your car.'],laundry:['Laundry','🧺',90,'Washes your clothes at the laundromat.'],gym:['Gym','🏋️',60,'A workout. About $12.'],hair:['Haircut','💈',35,'About $25.'],study:['Read at the library','📚',90,'Free. Teaches you about cars.'],park:['Walk in the park','🌳',40,'Free.'],movie:['See a movie','🎬',130,'About $13.']};
-const EVD={wash:'w2',meet:'meet',laundry:'laundry',gym:'gym',hair:'hair',clothes:'clothes',study:'study',park:'park',movie:'movie',sos:'sos'};
+const EVD={wash:'w2',meet:'meet',laundry:'laundry',gym:'gym',hair:'hair',clothes:'clothes',study:'study',park:'park',movie:'movie',sos:'sos',mot:'mot'};
 const LF=()=>window.CFLIFE||null;if(LF())for(const k in EVS)LF().EV[k]=EVS[k];
 /* ---------- state ---------- */
 function O(){if(!S.own){const old=S.cars.length>0||S.me&&NOW()-S.me.since>2*D;S.own={v:1,hm:old?{bed:1,kitchen:1}:{},box:{},ord:[],d:NOW()}}return S.own}
@@ -74,7 +75,7 @@ function begin(k,cid,x){const o=DO[k],m=me(),now=NOW(),c=cid?car(cid):null;if(!o
   if(k==='hwax'){if(!B().wax)return;if(dirt(c)>15){toast('Wash it first. Wax over dirt scratches the paint.');return}B().wax--}
   const ms=(k==='fit'?T[x][6]:o.m)*M,lv=m&&LIFE.mustLeave?LIFE.mustLeave(now):Infinity;if(now+ms>lv){if(k==='hand')B().washkit++;if(k==='hwax')B().wax++;toast('There is no time. You have to leave for work at '+clock(lv)+'.');return}
   if(p)money(-p,o.n);if(k==='fit')B()[x]--;
-  const a={k,ow:1,key:'x'+now,t0:now,t1:now+ms,label:k==='fit'?'Putting in the '+T[x][0].toLowerCase():{hand:'Washing the car',hwax:'Waxing the car',hvac:'Cleaning the inside of the car',self:'Washing the car',laundry:'At the laundromat',gym:'At the gym',study:'Reading at the library',park:'Walking in the park',movie:'At the movies',hair:'Getting a haircut',meet:'At cars and coffee',sos:'Waiting for your number'}[k]||'At the car wash',car:c?c.id:0,x,ex:clock(now)};
+  const a={k,ow:1,key:'x'+now,t0:now,t1:now+ms,label:k==='fit'?'Putting in the '+T[x][0].toLowerCase():{hand:'Washing the car',hwax:'Waxing the car',hvac:'Cleaning the inside of the car',self:'Washing the car',laundry:'At the laundromat',gym:'At the gym',study:'Reading at the library',park:'Walking in the park',movie:'At the movies',hair:'Getting a haircut',meet:'At cars and coffee',sos:'Waiting for your number',mot:'Waiting while they test the car'}[k]||'At the car wash',car:c?c.id:0,x,ex:clock(now)};
   if(m)m.act=a;else O().act=a;save();render()}
 /* a day of a real person, once a day */
 function daily(t){const o=O(),m=me(),n=lim(Math.round((t-o.d)/D),0,400);if(n<1)return;o.d+=n*D;if(t-o.d>D)o.d=t;const w=realWx(t),wd=w&&w.snowIn>.3;
@@ -92,7 +93,7 @@ const washCar=(c,q,salt)=>{c.dirt=+(dirt(c)*(1-q)).toFixed(1);if(salt)c.salt=+((
 function finish(a,t){const k=a.k,o=DO[EVD[k]&&!a.ow?EVD[k]:k],m=me(),sh=lim((t-a.t0)/Math.max(1,a.t1-a.t0),0,1),sch=!a.ow;if(!o)return;const id=sch?EVD[k]:k;
   if(sch){if(o.$){const p=cost(o.$);if(S.cash<p){log(o.n+': there was no money for it.');return}money(-p,o.n)}}else if(sh<.6&&!(a.q!=null)){log('You stopped before it was done.');if(k==='fit')B()[a.x]=(B()[a.x]||0)+1;return}
   const c=a.car?car(a.car):myCar(),nm=c?carName(c.spec):'';if(m&&id==='meet'){meet(c,m,t);return}
-  if(id==='sos'){if(window.CFSOS)CFSOS.done(a.x||0,t);return}
+  if(id==='sos'){if(window.CFSOS)CFSOS.done(a.x||0,t);return}if(id==='mot'){if(window.CFMOT)CFMOT.done(a.car||0,t);return}
   if(id==='w1'||id==='w2'||id==='w3'||id==='self'||id==='hand'){if(!c)return;const by=id==='self'||id==='hand',q=by?(a.q!=null?a.q:.85):id==='w1'?.86:.93;washCar(c,q,id==='w1'?.25:id==='self'||id==='hand'?.55:.95);if(id==='w3')c.wax=Math.max(c.wax||0,t+30*D);if(a.grit&&c.pl&&c.pl.paint)c.pl.paint[0]-=400;if(m)m.mood=Math.min(100,m.mood+2);log('Your '+nm+' is '+word(dirt(c))+' again.'+(a.grit?' Grit from the bottom left fine scratches in the paint.':''));return}
   if(id==='hwax'){c.wax=t+90*D;log('Your '+nm+' is waxed. Water beads up and rolls off.');return}
   if(id==='hvac'||id==='vacuum'){c.cab=+(cab(c)*.1).toFixed(1);log('The inside of your '+nm+' is clean.');return}
@@ -165,6 +166,7 @@ function here(){if(S.trip||S.shift||S.race||!S.loc||!S.garage)return'';const a=c
   let h='';const c=myCar(),mt=meetAt();if(mt&&hav(S.loc,mt)<200&&open(DO.meet)&&me())h+='<div class="t">☕ Cars and coffee</div><div class="dim">'+DO.meet.d+'</div>'+btn('Join them, until about '+clock(NOW()+90*M),['go','meet',c?c.id:0]);
   let l=nearPois(S.loc,Object.keys(PL),0,200).sort((x,y)=>x.d-y.d);if(!l.some(x=>x.p.k==='wash')&&!near('wash').some(x=>x.p.k==='wash'))l=l.concat(nearPois(S.loc,['fuel'],0,200).slice(0,1));const seen={};
   for(const x of l){const k=x.p.k==='fuel'?'wash':x.p.k;if(seen[k])continue;seen[k]=1;if(k==='sos'){if(window.CFSOS)h+=CFSOS.card(x.p);continue}if(k==='wash'?!c:!me())continue;h+='<div class="t">'+PL[k][1]+' '+esc(x.p.n)+'</div>'+(k==='wash'?'<div class="dim">Your '+esc(carName(c.spec))+' is '+word(dirt(c))+'.</div>':'')+Object.keys(DO).filter(q=>DO[q].k===k).map(q=>{const o=DO[q];return open(o,0,x.p)?(WH()&&(q==='hair'||q==='clothes')?'<button class="b g" onclick="G.who(\''+(q==='hair'?'barber':'shop')+'\')">'+(q==='hair'?'Pick a haircut, from '+money2(cost(o.$)):'Look at the clothes')+'<br><span class="dim" style="font-weight:400">'+o.d+'</span></button>':btn(o.n+(o.$?', '+money2(cost(o.$)):', free')+'<br><span class="dim" style="font-weight:400">'+o.d+'</span>',['go',q,k==='wash'?c.id:0],1)):'<div class="dim">'+o.n+': '+(RL()&&RL().rule(x.p)?hours(o,x.p):'closed, open '+hours(o)+'.')+'</div>'}).join('')}
+  if(window.CFMOT)h+=CFMOT.card();
   for(const k in HM){if(has(k))continue;const u=used(k);if(u&&hav(S.loc,u)<250)h+='<div class="t">'+HM[k][1]+' Used '+HM[k][0].toLowerCase()+'</div><div class="dim">'+esc(u.a)+'. In '+u.b+'.</div>'+btn('Pay '+fmt(u.$)+' and load it up',['furn',k,'load'])}
   return h?'<div class="card" style="max-height:46vh;overflow:auto">'+h+'</div>':''}
 function vHome(){const wc=WH()?WH().card():'';return wc+vHome0()}
@@ -186,6 +188,6 @@ function found(c){if(Math.random()>=(acc(c,'tag')?.94:.85))return false;const q=
 const rest=()=>O().hm.bed?1:.88,tire=()=>1-.0015*((S.me&&S.me.fit)||0),cozy=()=>lim(comfort(),0,20),hire=()=>{const m=me();return m?(m.hair&&NOW()-m.hair<40*D?.06:0)-(m.cl!=null&&m.cl<=0?.1:0)+(WH()?WH().hire():0):0};
 /* does the character have to go to the laundromat? */
 const wantWash=()=>{const m=me();return!!m&&!shared()&&!(O().hm.washer&&hookup())&&near('laundry',S.garage,16000).length>0},enough=()=>{const m=me();return!m||m.cl==null||m.cl>7};
-const place=(k,key,t)=>pt(spot(EVD[k],t)),isOpen=(k,t)=>open(DO[EVD[k]],t,k==='meet'?null:spot(EVD[k],t)),auto=(w,put1,run)=>{if(window.CFSOS&&CFSOS.todo().length&&spot('sos')&&!S.me.cal.some(e=>e.k==='sos'&&e.t>NOW()))put1('sos',3,10);if(run&&w%2===0)put1('meet',6,8.75);if(run&&w%2===1)put1('wash',0,14);if(S.me&&(S.me.fit||0)>5&&!O().hm.weights)put1('gym',2,18.5);if(w%5===3)put1('hair',6,11);if(w%2===1)put1('study',6,13)};
-window.CFOWN={T,HM,DO,PL,EVS,O,cur,tick,daily,drove,finish,cmd,carHtml,here,vHome,actHtml,saleX,amtX,theftX,riskX,found,rest,tire,cozy,hire,wantWash,enough,place,isOpen,auto,needsCar:k=>k==='wash'||k==='meet',is:k=>!!EVS[k],acc,room,game,washCar,meetAt};
+const place=(k,key,t)=>pt(spot(EVD[k],t)),isOpen=(k,t)=>open(DO[EVD[k]],t,k==='meet'?null:spot(EVD[k],t)),auto=(w,put1,run)=>{if(window.CFSOS&&CFSOS.todo().length&&spot('sos')&&!S.me.cal.some(e=>e.k==='sos'&&e.t>NOW()))put1('sos',3,10);if(window.CFMOT&&CFMOT.todo().length&&spot('mot')&&!S.me.cal.some(e=>e.k==='mot'&&e.t>NOW()))put1('mot',5,10);if(run&&w%2===0)put1('meet',6,8.75);if(run&&w%2===1)put1('wash',0,14);if(S.me&&(S.me.fit||0)>5&&!O().hm.weights)put1('gym',2,18.5);if(w%5===3)put1('hair',6,11);if(w%2===1)put1('study',6,13)};
+window.CFOWN={T,HM,DO,PL,EVS,O,cur,tick,daily,drove,finish,cmd,carHtml,here,vHome,actHtml,saleX,amtX,theftX,riskX,found,rest,tire,cozy,hire,wantWash,enough,place,isOpen,auto,needsCar:k=>k==='wash'||k==='meet'||k==='mot',is:k=>!!EVS[k],acc,room,game,washCar,meetAt};
 })();
