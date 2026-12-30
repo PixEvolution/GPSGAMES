@@ -70,5 +70,9 @@ for i in range(len(GARY)):
     L+=[one(f'gary-t{i}','talk'),ad()]
     if i%2:L+=[one(f'news-{i//2}','news')]
 ST.append({'id':'gary','fm':'880','am':1,'n':'Gary Unfiltered','g':'Angry talk','c':'#b23fe0','l':L})
-json.dump({'v':1,'st':ST},open(out+'/stations.json','w'),separators=(',',':'))
+import hashlib
+hs=hashlib.md5()
+for q in sorted(os.listdir(out)):
+    if q.endswith('.mp3'):hs.update(open(out+'/'+q,'rb').read())
+json.dump({'v':hs.hexdigest()[:8],'st':ST},open(out+'/stations.json','w'),separators=(',',':'))
 for s in ST:print(s['id'],len(s['l']),'parts',round(sum(x['d'] for x in s['l'])/60,1),'min')

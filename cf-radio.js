@@ -1,7 +1,7 @@
 /* CARPG — Redline Digital. The car radio. Every station is on the air all the time: it goes on while you listen to another one, and everybody hears the same thing at the same moment.
    What plays is in radio/stations.json, made by tools/radio. The people, businesses and stations are made up. If this file or that folder is missing, the car is simply quiet. */
 (function(){
-const KEY='cf_radio',cl=(v,a,b)=>Math.max(a,Math.min(b,v)),F=()=>window.CFS;let o={s:'nite',on:1,v:.6};try{o=Object.assign(o,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const KEY='cf_radio',cl=(v,a,b)=>Math.max(a,Math.min(b,v)),F=()=>window.CFS;let o={s:'rock',on:1,v:.6};try{const p=JSON.parse(localStorage.getItem(KEY)||'{}');/* the rock station came later: everybody starts on it once */if(!p.r)delete p.s;o=Object.assign(o,p)}catch(e){}o.r=1;
 let M=null,asked=0,ac=null,G=null,hp=null,lp=null,cur=null,bufs=new Map(),busy='',boxT=null,shown='',lastC=null,wasIn=0;
 const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}},esc=t=>String(t||'').replace(/[<>&"]/g,c=>'&#'+c.charCodeAt(0)+';');
 /* the car you sit in, with the power on */
@@ -10,7 +10,7 @@ function car(){if(typeof S==='undefined'||!S||!S.garage)return null;const P=wind
 /* a car from 2012 on, or one with the stereo from the parts store, sounds full. An old radio in the dash is thin */
 const good=c=>!c||!c.spec||c.spec.y>=2012||!!(c.acc&&c.acc.stereo);
 const st=()=>M&&(M.st.find(s=>s.id===o.s)||M.st[0]);
-function load(){if(asked)return;asked=1;fetch('radio/stations.json').then(r=>r.ok?r.json():Promise.reject()).then(m=>{for(const s of m.st)s.t=s.l.reduce((a,x)=>a+x.d,0);M=m}).catch(()=>{setTimeout(()=>{asked=0},60000)})}
+function load(){if(asked)return;asked=1;/* always ask for the newest list, a phone may hold on to an old one */fetch('radio/stations.json',{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject()).then(m=>{for(const s of m.st)s.t=s.l.reduce((a,x)=>a+x.d,0);M=m}).catch(()=>{setTimeout(()=>{asked=0},60000)})}
 /* what is on the air right now: [part, seconds into it, seconds left] */
 function air(s,t){let p=(t==null?Date.now()/1000:t)%s.t;for(let i=0;i<s.l.length;i++){if(p<s.l[i].d)return[i,p,s.l[i].d-p];p-=s.l[i].d}return[0,0,s.l[0].d]}
 const WXK={clear:'clear',cloud:'clear',rain:'rain',hrain:'rain',snow:'snow',hsnow:'snow',ice:'snow',fog:'fog'};
@@ -25,7 +25,7 @@ const hush=()=>{if(spk){spk='';try{SY().cancel()}catch(e){}}};
 /* phones only let a page talk after a touch */
 window.addEventListener('pointerup',function f(){window.removeEventListener('pointerup',f,true);try{const Y=SY();if(Y){Y.getVoices();const u=new SpeechSynthesisUtterance(' ');u.volume=0;Y.speak(u)}}catch(e){}},true);
 function file(x){if(x.k==='loc')return place(x)?x.f:x.x;if(!x.v)return x.f;let k='';try{if(x.k==='wx')k=WXK[weather()]||'clear';else{const h=new Date(NOW()).getHours();k=h<5||h>=22?'night':h<11?'morn':h<17?'day':'eve'}}catch(e){}return x.v[k]||Object.values(x.v)[0]}
-function get(f){if(bufs.has(f))return bufs.get(f);const c=ac,p=fetch('radio/'+f+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>new Promise((y,n)=>{const q=c.decodeAudioData(b,y,n);if(q&&q.catch)q.catch(()=>{})})).catch(()=>{setTimeout(()=>{if(bufs.get(f)===p)bufs.delete(f)},8000);return null});bufs.set(f,p);/* the sound itself is big: keep only this part and the next */while(bufs.size>3)bufs.delete(bufs.keys().next().value);return p}
+function get(f){if(bufs.has(f))return bufs.get(f);const c=ac,p=fetch('radio/'+f+'.mp3'+(M&&M.v?'?'+M.v:'')).then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>new Promise((y,n)=>{const q=c.decodeAudioData(b,y,n);if(q&&q.catch)q.catch(()=>{})})).catch(()=>{setTimeout(()=>{if(bufs.get(f)===p)bufs.delete(f)},8000);return null});bufs.set(f,p);/* the sound itself is big: keep only this part and the next */while(bufs.size>3)bufs.delete(bufs.keys().next().value);return p}
 function rig(){const c=F()&&F().on()&&F().ctx&&F().ctx();if(!c||c.state!=='running')return false;if(c!==ac){ac=c;bufs=new Map();cur=null;G=c.createGain();G.gain.value=0;hp=c.createBiquadFilter();hp.type='highpass';lp=c.createBiquadFilter();lp.type='lowpass';hp.connect(lp);lp.connect(G);G.connect(c.destination)}return true}
 function stop(q){hush();if(!cur)return;const l=[cur.src,cur.nx&&cur.nx.src];cur=null;for(const s of l)if(s)try{s.g.gain.cancelScheduledValues(ac.currentTime);s.g.gain.setTargetAtTime(0,ac.currentTime,q||.04);s.stop(ac.currentTime+.3)}catch(e){}}
 /* a long song comes in pieces that lie over each other a little: the next one starts to the sample where this one ends */
