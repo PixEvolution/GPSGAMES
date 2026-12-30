@@ -1,5 +1,5 @@
 # python build.py <voices folder> <songs folder> : makes ../../radio/*.mp3 and stations.json
-# Songs of your own: put them in tools/radio/songs/<station>/Artist - Title.mp3 (nite, low, torq). They join the rotation. Write where each one comes from in songs/LICENSES.txt.
+# Songs of your own: put them in tools/radio/songs/<station>/Artist - Title.mp3 (rock, nite, low, torq). They join the rotation. Write where each one comes from in songs/LICENSES.txt.
 import sys,os,json,subprocess as sp,glob,re
 from concurrent.futures import ThreadPoolExecutor
 here=os.path.dirname(os.path.abspath(__file__));out=os.path.join(here,'..','..','radio');os.makedirs(out,exist_ok=True)
@@ -16,10 +16,20 @@ def say(n,bed=None):
         d=dur(w)+1.6;ff(['-i',w,'-ss',str(bed[1]),'-i',f'{M}/{bed[0]}.wav','-filter_complex',f'[0]{AIR},adelay=500,apad=pad_dur=1.1,asplit[v][k];[1]highpass=f=140,volume=0.55,atrim=0:{d}[b];[b][k]sidechaincompress=threshold=0.015:ratio=9:attack=30:release=350[q];[v][q]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-15:TP=-1.5,afade=t=out:st={d-.5}:d=0.5',*END,'-b:a','48k',f])
     else:ff(['-i',w,'-af',AIR+',loudnorm=I=-15:TP=-1.5,adelay=120,apad=pad_dur=0.25',*END,'-b:a','40k',f])
     return n,dur(f)
+# a full song of your own stays in stereo. It is cut into pieces of 40 seconds, so a phone never has to unpack all of it. A piece starts and ends LAP seconds early and late, and the radio blends them
+PC,LAP=40,.1
+def long(n,src):
+    w=f'{M}/{n}.wav';ff(['-i',src,'-map','0:a:0','-af','loudnorm=I=-14.5:TP=-1.5:LRA=11','-ac','2','-ar','44100','-map_metadata','-1',w]);T=os.path.getsize(w);T=(T-44)/4/44100;k=max(1,round(T/PC));L=[]
+    for g in glob.glob(f'{out}/{n}*.mp3'):os.remove(g)
+    for i in range(k):
+        a=i*PC;e=T if i==k-1 else a+PC;s0=round((a-(LAP if i else 0))*44100);s1=round((e+(0 if i==k-1 else LAP))*44100);ff(['-i',w,'-af',f'atrim=start_sample={s0}:end_sample={s1},asetpts=N/SR/TB','-b:a','128k','-map_metadata','-1','-fflags','+bitexact',f'{out}/{n}-{i}.mp3']);L.append([f'{n}-{i}',round(e-a,2)])
+    return n,L
 def song(a):
-    n,src,t=a;f=f'{out}/{n}.mp3';own=src.startswith(M);eq=('bass=g=-5:f=90,equalizer=f=1500:t=q:w=.8:g=4,treble=g=5:f=4500,' if n[:4]=='nite' else 'bass=g=-4:f=80,equalizer=f=1800:t=q:w=.8:g=3,treble=g=4:f=4500,' if n[:3]=='low' else 'treble=g=2:f=5000,') if own else ''
+    n,src,t=a
+    if '-x' in n:return long(n,src)
+    f=f'{out}/{n}.mp3';own=src.startswith(M);eq=('bass=g=-5:f=90,equalizer=f=1500:t=q:w=.8:g=4,treble=g=5:f=4500,' if n[:4]=='nite' else 'bass=g=-4:f=80,equalizer=f=1800:t=q:w=.8:g=3,treble=g=4:f=4500,' if n[:3]=='low' else 'treble=g=2:f=5000,') if own else ''
     ff(['-i',src,'-vn','-af',eq+'loudnorm=I=-15:TP=-1.5',*END,'-b:a','64k' if own else '80k',f]);return n,dur(f)
-NM={'nite':['Boost Leak','Night Shift','Third Gear'],'low':['Sunday Wash','Slow Roll','Corner Store'],'torq':['Ten Millimeter','Jack Stand','Ran When Parked']}
+NM={'rock':[],'nite':['Boost Leak','Night Shift','Third Gear'],'low':['Sunday Wash','Slow Roll','Corner Store'],'torq':['Ten Millimeter','Jack Stand','Ran When Parked']}
 SG=[(f'{s}-{i+1}',f'{M}/{s}-{i+1}.wav',{'a':'Redline Sound','t':t}) for s,l in NM.items() for i,t in enumerate(l)]
 for s in NM:
     for i,f in enumerate(sorted(glob.glob(f'{here}/songs/{s}/*.*'))):
@@ -28,15 +38,16 @@ BED={'ron':('torq-2',22),'lube':('low-3',14),'tow':('low-1',0),'dash':('nite-3',
 W=[(f'{s}-{t}{i}',None) for s,q in DJ.items() for t in('id','dj') for i in range(len(q[t]))]+[(f'{s}-{t}-{n}',None) for s,q in DJ.items() for t in('wx','tm') for n in q[t]]+[('ad-'+n,BED[n]) for n in ADS]+[(f'talk-t{i}',None) for i in range(len(TALK))]+[(f'talk-id{i}',None) for i in range(len(TALKID))]+[(f'{s}-call{i}',None) for s,q in CALL.items() for i in range(len(q))]
 with ThreadPoolExecutor(4) as p:D=dict([*p.map(lambda a:say(*a),W),*p.map(song,SG)])
 one=lambda f,k,**x:{'k':k,'f':f,'d':D[f],**x}
+def full(n,t):return [{'k':'song','f':f,'d':d,**t,**({'c':1} if i else {})} for i,(f,d) in enumerate(D[n])] if isinstance(D[n],list) else [one(n,'song',**t)]
 def pick(s,k,g):v={n:f'{s}-{k}-{n}' for n in g};return{'k':k,'v':v,'d':max(D[f] for f in v.values())}
 AD=list(ADS);ai=0;ST=[]
 def ad():
     global ai;ai+=1;return one('ad-'+AD[(ai-1)%len(AD)],'ad')
-for s,fm,n,g,c in(('nite','94.1','Nite Run','Jungle, drum and bass','#39c0d8'),('low','101.7','The Lowdown','Slow and low','#c6359c'),('torq','97.9','The Torque','Rock','#e8482e')):
+for s,fm,n,g,c in(('rock','106.5','Redline Rock Radio','Hard rock','#ff2e2e'),('nite','94.1','Nite Run','Jungle, drum and bass','#39c0d8'),('low','101.7','The Lowdown','Slow and low','#c6359c'),('torq','97.9','The Torque','Garage rock','#e8842e')):
     q=DJ[s];sg=[a for a in SG if a[0].startswith(s+'-')];L=[];dj=0
     for r in range(max(1,round(16/len(sg)))):
         for j,a in enumerate(sg):
-            i=r*len(sg)+j;L.append(one(a[0],'song',**a[2]));m=i%4
+            i=r*len(sg)+j;L+=full(a[0],a[2]);m=i%4
             if m==0:L+=[one(f'{s}-dj{dj%len(q["dj"])}','dj'),ad()];dj+=1
             elif m==1:L+=[one(f'{s}-call{i//4%len(CALL[s])}','dj'),pick(s,'wx',q['wx'])]
             elif m==2:L+=[ad(),one(f'{s}-dj{dj%len(q["dj"])}','dj')];dj+=1

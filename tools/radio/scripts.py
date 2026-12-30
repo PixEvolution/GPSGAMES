@@ -38,6 +38,20 @@ DJ={
  "Somebody asked if I can fix a transmission. Buddy, I can take one apart. Putting it back is a different question."],
  'wx':{'clear':"It's clear out! That means your car is dirty and everybody can see it.",'rain':"Raining! Brakes work great in the rain, right up until they don't. Leave some space.",'snow':"Snow day! Rear wheel drive people, we love you, and we'll wave when we go around you.",'fog':"Fog! If you can't see it, don't race it."},
  'tm':{'morn':"Get up! It's morning, it's The Torque, and the neighbors already hate you.",'day':"Middle of the day. Wrenches down, volume up.",'eve':"It's quitting time! Clock out, crank it up.",'night':"It's late, it's loud, it's The Torque."}},
+'rock':{'v':('bm_lewis',1.08),'id':[
+ "Redline Rock Radio. One oh six five. Feed the machine.",
+ "This is Redline Rock Radio. If it has a guitar and a grudge, we play it.",
+ "One oh six five, Redline Rock Radio. Loud pipes. Louder amps."],
+ 'dj':[
+ "Axel here, on Redline Rock Radio. The first song we ever played on this station was Feed the Machine. The transmitter has not been the same since.",
+ "This is Axel. A man asked me what's the best thing you can do for an old engine. Change the oil. That's it. That's the secret. Rock and roll.",
+ "Redline Rock Radio. I'm told we're too loud. I'm told that by my own mother. She's in the next room.",
+ "Axel on Redline Rock Radio. If your car runs hot, turn the heater all the way up and pull over. You'll sweat. Your engine won't.",
+ "I sold my car to buy this guitar. Then I sold the guitar to buy the car back. I've got nothing left to lose, and I still need tires.",
+ "This is Axel. Somebody out there is driving home on a donut spare right now. Fifty miles an hour, mate. That's all it's got.",
+ "Burnout Generation gets a lot of plays round here. Cheap tires, broken lights, a rusted out sedan. That's not a song, that's our car park."],
+ 'wx':{'clear':"Clear skies on Redline Rock Radio. Dry road, windows down, no excuses.",'rain':"It's raining, so ease off. Your tires can only move so much water. Save it for the solo.",'snow':"Snow on the ground. Brake early, steer gently, and headbang responsibly.",'fog':"Fog out there. Low beams, not high beams. High beams just light up the fog."},
+ 'tm':{'morn':"Good morning from Redline Rock Radio. Coffee in one hand. Both hands on the wheel. Work it out.",'day':"It's the middle of the day on Redline Rock Radio, and nobody can hear your boss over this.",'eve':"The sun's going down, the lights are coming on. This is Redline Rock Radio.",'night':"It's the middle of the night on Redline Rock Radio. White lines and black smoke. Keep it running."}},
 }
 A='am_puck';B='af_sarah';C='am_eric';E_='bm_george';F='af_jessica';G='am_liam';S='af_heart'
 ADS={
@@ -81,7 +95,7 @@ TALK=[ # Under the Hood, with Hank and Marge. True advice, silly people.
 ]
 TALKID=["Sixteen ten A M. Under the Hood. Real answers, bad jokes.","Under the Hood with Hank and Marge. If it leaks, call us. If it doesn't leak, check that there's oil in it."]
 # people who call in to the music stations. The caller is on the phone, the DJ is not
-KZ,RE,WR=DJ['nite']['v'],DJ['low']['v'],DJ['torq']['v']
+KZ,RE,WR,AX=DJ['nite']['v'],DJ['low']['v'],DJ['torq']['v'],DJ['rock']['v']
 CALL={'nite':[
 [(*KZ,"You're on Nite Run. Who's this?"),('pm9',1.0,"It's Deuce. My car is stock."),(*KZ,"Deuce, I can hear the blow off valve right now."),('pm9',1.0,"That's the wind.")],
 [(*KZ,"Nite Run, go."),('pf8',1.0,"Hi. Shout out to whoever passed me on the right tonight. I'm behind you at the light."),(*KZ,"Every time. Every single time.")],
@@ -96,4 +110,9 @@ CALL={'nite':[
 [(*WR,"The Torque! Who's this?"),('pm13',1.0,"Hey Wrench. I dropped a bolt in the engine bay and never heard it hit the ground."),(*WR,"It lives there now, brother.")],
 [(*WR,"You're on with Wrench."),('pf12',1.0,"My husband has four trucks. One of them runs."),(*WR,"That's a good average.")],
 [(*WR,"Torque, talk!"),('pm14',1.0,"I welded my own exhaust."),(*WR,"How is it?"),('pm14',1.0,"Loud. And on fire."),(*WR,"That's the good kind.")],
-[(*WR,"What have you got?"),('pf13',1.0,"I fixed my own brakes today. First time."),(*WR,"That's what I'm talking about! Did it stop?"),('pf13',1.0,"It stopped!"),(*WR,"Turn it up for her!")]]}
+[(*WR,"What have you got?"),('pf13',1.0,"I fixed my own brakes today. First time."),(*WR,"That's what I'm talking about! Did it stop?"),('pf13',1.0,"It stopped!"),(*WR,"Turn it up for her!")]],
+'rock':[
+[(*AX,"Redline Rock Radio, you're on with Axel."),('pm15',1.0,"Yeah, can you play Feed the Machine?"),(*AX,"Again?"),('pm15',1.0,"Again.")],
+[(*AX,"Axel here. Who's this?"),('pf14',1.0,"My check engine light came on, so I turned you up until I couldn't see it."),(*AX,"That's not how that works. But thank you.")],
+[(*AX,"Redline Rock Radio, go."),('pm16',1.0,"I got a speeding ticket because of your station."),(*AX,"How fast?"),('pm16',1.0,"Six over."),(*AX,"Six! Call me back when it's a story.")],
+[(*AX,"You're on the air."),('pf15',1.0,"Me and my dad just got his old truck running. First time since nineteen ninety eight."),(*AX,"Oh, that's proper. This one's for the two of you.")]]}
