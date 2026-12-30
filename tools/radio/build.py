@@ -38,7 +38,7 @@ for s in NM:
     for i,f in enumerate(sorted(glob.glob(f'{here}/songs/{s}/*.*'))):
         a,_,t=os.path.splitext(os.path.basename(f))[0].partition(' - ');SG.append((f'{s}-x{i+1}',f,{'a':a if t else '','t':t or a}))
 BED={'ron':('torq-2',22),'lube':('low-3',14),'tow':('low-1',0),'dash':('nite-3',14),'law':('low-2',0),'tint':('low-3',30),'ins':('low-2',30),'wash':('nite-2',2),'gym':('torq-1',30),'dine':('low-1',46),'part':('torq-2',8),'psa':('nite-1',0),'body':('torq-3',10),'batt':('nite-2',30),'yard':('torq-1',6),'cof':('low-1',20),'tire':('torq-2',40),'mov':('low-3',2),'stor':('low-2',12),'driv':('low-3',44)}
-W=[(f'{s}-{t}{i}',None) for s,q in DJ.items() for t in('id','dj') for i in range(len(q[t]))]+[(f'{s}-{t}-{n}',None) for s,q in DJ.items() for t in('wx','tm') for n in q[t]]+[('ad-'+n,BED.get(n) or list(BED.values())[i*5%12]) for i,n in enumerate(ADS)]+[(f'news-{i}',None) for i in range(len(NEWS))]+[(f'gary-t{i}',None) for i in range(len(GARY))]+[(f'gary-id{i}',None) for i in range(len(GARYID))]+[(f'talk-t{i}',None) for i in range(len(TALK))]+[(f'talk-id{i}',None) for i in range(len(TALKID))]+[(f'{s}-call{i}',None) for s,q in CALL.items() for i in range(len(q))]
+W=[(f'{s}-{t}{i}',None) for s,q in DJ.items() for t in('id','dj') for i in range(len(q[t]))]+[(f'{s}-{t}-{n}',None) for s,q in DJ.items() for t in('wx','tm') for n in q[t]]+[(f'ad-{n}{t}',BED.get(n) or list(BED.values())[i*5%12]) for i,n in enumerate(ADS) for t in('','-b')]+[(f'news-{i}',None) for i in range(len(NEWS))]+[(f'gary-t{i}',None) for i in range(len(GARY))]+[(f'gary-id{i}',None) for i in range(len(GARYID))]+[(f'talk-t{i}',None) for i in range(len(TALK))]+[(f'talk-id{i}',None) for i in range(len(TALKID))]+[(f'{s}-call{i}',None) for s,q in CALL.items() for i in range(len(q))]
 with ThreadPoolExecutor(4) as p:D=dict([*p.map(lambda a:say(*a),W),*p.map(song,SG),*p.map(board,enumerate([('low-1',10),('nite-2',10),('low-3',20)]))])
 BD=[];
 def loc():
@@ -46,10 +46,10 @@ def loc():
 one=lambda f,k,**x:{'k':k,'f':f,'d':D[f],**x}
 def full(n,t):return [{'k':'song','f':f,'d':d,**t,**({'c':1} if i else {})} for i,(f,d) in enumerate(D[n])] if isinstance(D[n],list) else [one(n,'song',**t)]
 def pick(s,k,g):v={n:f'{s}-{k}-{n}' for n in g};return{'k':k,'v':v,'d':max(D[f] for f in v.values())}
-AD=list(ADS);ALT=sorted((n for n in(f'ad-{a}' for a in AD) if D[n]<20),key=lambda n:-D[n])[:8];ai=0;ST=[]
+AD=[n+t for t in('','-b') for n in ADS];ALT=sorted((n for n in(f'ad-{a}' for a in AD) if D[n]<20),key=lambda n:-D[n])[:8];ai=0;ST=[]
 def ad():
-    global ai;ai+=1;return one('ad-'+AD[(ai-1)%len(AD)],'ad')
-for s,fm,n,g,c in(('rock','106.5','Redline Rock Radio','Hard rock','#ff2e2e'),('nite','94.1','Nite Run','Jungle, drum and bass','#39c0d8'),('low','101.7','The Lowdown','Slow and low','#c6359c'),('torq','97.9','The Torque','Garage rock','#e8842e')):
+    global ai;ai+=1;return one('ad-'+AD[(ai-1)*7%len(AD)],'ad')
+for s,fm,n,g,c in(('rock','106.5','Redline Rock Radio','90s grunge and alternative','#ff2e2e'),('nite','94.1','Nite Run','Jungle, drum and bass','#39c0d8'),('low','101.7','The Lowdown','Slow and low','#c6359c'),('torq','97.9','The Torque','Garage rock','#e8842e')):
     q=DJ[s];sg=[a for a in SG if a[0].startswith(s+'-')];L=[];dj=0
     for r in range(max(1,round(16/len(sg)))):
         for j,a in enumerate(sg):

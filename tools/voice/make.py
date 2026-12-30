@@ -49,8 +49,9 @@ def out(kind,v,L,m,X):
     if not E:return None
     os.makedirs(f'{OUT}/{kind}',exist_ok=True);x=(np.clip(np.concatenate(P),-1,1)*32000).astype('<i2').tobytes()
     subprocess.run(['ffmpeg','-v','error','-y','-f','s16le','-ar',str(sr),'-ac','1','-i','-','-ar','22050','-b:a','24k','-write_xing','0','-map_metadata','-1',f"{OUT}/{kind}/{v['id']}.mp3"],input=x,check=True);return E
-O={}
-for v in V:
-    if v['p'] not in MD:MD.clear();MD[v['p']]=model(D,v['p'])
-    m=MD[v['p']];O[v['id']]={'l':v['l'],'a':v['a'],'g':v['g'],'p':out('p',v,v['ped'],m,PED),'s':out('s',v,v['sell'],m,SELL) if 'sell' in v else None};open(f'{OUT}/log{i}','a').write(v['id']+'\n')
-json.dump(O,open(f'{OUT}/part{i}.json','w'));print(i,len(O),'done')
+if __name__=='__main__':
+    O={}
+    for v in V:
+        if v['p'] not in MD:MD.clear();MD[v['p']]=model(D,v['p'])
+        m=MD[v['p']];O[v['id']]={'l':v['l'],'a':v['a'],'g':v['g'],'p':out('p',v,v['ped'],m,PED),'s':out('s',v,v['sell'],m,SELL) if 'sell' in v else None};open(f'{OUT}/log{i}','a').write(v['id']+'\n')
+    json.dump(O,open(f'{OUT}/part{i}.json','w'));print(i,len(O),'done')

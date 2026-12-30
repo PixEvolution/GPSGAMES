@@ -1760,11 +1760,11 @@ function offer(id){const l=listingById(id);if(!l||l.done)return;const v=Math.rou
   if(v>=l.ask||v>=fl){l.deal=Math.min(v,l.ask);l.counter=0;l.say='"'+pick(['Alright, deal.','I can do that.','Okay. It\'s yours.'])+'" '+fmt(l.deal)+'.'}
   else if(v<l.ask*0.55&&Math.random()<0.5-0.05*S.skill){l.done=1;l.say='"'+pick(['I\'m not giving it away. We\'re done here.','That\'s insulting. Have a nice day.'])+'" The seller will not sell to you.'}
   else{l.rounds++;if(l.rounds>=3){l.deal=Math.round(fl/10)*10;l.final=1;l.say='"'+fmt(l.deal)+'. That\'s the lowest I\'ll go. Take it or leave it."'}else{const c=Math.round(Math.max(fl*R(1.02,1.08),l.ask-(l.ask-fl)*(l.rounds/3))/10)*10;l.counter=c;l.say='"'+pick(['Can\'t do that.','No way.','That\'s too low.'])+' I could do '+fmt(c)+'."'}}
-  if(window.CFVOICE)CFVOICE.sell(l,l.done?'mad':l.deal?l.final?'last':'yes':'no',null,{still:1});save();render()}
+  if(window.CFVOICE)CFVOICE.sell(l,l.done?'mad':l.deal?l.final?'last':'yes':'no',null,{still:1,after:window.CFMEET&&CFMEET.after});save();render()}
 function costLine(price,what){return'<div>'+what+' '+fmt(price)+(licOK()?' + no sales tax, dealer':' + '+taxText())+' + '+fmt(dol(TITLE_FEE))+' title = <b>'+fmt(buyTotal(price))+'</b></div>'}
 function buyTotal(price){return Math.round(price*(1+(licOK()?0:taxRate()))+dol(TITLE_FEE))}
 function buy(id,price){const l=listingById(id);if(!l||l.done)return;
-  const tot=buyTotal(price);if(S.cash<tot){toast('You need '+fmt(tot)+' with tax and title.');return}if(window.CFVOICE)CFVOICE.sell(l,'bye');
+  const tot=buyTotal(price);if(S.cash<tot){toast('You need '+fmt(tot)+' with tax and title.');return}if(window.CFVOICE)CFVOICE.sell(l,'bye',null,{after:window.CFMEET&&CFMEET.after});
   money(-price,'Bought '+carName(l.spec)+' from '+l.seller.name);money(-(tot-price),'Sales tax and title fee, '+carName(l.spec));
   const home=!!(l.deliv&&l.deliv.paid),mp=l.meet||l;
   const car={id:S.nextId++,m:l.m||null,spec:l.spec,miles:l.miles,title:l.title,hp:l.hp,cap:l.cap,dead:l.dead?1:0,eoff:l.eoff,eoff2:l.eoff2,chk:checksDone(l),trailer:l.spec.trl?1:0,capKnown:0,paid:price,basis:tot,spent:tot+(home?l.deliv.fee:0),fuelMi:l.fuelMi,loc:home?{lat:S.garage.lat,lng:S.garage.lng}:{lat:mp.lat,lng:mp.lng},at:home?'garage':'seller',from:l.seller.name,t:NOW(),rustT:NOW(),looked:0,lookT1:0,sale:null,job:null,reg:NOW()+15*DAY,ins:'none'};if(l.mot)car.mot=l.mot;if(l.rcl){car.rcl=l.rcl;car.rclT=l.rclT}if(l.fl){car.fl=l.fl;if(l.pl){car.pl=l.pl;car.pk=l.pk}car.fs=l.fs;car.fn=l.fn;car.ob=l.ob||{};if(l.clr)delete car.ob.scan;if(l.sv){car.sv=l.sv;car.rec=SERV&&SERV.records(l)?1:0;if(car.rec)SERV.proof(car)}}if(l.lien){if(l.lien.hid){car.lienAmt=l.lien.amt;car.lienT=NOW()+R(5,20)*DAY}else car.titleT=NOW()+R(2,5)*DAY}

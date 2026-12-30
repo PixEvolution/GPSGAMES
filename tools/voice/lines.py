@@ -17,6 +17,26 @@ PED={'en':{
 'pt':{'hi':["Oi.|Hi.","Tudo bem?|All good?","Bom dia.|Good morning."],'talk':["A gasolina subiu de novo.|Gas went up again.","Meu carro está na oficina outra vez.|My car is in the shop again.","Estou atrasado, como sempre.|I'm late, as always.","Você conhece um mecânico honesto?|Do you know an honest mechanic?"],'car':["Carro bonito.|Nice car.","De que ano é?|What year is it?","Você vende?|Are you selling it?"],'horn':["O que foi?|What is it?","Já vou, já vou.|I'm going, I'm going.","Calma!|Calm down!"],'near':["Cuidado!|Careful!","Você está louco?|Are you crazy?","Mais devagar!|Slower!"],'hit':["Ai! O que é isso?|Ow! What's this?","Ei! Olha por onde anda!|Hey! Look where you're going!"],'wet':["Que tempo horrível.|What horrible weather."],'night':["Está tarde. Se cuida.|It's late. Take care."]},
 'pl':{'hi':["Cześć.|Hi.","Dzień dobry.|Good day.","Co słychać?|What's new?"],'talk':["Benzyna znowu podrożała.|Gas went up again.","Mój samochód znowu jest w warsztacie.|My car is in the shop again.","Jestem spóźniony, jak zawsze.|I'm late, as always.","Znasz uczciwego mechanika?|Do you know an honest mechanic?"],'car':["Ładne auto.|Nice car.","Który to rocznik?|What year is it?","Sprzedajesz go?|Are you selling it?"],'horn':["O co chodzi?|What's the matter?","Już idę, już idę.|I'm going, I'm going.","Spokojnie!|Easy!"],'near':["Uważaj!|Watch out!","Zwariowałeś?|Have you gone crazy?","Zwolnij!|Slow down!"],'hit':["Au! Co robisz?|Ow! What are you doing?","Hej! Patrz, gdzie idziesz!|Hey! Look where you're going!"],'wet':["Okropna pogoda.|Awful weather."],'night':["Późno już. Uważaj na siebie.|It's late. Take care of yourself."]}}
 # how many of each a street voice gets
+# what the player's own character says. try = the first line, to hear the voice before you pick it
+ME={
+'try':["Hey. I just moved out, and I'm looking for a car."],
+'hi':["Hey.","Hey, how's it going?","What's up?","Hi there."],
+'how':["So, how does it run?","Does it run good?"],
+'why':["Why are you selling it?","How come you're getting rid of it?"],
+'paper':["Do you have any service records?"],
+'look':["Mind if I look it over?"],
+'offer':["Would you take a little less?","How about this? Cash, today.","That's what I can do."],
+'deal':["Deal.","Alright. I'll take it."],
+'bye':["I'll think about it.","Thanks for your time."],
+'sorry':["Sorry!","My bad.","Oh. Excuse me."],
+'crash':["Oh no. No, no, no.","Are you kidding me?","That's coming out of my paycheck.","Oh, come on!","That did not just happen."],
+'stall':["Stalled it. Great.","Easy on the clutch. Easy.","Come on, not here."],
+'go':["Alright. Let's go.","Okay. Seat belt. Mirrors.","Let's see what you've got.","Here we go."],
+'low':["I need gas. Soon.","I'm running on fumes."],
+'tired':["I need some sleep.","I can barely keep my eyes open."],
+'food':["I should eat something.","I'm starving."],
+'mad':["Move it!","Come on, let's go!","Today would be nice!"],
+'cop':["Good evening, officer.","Was I going too fast?","I can explain."]}
 TAKE={'hi':1,'talk':2,'car':1,'horn':1,'near':1,'hit':1,'x':1} # x: wet or night
 # Sellers, drivers you hit, and racers. One voice says all of these, one of the choices for each
 SELL={'en':{

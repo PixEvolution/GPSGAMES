@@ -70,6 +70,7 @@ DJ={
  'tm':{'morn':"Good morning from Redline Rock Radio. Coffee in one hand. Both hands on the wheel. Work it out.",'day':"It's the middle of the day on Redline Rock Radio, and nobody can hear your boss over this.",'eve':"The sun's going down, the lights are coming on. This is Redline Rock Radio.",'night':"It's the middle of the night on Redline Rock Radio. White lines and black smoke. Keep it running."}},
 }
 A='am_puck';B='af_sarah';C='am_eric';E_='bm_george';F='af_jessica';G='am_liam';S='af_heart'
+# the hosts keep their voices to themselves: am_onyx, am_fenrir, am_michael, am_santa, af_nova, af_bella and bm_lewis are never anybody else
 ADS={
 'ron':[(A,1.12,"Bad credit? No credit? Never heard of credit? Come on down to Big Ron's Pretty Good Cars! We got cars with doors! We got cars with most of the doors!"),(B,1.25,"Every sale is as is. Bring a flashlight. Big Ron is not a real name.")],
 'lube':[(F,1.05,"When did you last change your oil? If you had to think about it, that's your answer. Quick Dip Oil. In, out, and twenty minutes. No, you do not need the forty dollar air filter. We'll ask anyway.")],
@@ -81,7 +82,7 @@ ADS={
 'wash':[(F,1.12,"Road salt eats cars. It starts underneath, where you never look. Suds Bucket Car Wash rinses the bottom, too. Eight dollars today, or a new floor next year. Suds Bucket. Get under it.")],
 'gym':[(A,1.1,"Can't get that wheel nut loose? Maybe it's not the nut. Maybe it's you! Iron Lug Gym! First week free! We lift things, and we put them back where we found them!")],
 'dine':[(S,.98,"It's two in the morning, and you're hungry. Turn left at the only light. Dottie's All Night Diner. The coffee is hot, the pie is honest, and the parking lot is full of very nice cars. Nobody's racing. That's what we told the police.")],
-'part':[(H,1.05,"You need the part. We've got the part. It's the wrong part. Come back. We've got the right part. Bolt Barn. Bring the old one with you. Please.")],
+'part':[('am_echo',1.05,"You need the part. We've got the part. It's the wrong part. Come back. We've got the right part. Bolt Barn. Bring the old one with you. Please.")],
 'psa':[(B,1.0,"This message is for everybody holding a phone right now. At fifty five miles an hour, five seconds of looking down is a whole football field. With your eyes shut. Put it down. The text can wait.")],
 # voices that start with p are Piper voices: pm a man, pf a woman, then a number
 'body':[('pm1',1.0,"You backed into a pole. It happens. The pole had it coming. Straight Edge Body and Paint. We pull dents, we match paint, and we don't tell your wife.")],
@@ -93,20 +94,20 @@ ADS={
 'stor':[('pm5',1.0,"Do you have a project car? Does your family want the garage back? Lock and Leave Storage. First month's a dollar. We won't ask when you're going to finish it.")],
 'driv':[('pf4',1.0,"Learn to drive with Miss Donna. Thirty years. Four hundred students. One mailbox. Donna's Driving School. Hands at nine and three, honey.")],
 'loan':[('am_puck',1.15,"No credit? Bad credit? No idea what credit is? You're approved! At Fast Freddy's Auto Finance, we say yes before you sit down! Only four hundred and ninety nine a month, for the rest of your natural life!"),('af_sarah',1.45,"Rate may be higher than the car's top speed. If you die, your cousin owes us. Freddy is not a bank. Freddy is not legally Freddy.")],
-'nrg':[('am_fenrir',1.12,"Sleep is for people with nothing to drive! Redline Fuel, the energy drink! Nine hundred milligrams of caffeine, and a flavor we call, Blue!"),('pm17',1.1,"I drank one, and I painted my house. I live in an apartment!"),('af_sarah',1.4,"Do not drink Blue. Do not pour Blue on paint. If you can hear colors, call someone.")],
+'nrg':[('am_puck',1.12,"Sleep is for people with nothing to drive! Redline Fuel, the energy drink! Nine hundred milligrams of caffeine, and a flavor we call, Blue!"),('pm17',1.1,"I drank one, and I painted my house. I live in an apartment!"),('af_sarah',1.4,"Do not drink Blue. Do not pour Blue on paint. If you can hear colors, call someone.")],
 'tune':[('am_eric',1.05,"Is your car too quiet? Can your neighbors still sleep? That's not a car. That's furniture. Visit Decibel Dan's Exhaust. We cut it off, and we send you home."),('pf16',1.0,"My husband went to Decibel Dan's. I have not heard him in months. I haven't heard anything in months.")],
 'suv':[('bm_george',0.98,"The all new Colossus. Nineteen feet long. Nine seats. One of you. Because you may, one day, have to cross a desert to reach the school. The Colossus. It's not parked. It's zoned."),('af_sarah',1.4,"The Colossus does not fit in a garage, a lane, or most budgets.")],
 'ex':[('af_jessica',1.05,"He took the house. He took the dog. Did he take the car? Not yet. At Split Down the Middle Auto Body, we will cut any car, exactly in half, for the court."),('pm18',1.0,"I got the back half. It still doesn't have a spare.")],
-'park':[('am_michael',1.0,"Hello, citizen. Did you park for eleven seconds? We saw. City Parking Services. You can't fight us. You can't find us. You can find your car, at our lot, for two hundred and eighty dollars. Cash. Have a safe day.")],
-'gps':[('af_nova',1.0,"In four hundred feet, turn left. You missed it. You always miss it. Introducing Wayfinder Honest. The only navigation that tells you what it really thinks."),('pm19',1.0,"It told me to call my mother."),('af_nova',1.0,"And did you?")],
-'gun':[('am_santa',1.02,"Folks, come on down to Crazy Carl's Fireworks and Used Tires! It's the only store in the state that's been on fire twice, and stayed open both times! Buy a set of four, get a rocket the size of your leg!"),('af_sarah',1.4,"Carl is a nickname and a diagnosis. No smoking within one mile of Carl.")],
-'pray':[('am_onyx',0.95,"Brothers and sisters. Is your engine knocking? Then somebody is at the door. The Drive Through Chapel of the Holy Overhaul. Confess your miles. Be cleansed. Basic wash is ten dollars. Forgiveness with hot wax, fifteen.")],
-'app':[('af_bella',1.1,"Meet Honkr. The dating app for people in traffic. See somebody you like in the next lane? Honk! They honk back? It's a match!"),('pm20',1.0,"I met eleven people. All of them want to fight me.")],
+'park':[('bm_daniel',1.0,"Hello, citizen. Did you park for eleven seconds? We saw. City Parking Services. You can't fight us. You can't find us. You can find your car, at our lot, for two hundred and eighty dollars. Cash. Have a safe day.")],
+'gps':[('bf_alice',1.0,"In four hundred feet, turn left. You missed it. You always miss it. Introducing Wayfinder Honest. The only navigation that tells you what it really thinks."),('pm19',1.0,"It told me to call my mother."),('bf_alice',1.0,"And did you?")],
+'gun':[('am_puck',1.02,"Folks, come on down to Crazy Carl's Fireworks and Used Tires! It's the only store in the state that's been on fire twice, and stayed open both times! Buy a set of four, get a rocket the size of your leg!"),('af_sarah',1.4,"Carl is a nickname and a diagnosis. No smoking within one mile of Carl.")],
+'pray':[('bm_daniel',0.93,"Brothers and sisters. Is your engine knocking? Then somebody is at the door. The Drive Through Chapel of the Holy Overhaul. Confess your miles. Be cleansed. Basic wash is ten dollars. Forgiveness with hot wax, fifteen.")],
+'app':[('af_aoede',1.1,"Meet Honkr. The dating app for people in traffic. See somebody you like in the next lane? Honk! They honk back? It's a match!"),('pm20',1.0,"I met eleven people. All of them want to fight me.")],
 'warr':[('af_heart',1.0,"We have been trying to reach you about your car's extended warranty. We tried your phone. We tried your work. We tried your grandmother. She's lovely. Extended Warranty Department. We are in the parking lot."),],
 'kid':[('am_liam',1.1,"Dad, are we there yet? Dad, are we there yet? Dad!"),('am_eric',1.0,"The Quiet Ride back seat divider. One inch of solid glass. They can see you. They can wave. That's all they can do.")],
 'gas':[('am_puck',1.08,"Gas prices got you down? Why not siphon your past? Bob's Used Cooking Oil. It runs in any old diesel, and your whole street will smell like fries!"),('pf17',1.0,"I have been followed by dogs for a week. I've never felt so loved.")],
-'gym2':[('am_fenrir',1.1,"You bought carbon fiber mirrors to save two pounds. Look down, champ! The Power to Weight Gym. The cheapest forty pounds your car will ever lose is you!")],
-'pol':[('am_michael',1.0,"I'm Dale Humphries, and I'm running for county road commissioner. My opponent says he will fix the potholes. I say, those potholes are our heritage. My grandfather lost a wheel in that hole. I lost a wheel in that hole. Vote Dale. Keep it rough."),('af_sarah',1.35,"Paid for by Humphries Wheel and Axle.")],
+'gym2':[('am_liam',1.1,"You bought carbon fiber mirrors to save two pounds. Look down, champ! The Power to Weight Gym. The cheapest forty pounds your car will ever lose is you!")],
+'pol':[('am_echo',1.0,"I'm Dale Humphries, and I'm running for county road commissioner. My opponent says he will fix the potholes. I say, those potholes are our heritage. My grandfather lost a wheel in that hole. I lost a wheel in that hole. Vote Dale. Keep it rough."),('af_sarah',1.35,"Paid for by Humphries Wheel and Axle.")],
 'reh':[('af_sarah',0.98,"It started with one project car. He said he could stop. Now there are nine, and one of them is in the kitchen. If someone you love is hiding parts under the bed, call the Project Car Helpline."),('pm21',1.0,"Hi. I'm Rick. It's been four days since my last bumper."),('af_sarah',0.98,"We believe in you, Rick.")],
 }
 TALK=[ # Under the Hood, with Hank and Marge. True advice, silly people.
@@ -161,7 +162,7 @@ NEWS=[
 [(AN,1.05,"And finally. A local man bought a car online without looking at it. It arrived this morning. In a box. It was not a kit.")],
 ]
 # Gary Unfiltered: he is angry, and he is wrong about nearly everything
-GY='am_michael'
+GY='am_santa'
 GARY=[
 [(GY,1.12,"You're listening to Gary Unfiltered! I'm Gary Stubbs. They took my TV show, they took my column, and they took my license! They will never take my microphone! Caller, go!"),('pf18',1.0,"Hi Gary. I love bike lanes."),(GY,1.12,"Goodbye! Next!")],
 [(GY,1.12,"Turn signals! Why should I tell a stranger where I'm going? That's private! That is my personal information! Line two."),('pm22',1.0,"Gary, you hit my car this morning. You didn't signal."),(GY,1.12,"See? This is what they do! They follow you!")],

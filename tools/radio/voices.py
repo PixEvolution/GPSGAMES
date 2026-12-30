@@ -8,10 +8,13 @@ for s,q in DJ.items():
     v=q['v']
     for t in('id','dj'):J+=[(f'{s}-{t}{i}',[(*v,x)]) for i,x in enumerate(q[t])]
     for t in('wx','tm'):J+=[(f'{s}-{t}-{n}',[(*v,x)]) for n,x in q[t].items()]
-J+=[('ad-'+n,l) for n,l in ADS.items()]+[(f'talk-t{i}',l) for i,l in enumerate(TALK)]+[(f'talk-id{i}',[(H,1.03,x)]) for i,x in enumerate(TALKID)]
+import hashlib
+# commercials: every part is read by somebody picked at random out of all the voices, and each one exists in two takes with different people
+cast=lambda n,l,t:[('p'+x[0][1]+str(int(hashlib.md5(f'{n}{x[0]}{t}'.encode()).hexdigest()[:6],16)),*x[1:]) for x in l]
+J+=[(f'ad-{n}{t}',cast(n,l,t)) for n,l in ADS.items() for t in('','-b')]+[(f'talk-t{i}',l) for i,l in enumerate(TALK)]+[(f'talk-id{i}',[(H,1.03,x)]) for i,x in enumerate(TALKID)]
 J+=[(f'{s}-call{i}',l) for s,q in CALL.items() for i,l in enumerate(q)]
 J+=[(f'loc-{i}',l) for i,l in enumerate(LOC)]
-J+=[(f'news-{i}',l) for i,l in enumerate(NEWS)]+[(f'gary-t{i}',l) for i,l in enumerate(GARY)]+[(f'gary-id{i}',[('af_nova',1.03,x)]) for i,x in enumerate(GARYID)]
+J+=[(f'news-{i}',l) for i,l in enumerate(NEWS)]+[(f'gary-t{i}',l) for i,l in enumerate(GARY)]+[(f'gary-id{i}',[('af_aoede',1.03,x)]) for i,x in enumerate(GARYID)]
 PD=sys.argv[5] if len(sys.argv)>5 else '';sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','voice'));PM=None
 def piper(v,sp,x):
     global PM
