@@ -62,7 +62,7 @@ const sale=me=>{for(const q of SC().mine()){if(q.id[0]!=='l')continue;const w=V(
 function offer(me,car,drive){let h='';const b=(t,c,g)=>'<button class="b'+(g?' g':'')+'" onclick="G.sp('+c+')">'+t+'</button>';if(drive){const p=pumpAt(me.x,me.z,4.6);return p?'<div class="dim" style="color:#fff;text-shadow:0 1px 3px #000;margin-bottom:4px">'+esc(p.g.n)+': get out to pump gas</div>':''}
   if(car&&!car.c.spec.trl){const p=pumpAt(car.x,car.z,5.2);if(p)h+=b('⛽ Pump gas','\'pump\','+car.c.id)}
   const q=doorAt(me.x,me.z);if(q)h+=openNow(q)?b('🚪 Go in: '+esc(q.n),'\'in\'',h?1:0):'<span class="sy" style="background:rgba(17,20,24,.82);color:#fff;padding:9px 12px;border-radius:10px;display:inline-block">'+esc(q.n)+' is closed. '+esc(q.k==='sos'&&window.CFSOS?CFSOS.hours(q):RL().say(q,NOW()))+'</span>';
-  const L=sale(me);if(L)h+=b('👋 Meet the seller: '+esc(carName(L.spec)),'\'sale\','+L.id,h?1:0);
+  const L=window.CFMEET?null:sale(me);if(L)h+=b('👋 Meet the seller: '+esc(carName(L.spec)),'\'sale\','+L.id,h?1:0);
   const H=homeProp(),w=V().LL(me.x,me.z);if(H&&hav(Array.isArray(w)?{lat:w[0],lng:w[1]}:w,H)<32)h+=b('🏠 Go inside','\'home\'',h?1:0);return h}
 /* ---------- at the pump ---------- */
 let pm=null;const GR=[['R','Regular',87],['M','Plus',89],['P','Premium',91],['D','Diesel','']],need=c=>c.spec.fuel==='D'?'D':c.spec.fuel==='P'?'P':'R',AB=()=>!!window.CFLAND&&CFLAND.abroad(),mny=n=>'$'+n.toFixed(2),gal$=n=>mny(n)+(AB()?'/gal':'');/* what the pump and the sign count in */const UN=()=>{const c=AB()&&CFLAND.my();return c?{l:3.78541,r:c[2],s:CFLAND.sym(),d:c[2]<150?2:0}:{l:1,r:1,s:'$',d:2}},perU=v=>{const u=UN();return(v*u.r/u.l).toFixed(u.d)};

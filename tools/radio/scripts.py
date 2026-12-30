@@ -53,6 +53,15 @@ ADS={
 'dine':[(S,.98,"It's two in the morning, and you're hungry. Turn left at the only light. Dottie's All Night Diner. The coffee is hot, the pie is honest, and the parking lot is full of very nice cars. Nobody's racing. That's what we told the police.")],
 'part':[(H,1.05,"You need the part. We've got the part. It's the wrong part. Come back. We've got the right part. Bolt Barn. Bring the old one with you. Please.")],
 'psa':[(B,1.0,"This message is for everybody holding a phone right now. At fifty five miles an hour, five seconds of looking down is a whole football field. With your eyes shut. Put it down. The text can wait.")],
+# voices that start with p are Piper voices: pm a man, pf a woman, then a number
+'body':[('pm1',1.0,"You backed into a pole. It happens. The pole had it coming. Straight Edge Body and Paint. We pull dents, we match paint, and we don't tell your wife.")],
+'batt':[('pf1',1.0,"Click. Click. Click. That's the sound of being late. Cold Crank Batteries. We test it free, we put it in free, and we take the dead one off your hands.")],
+'yard':[('pm2',1.0,"Pull it yourself at Eastside Auto Salvage. Bring your own tools. Doors, fenders, seats, wheels. If it's still on the car, it's for sale. Watch out for the dog.")],
+'cof':[('pf2',1.0,"It's five in the morning and you have to be somewhere. Black Ice Coffee. Two sizes. Large, and are you okay."),('pm3',1.0,"I'm not okay."),('pf2',1.0,"That'll be two fifty.")],
+'tire':[('pm4',1.0,"Put a penny in your tread. If you can see all of the president's head, your tires are done. Come see us. Round Black Tire. They're round. They're black. That's the whole business.")],
+'mov':[('pf3',1.0,"Two guys. One truck. One of them has a bad back. Barely Broken Moving. We'll get most of it there.")],
+'stor':[('pm5',1.0,"Do you have a project car? Does your family want the garage back? Lock and Leave Storage. First month's a dollar. We won't ask when you're going to finish it.")],
+'driv':[('pf4',1.0,"Learn to drive with Miss Donna. Thirty years. Four hundred students. One mailbox. Donna's Driving School. Hands at nine and three, honey.")],
 }
 TALK=[ # Under the Hood, with Hank and Marge. True advice, silly people.
 [(H,1.04,"You're under the hood, with Hank and Marge. Caller, what's it doing?"),('am_echo',1.0,"It squeals when I brake. Been doing it a month. Last week it stopped squealing!"),(M,1.05,"Oh, that's great. Hank, tell him why that's not great."),(H,1.04,"The squeal is a little metal tab. It's telling you the pads are thin. If it went from a squeal to a grind, the pads are gone. Now it's metal on metal, and it's eating the rotors."),(M,1.05,"So a small job became a bigger job. Stop driving it, and get pads and rotors.")],
@@ -63,5 +72,28 @@ TALK=[ # Under the Hood, with Hank and Marge. True advice, silly people.
 [(M,1.05,"You're on Under the Hood. What have you got?"),('am_adam',1.0,"My check engine light is flashing. I put tape over it."),(H,1.02,"Take the tape off, my friend. If it's on steady, get it checked soon. If it's flashing, the engine is misfiring right now. Raw fuel is going into the catalytic converter, and cooking it."),(M,1.05,"Back off the gas, and don't drive it far. It might be a forty dollar coil today. That converter can be over a thousand.")],
 [(H,1.04,"Letter from a listener. My car pulls to the right. Is it haunted?"),(M,1.05,"When does it pull? If it's all the time, check the tire pressure, then get an alignment."),(H,1.02,"If it only pulls when you brake, that's different. That can be a sticky caliper on one side. After a drive, one wheel will be a lot hotter than the other."),(M,1.05,"Don't touch it to find out. Just hold your hand near it. And no. It's not haunted. Probably.")],
 [(M,1.05,"Last call of the hour."),('af_alloy',1.0,"I checked my oil, and it looks like a chocolate milkshake."),(H,1.0,"Oh boy. Is it only under the cap, or on the dipstick too?"),('af_alloy',1.0,"On the dipstick."),(M,1.05,"Then don't start it again. Milky oil means coolant is getting in. Very often that's a head gasket."),(H,1.02,"A little foam only under the cap can just be short trips in the cold. But on the stick? Tow it. Don't drive it."),(M,1.05,"And don't drink it, Hank.")],
+[(H,1.04,"You're on Under the Hood."),('pm6',1.0,"Yeah, my car shakes when I hit sixty. Under sixty it's fine. Over seventy it's fine."),(M,1.05,"That's a wheel out of balance. A little weight fell off the rim."),(H,1.02,"Twenty bucks at a tire shop. Or keep going seventy. No. Don't do that. Twenty bucks.")],
+[(M,1.05,"Next caller, what's going on?"),('pf5',1.0,"There's a puddle under my car. It's clear, and it has no smell."),(H,1.02,"Was the air conditioning on?"),('pf5',1.0,"Yes."),(H,1.02,"Then congratulations. It's water. That one's free."),(M,1.05,"If it's green, orange or pink and sweet, that's coolant. Red is transmission. Brown is oil. Then you call us back.")],
+[(H,1.04,"Under the Hood, you're on."),('pm7',1.0,"I'm looking at a car with a salvage title. Real cheap. Should I run?"),(M,1.05,"Not always. But find out why. A dented door is one thing. A flood is another."),(H,1.02,"Pull the carpet back and look for mud. Smell it. If it smells like a lake, it was in a lake.")],
+[(M,1.05,"Hi, you're on the air."),('pf6',1.0,"My brakes feel soft. Like stepping on a sponge."),(M,1.05,"Don't drive it. There's air in the line, or it's leaking fluid."),(H,1.02,"Check the little tank under the hood first. If it's low, find out where it went. Brake fluid does not get used up.")],
+[(H,1.04,"Caller, talk to me."),('pm8',1.0,"How do I learn to drive stick? I've stalled eleven times today."),(H,1.02,"Empty lot. No gas pedal at all. Let the clutch out slow until the car creeps by itself. Do that twenty times."),(M,1.05,"Then add gas. And stop counting the stalls. Everybody stalls.")],
+[(M,1.05,"Under the Hood. Go ahead."),('pf7',1.0,"The dealer wants nine hundred dollars to change my spark plugs. Is that normal?"),(H,1.02,"On some engines the back three hide under half the engine. On most, it's four plugs, forty dollars and one hour of your Saturday."),(M,1.05,"Look it up for your car before you say yes to anybody.")],
 ]
 TALKID=["Sixteen ten A M. Under the Hood. Real answers, bad jokes.","Under the Hood with Hank and Marge. If it leaks, call us. If it doesn't leak, check that there's oil in it."]
+# people who call in to the music stations. The caller is on the phone, the DJ is not
+KZ,RE,WR=DJ['nite']['v'],DJ['low']['v'],DJ['torq']['v']
+CALL={'nite':[
+[(*KZ,"You're on Nite Run. Who's this?"),('pm9',1.0,"It's Deuce. My car is stock."),(*KZ,"Deuce, I can hear the blow off valve right now."),('pm9',1.0,"That's the wind.")],
+[(*KZ,"Nite Run, go."),('pf8',1.0,"Hi. Shout out to whoever passed me on the right tonight. I'm behind you at the light."),(*KZ,"Every time. Every single time.")],
+[(*KZ,"Caller, you're live."),('pm10',1.0,"Can you play the one that goes, boom, bap, boom boom bap?"),(*KZ,"That's all of them, my friend.")],
+[(*KZ,"Kaz here. Talk."),('pf9',1.0,"I just beat my ex at the lights. In a minivan."),(*KZ,"This next one is for you.")]],
+'low':[
+[(*RE,"The Lowdown, this is your Uncle Rell."),('pm11',1.0,"Uncle Rell, my girl says it's her or the car."),(*RE,"Nephew. What year is the car?")],
+[(*RE,"You're on The Lowdown."),('pf10',1.0,"I just want to say hi to my dad. He's been in the garage since Thursday."),(*RE,"Let the man work, sweetheart.")],
+[(*RE,"Talk to me."),('pm12',1.0,"Rell, I put wire wheels on it. I cried a little."),(*RE,"That's alright. We all cried a little.")],
+[(*RE,"The Lowdown, go ahead."),('pf11',1.0,"Where do you get your car washed?"),(*RE,"My driveway, baby. Two buckets. Never one.")]],
+'torq':[
+[(*WR,"The Torque! Who's this?"),('pm13',1.0,"Hey Wrench. I dropped a bolt in the engine bay and never heard it hit the ground."),(*WR,"It lives there now, brother.")],
+[(*WR,"You're on with Wrench."),('pf12',1.0,"My husband has four trucks. One of them runs."),(*WR,"That's a good average.")],
+[(*WR,"Torque, talk!"),('pm14',1.0,"I welded my own exhaust."),(*WR,"How is it?"),('pm14',1.0,"Loud. And on fire."),(*WR,"That's the good kind.")],
+[(*WR,"What have you got?"),('pf13',1.0,"I fixed my own brakes today. First time."),(*WR,"That's what I'm talking about! Did it stop?"),('pf13',1.0,"It stopped!"),(*WR,"Turn it up for her!")]]}
