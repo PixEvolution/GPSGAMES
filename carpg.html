@@ -171,7 +171,7 @@ setTimeout(function(){if(!done){var s=document.getElementById('fronts');if(s)s.i
 <script src="cf-tire.js" onerror="void 0"></script>
 <script src="cf-anim.js" onerror="void 0"></script>
 <script src="cf-play.js" onerror="void 0"></script>
-<script src="cf-sound.js" onerror="void 0"></script>
+<script src="cf-sound.js" onerror="void 0"></script><script src="cf-outside.js" onerror="void 0"></script>
 <script src="cf-faults.js" onerror="void 0"></script>
 <script src="cf-service.js" onerror="void 0"></script>
 <script src="cf-lots.js" onerror="void 0"></script>
@@ -200,7 +200,7 @@ setTimeout(function(){if(!done){var s=document.getElementById('fronts');if(s)s.i
 
 <script>
 /* CARPG — Redline Digital. Engine file. Car table lives in cf-cars.js. */
-const CF_VERSION='3.60.7';
+const CF_VERSION='3.61.0';
 const MIN=60000, HOUR=3600000, DAY=86400000, MI=1609.34;
 const REAL_Y=new Date().getFullYear();
 const START_CASH=6500, GAS_PRICE=3.30, TAX=0.06, TITLE_FEE=15;
@@ -1771,7 +1771,7 @@ function buy(id,price){const l=listingById(id);if(!l||l.done)return;
   money(-price,'Bought '+carName(l.spec)+' from '+l.seller.name);money(-(tot-price),'Sales tax and title fee, '+carName(l.spec));
   const home=!!(l.deliv&&l.deliv.paid),mp=l.meet||l;
   const car={id:S.nextId++,m:l.m||null,spec:l.spec,miles:l.miles,title:l.title,hp:l.hp,cap:l.cap,dead:l.dead?1:0,eoff:l.eoff,eoff2:l.eoff2,chk:checksDone(l),trailer:l.spec.trl?1:0,capKnown:0,paid:price,basis:tot,spent:tot+(home?l.deliv.fee:0),fuelMi:l.fuelMi,loc:home?{lat:S.garage.lat,lng:S.garage.lng}:{lat:mp.lat,lng:mp.lng},at:home?'garage':'seller',from:l.seller.name,t:NOW(),rustT:NOW(),looked:0,lookT1:0,sale:null,job:null,reg:NOW()+15*DAY,ins:'none'};if(l.mot)car.mot=l.mot;if(l.rcl){car.rcl=l.rcl;car.rclT=l.rclT}if(l.fl){car.fl=l.fl;if(l.pl){car.pl=l.pl;car.pk=l.pk}car.fs=l.fs;car.fn=l.fn;car.ob=l.ob||{};if(l.clr)delete car.ob.scan;if(l.sv){car.sv=l.sv;car.rec=SERV&&SERV.records(l)?1:0;if(car.rec)SERV.proof(car)}}if(l.lien){if(l.lien.hid){car.lienAmt=l.lien.amt;car.lienT=NOW()+R(5,20)*DAY}else car.titleT=NOW()+R(2,5)*DAY}
-  if(EYE)EYE.carry(l,car);if(DASH&&!l.spec.trl)DASH.carry(l,car);S.cars.push(car);if(home)parkAt(car,homeProp());S.listings=S.listings.filter(x=>x.id!==id);S.loc=home?homeLoc():{lat:car.loc.lat,lng:car.loc.lng,place:'car',id:car.id};S.stats.bought++;addXp(6);
+  if(EYE)EYE.carry(l,car);if(window.CFRADIO&&!l.spec.trl)CFRADIO.carry(l,car);if(DASH&&!l.spec.trl)DASH.carry(l,car);S.cars.push(car);if(home)parkAt(car,homeProp());S.listings=S.listings.filter(x=>x.id!==id);S.loc=home?homeLoc():{lat:car.loc.lat,lng:car.loc.lng,place:'car',id:car.id};S.stats.bought++;addXp(6);
   log('You bought the '+carName(car.spec)+' for '+fmt(price)+' ('+fmt(tot)+' with tax and title).');if(SOS)SOS.bought(car);ui.tab='garage';ui.listing=null;save();render()}
 
 /* ---------- garage: look-over, repairs, selling ---------- */
