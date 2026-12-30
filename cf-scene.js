@@ -112,7 +112,7 @@ let SLAB=null;function slabs(){if(SLAB)return SLAB;const c=document.createElemen
 let NOISE=null;function noise(){if(NOISE)return NOISE;const c=document.createElement('canvas');c.width=c.height=160;const x=c.getContext('2d');for(let i=0;i<2600;i++){const a=hash(i,3)*160,b=hash(i,5)*160,r=.4+hash(i,7)*1.1;x.fillStyle=hash(i,9)>.5?'rgba(255,255,235,.07)':'rgba(20,30,0,.08)';x.beginPath();x.arc(a,b,r,0,7);x.fill()}return NOISE=c}
 /* trees are drawn once for the season and the light, then stamped */
 let SPR=[];function sprites(){SPR=[];const sx=E.sun?E.sun[0]:-.5,sy=E.sun?E.sun[1]:-.7,P={summer:['#4f7a37','#5c8740','#466e33','#6a9149'],spring:['#7ba34e','#8bb05a','#6a9748','#d9a9b9'],fall:['#c07a2e','#b2522b','#c9a03a','#7c8a40'],winter:['#7d6c59','#6f6050','#87765f','#75664f']}[E.season];
-  for(let v=0;v<8;v++){const c=document.createElement('canvas');c.width=c.height=80;const x=c.getContext('2d'),ev=v>5,bare=E.season==='winter'&&!ev,b=ev?(v===6?'#33563a':'#3d5f3b'):P[v%4],R=36;x.translate(40,40);
+  for(let v=0;v<8;v++){const c=document.createElement('canvas');c.width=c.height=80;const x=c.getContext('2d'),ev=v>6,bare=E.season==='winter'&&!ev,b=ev?(v===6?'#33563a':'#3d5f3b'):P[v%4],R=36;x.translate(40,40);
     if(bare){x.strokeStyle=b;x.lineCap='round';const br=(a,l,w,n,X,Y)=>{const X2=X+Math.cos(a)*l,Y2=Y+Math.sin(a)*l;x.lineWidth=w;x.beginPath();x.moveTo(X,Y);x.lineTo(X2,Y2);x.stroke();if(n)for(const d of[-.55,.1,.6])br(a+d+(hash(v,n+d*9)-.5)*.4,l*.68,w*.62,n-1,X2,Y2)};for(let i=0;i<6;i++)br(i*1.05+v,13,3,2,0,0);if(E.snow){x.globalAlpha=.4;x.fillStyle='#fff';x.beginPath();x.arc(0,0,9,0,7);x.fill()}}
     else{const n=ev?12:15;x.fillStyle=lit(b,-.38);for(let i=0;i<n;i++){const a=i/n*6.283+v,r=R*(ev?(i%2?.95:.7):.66+.12*hash(v,i));if(ev){x.beginPath();x.moveTo(0,0);x.lineTo(Math.cos(a-.3)*r*.7,Math.sin(a-.3)*r*.7);x.lineTo(Math.cos(a)*r,Math.sin(a)*r);x.lineTo(Math.cos(a+.3)*r*.7,Math.sin(a+.3)*r*.7);x.fill()}else{x.beginPath();x.arc(Math.cos(a)*r*.72,Math.sin(a)*r*.72,R*.34,0,7);x.fill()}}
       for(let i=0;i<34;i++){const a=hash(v,i+40)*6.283,r=Math.sqrt(hash(v,i+90))*R*.72,X=Math.cos(a)*r,Y=Math.sin(a)*r,k=(X*sx+Y*sy)/R;x.fillStyle=lit(b,Math.max(-.3,Math.min(.34,k*.5+(hash(i,v)-.5)*.16)));x.globalAlpha=.85;x.beginPath();x.arc(X,Y,R*(ev?.13:.2),0,7);x.fill()}x.globalAlpha=1;
@@ -231,6 +231,8 @@ function paint(c,d,v,z,px,flat){if(SPOT())SPOT().prep(d);const M=d.M,x=c.getCont
   if(z>17&&!E.snow){x.lineCap='butt';x.lineWidth=.55;x.strokeStyle='rgba(240,240,234,.85)';x.setLineDash([]);x.beginPath();for(const b of d.bar)if(hit([b.X,b.Y,b.X,b.Y],v,34)){const s=b.s,w=(b.w-.45)*ex,o=b.one?-w:.35,X=b.X+b.u*s,Y=b.Y+b.v*s;x.moveTo(X+b.v*b.sd*o,Y-b.u*b.sd*o);x.lineTo(X+b.v*b.sd*w,Y-b.u*b.sd*w)}x.stroke()}
   x.setLineDash([]);if(near16)for(const f of R)if(f.p.k==='cross'){st(f,'rgba(240,240,234,.85)',2.6,'butt',[.55,.6])}x.setLineDash([]);
   if(TWN())TWN().street(x,d,v,z,flat,E);
+  /* where a wall meets the ground it is darker and dirtier. Without that a building looks like it floats */
+  if(flat&&!E.snow){x.lineJoin='round';for(const f of d.build){if(f.p.tw||f.p.lo>1||f.p.gas||!hit(f.B,v,4))continue;f.P=f.P||path(f.g,M);for(const[w,a]of f.p.k==='house'?[[2.6,.1],[1.1,.16]]:[[5,.07],[2.6,.1],[1,.17]]){x.strokeStyle='rgba(22,20,16,'+a+')';x.lineWidth=w;x.stroke(f.P)}}}
   /* parking lots */
   const mine=MINE.filter(q=>q.sq===d.x+','+d.y),took=(a,b)=>mine.some(q=>Math.hypot(q.x-a,q.y-b)<(q.st?1.5:4.4));
   /* most people pull straight in, some back in, and nobody parks perfectly */
