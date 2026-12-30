@@ -227,5 +227,5 @@ function cmd(c,a,b){const m=me(),T=NOW();if(c==='on'){const o=S.me;S.me=Object.a
   else if(c==='ff'){if(m.act)skipAhead(m.act.t1-T+1000);return}
   else if(c==='stay'){m.out=0;m.hold=0}else if(c==='home')m.hold=T;save();render()}
 const mustLeave=T=>open(T).filter(b=>b.k==='work').reduce((a,b)=>Math.min(a,leave(b)),Infinity);
-window.CFLIFE={mustLeave,me,fresh,run,busy,crash,card,doing,vLife,vJob,cmd,planDay,TR,EV,jobs,travelMs,catching:()=>catching,msg:()=>{const a=me().act;return a.label+' until '+tm(a.t1)+'. You can still message and browse.'}};
+window.CFLIFE={/* what is next, and when to leave for it from where you are */due(){const T=NOW(),l=open(T).filter(b=>b.k!=='sleep'&&b.t0>T-H).map(b=>({b,leave:leave(b)})).sort((a,b)=>a.leave-b.leave)[0];return l?{key:l.b.key,label:l.b.label,leave:l.leave,p:place(l.b),k:l.b.k}:null},mustLeave,me,fresh,run,busy,crash,card,doing,vLife,vJob,cmd,planDay,TR,EV,jobs,travelMs,catching:()=>catching,msg:()=>{const a=me().act;return a.label+' until '+tm(a.t1)+'. You can still message and browse.'}};
 })();
