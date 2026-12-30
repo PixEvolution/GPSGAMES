@@ -157,7 +157,7 @@ details.gd{border-bottom:1px solid var(--line)}details.gd summary{padding:13px 2
 <script src="cf-sos.js" onerror="void 0"></script>
 <script src="cf-mot.js" onerror="void 0"></script>
 <script src="cf-bikes.js" onerror="void 0"></script>
-<script src="cf-race.js" onerror="void 0"></script>
+<script src="cf-race.js" onerror="void 0"></script><script src="cf-street.js" onerror="void 0"></script>
 <script src="cf-traffic.js" onerror="void 0"></script><script src="cf-flow.js" onerror="void 0"></script><script src="cf-train.js" onerror="void 0"></script>
 <script src="cf-fix.js" onerror="void 0"></script>
 
@@ -1635,8 +1635,10 @@ function raceRun(o,sk,r){const hp=pwrOf(o),gh=gripHp(o),use=0.85+0.0165*sk,a=60*
   let ms=legOf(r,35+1.5*sk,a,false,g,pullOf(o,hp,use)).dur;ms+=(0.9-0.07*sk)*R(.7,1.5)*1000;if(Math.random()<.25-.025*sk)ms+=R(500,2500);return ms*(1+(Math.random()+Math.random()+Math.random()-1.5)*0.02)}
 /* the other driver looks your car over first. Nobody bets against a car that is plainly much quicker. */
 function oppTakes(op,car){const seen=[20,40,60,80,95][bandOf(car.hp)];return quickOf(op,op.hp)<=quickOf(car,seen)*1.3}
-let raceBusy=false;
-async function startRace(mi,k){if(raceBusy||S.race||S.trip||S.shift)return;const now=NOW(),m=meetsTonight(now)[mi],op=m&&m.racers[k];if(!op)return;
+/* the same drive as a timetable, for a driver you race yourself */
+function raceLeg(o,sk,r){const hp=pwrOf(o),gh=gripHp(o),use=0.85+0.0165*sk,a=60*MPH/quickBase(o)*clamp(hp,1,100)/100*use,g=baseGrip(o.spec)*gripMult(o)*(window.CFWH?CFWH.grip(o,1):1)*clamp(gh,0,100)/100*use;return legOf(r,12+3.2*sk,a,false,g,pullOf(o,hp,use))}
+let raceBusy=false;const STREET=()=>window.CFSTREET&&V3&&PLAY&&PLAY.race?CFSTREET:null;
+async function startRace(mi,k,hand){hand=hand&&STREET()?1:0;if(raceBusy||S.race||S.trip||S.shift)return;const now=NOW(),m=meetsTonight(now)[mi],op=m&&m.racers[k];if(!op)return;
   if(!atMeet(m)||!meetOpen(m,now)){toast('You have to be at the meet while it is going on.');return}
   const car=carById(+($('rcar')||{}).value);if(!car||!canDrive(car)){toast('You need a running car that is with you.');return}
   if(car.hitch){toast('Unhook the trailer first.');return}if(fuelOf(car)<0.5){toast('Not enough gas to race.');return}
@@ -1655,22 +1657,24 @@ async function startRace(mi,k){if(raceBusy||S.race||S.trip||S.shift)return;const
     else if(x<pFail+pCrash){rc.res='crash';rc.f=R(.2,.9);rc.dur=mine*rc.f;const s=Math.random();rc.ev=s<.4?{type:'crash',loss:R(5,15),strand:0,label:'You clipped a curb at speed. It still drives.'}:s<.85?{type:'crash',loss:R(15,40),capLoss:R(5,15),strand:1,label:'You lost it in a turn and hit something. Nobody was hurt, but it cannot be driven.'}:{type:'crash',wreck:1,strand:1,label:'A bad crash at speed. You walked away. The car is wrecked.'}}
     else if(Math.random()<1-Math.exp(-miR*40*strainOf(op)/milesBetweenFailures(op.hp))+.01){rc.res='oppout';rc.of=R(.2,.9);rc.dur=mine}
     else rc.res=mine<theirs?'win':'lose';
+    if(hand){rc.hand=1;rc.pre=rc.res==='cops'||rc.res==='dnf'||rc.res==='oppout'?rc.res:'';rc.res='';rc.L=raceLeg(op,op.sk,r);delete rc.pts}
     money(-bet,'Bet on a race against '+op.name);
     if(!S.raced||S.raced.n!==nightOf(now))S.raced={n:nightOf(now),ids:[]};S.raced.ids.push(op.id);
-    S.race=rc;ui.pt=null;log('You lined up against '+op.name+'\'s '+rc.opp.car+' for '+fmt(bet)+'. The finish is '+fin.label+', '+miR.toFixed(1)+' miles away.');G.close();ui.tab='map';save();render();followOn()
+    if(!hand)S.race=rc;ui.pt=null;log('You lined up against '+op.name+'\'s '+rc.opp.car+' for '+fmt(bet)+'. The finish is '+fin.label+', '+miR.toFixed(1)+' miles away.');G.close();ui.tab='map';if(hand){const ok=await STREET().begin(rc,car,op);if(ok===false){money(bet,'Race bet returned');S.raced.ids=S.raced.ids.filter(x=>x!==op.id);toast('Driving a race yourself needs the 3D view, and it does not work on this device. You can still let it run.');save()}}else{save();render();followOn()}
   }finally{raceBusy=false}}
 function finishRace(rc){S.race=null;const car=carById(rc.carId);if(!car){save();render();return}
-  const done=rc.mi*rc.f,p=legPos(rc.pts,rc.f),pos={lat:+p.lat.toFixed(5),lng:+p.lng.toFixed(5)},who=rc.opp.name+'\'s '+rc.opp.car,gap=Math.abs(rc.mine-rc.theirs)/1000,by=gap<0.1?'by a bumper':'by '+gap.toFixed(1)+' seconds';
-  car.miles+=Math.round(done);wearCar(car,done,10);
-  car.fuel=+Math.max(0,fuelOf(car)-done/(mpgAt(car,70)*0.5)).toFixed(2);
-  if(car.at==='garage'){car.inside=0}car.at='seller';car.loc=pos;S.loc={lat:pos.lat,lng:pos.lng,place:'car',id:car.id};
+  const hd=rc.hand,done=hd?rc.dmi||0:rc.mi*rc.f,p=hd?rc.pos||S.loc:legPos(rc.pts,rc.f),pos={lat:+p.lat.toFixed(5),lng:+p.lng.toFixed(5)},who=rc.opp.name+'\'s '+rc.opp.car,gap=Math.abs(rc.mine-rc.theirs)/1000,by=gap<0.1?'by a bumper':'by '+gap.toFixed(1)+' seconds';
+  if(!hd)car.miles+=Math.round(done);wearCar(car,done,hd?9:10);/* a race is hard on a car. The miles and the gas you drove yourself are counted already */
+  if(!hd)car.fuel=+Math.max(0,fuelOf(car)-done/(mpgAt(car,70)*0.5)).toFixed(2);
+  if(car.at==='garage'){car.inside=0}if(!car.dead)car.at='seller';car.loc=pos;S.loc={lat:pos.lat,lng:pos.lng,place:'car',id:car.id};
   S.stats.races=(S.stats.races||0)+1;let xp=10;
   if(rc.res==='win'){money(2*rc.bet,'Won a race against '+rc.opp.name);S.stats.wins=(S.stats.wins||0)+1;xp=16;log('You beat '+who+' to '+rc.fin.label+' '+by+'. You won '+fmt(rc.bet)+'.')}
   else if(rc.res==='lose'){log(who+' beat you to '+rc.fin.label+' '+by+'. You lost '+fmt(rc.bet)+'.')}
   else if(rc.res==='oppout'){money(2*rc.bet,'Won a race against '+rc.opp.name);S.stats.wins=(S.stats.wins||0)+1;xp=14;log(who+' did not make it to the finish. You won '+fmt(rc.bet)+'.')}
   else if(rc.res==='cops'){xp=4;money(rc.bet,'Race bet returned');if(rc.fine){money(-rc.fine,'Ticket for street racing');addPts(6,'street racing');if(stopCheck(car).imp)rc.imp=1}
     log('Police broke up the race. The bet is off.'+(rc.fine?' They caught you. The ticket was '+fmt(rc.fine)+'.':' You got away clean.'));if(rc.imp)impound(car,pos,'street racing')}
-  else{applyEvent(car,rc.ev,1);if(car.dead){car.at='road';unlist(car)}log('You did not finish the race against '+who+'. You lost '+fmt(rc.bet)+'.')}
+  else if(rc.res==='quit'){xp=2;log('You gave up the race against '+who+'. You lost '+fmt(rc.bet)+'.')}
+  else{if(rc.ev)applyEvent(car,rc.ev,1);if(car.dead){car.at='road';unlist(car)}log('You did not finish the race against '+who+'. You lost '+fmt(rc.bet)+'.')}
   addSk(S.rc,xp,'racing');save();render()}
 function tickRace(now){const rc=S.race;if(rc&&now>=rc.t0+rc.dur)finishRace(rc)}
 function skipRace(){if(!canFF()||!S.race)return;const e=S.race.t0+S.race.dur,now=NOW();if(e>now)S.skew+=e-now+300;tick(true);save();render()}
@@ -1681,7 +1685,7 @@ function showMeet(i){const m=meetsTonight(NOW())[i];if(!m)return;if(S.trip||S.sh
 function vRace(now){let h='<h3>Street racing</h3><div class="card">';const rc=S.race;
   if(rc)return h+'<div class="t">🏁 Racing '+esc(rc.opp.name)+'\'s '+esc(rc.opp.car)+'</div><div class="dim">'+esc(raceLine(rc,now))+'</div><button class="b g" onclick="G.tab(\'map\')">Watch on the map</button></div>';
   const ms=meetsTonight(now),cars=S.cars.filter(c=>canDrive(c)&&!c.hitch);
-  h+='<div class="dim">People meet up at night in real parking lots to race for cash. You have to drive there. Pick someone, set the bet, and the race runs on its own to a random finish a short drive away. Cops, crashes and blown engines are all real risks, and a worn car often does not finish.</div>';
+  h+='<div class="dim">People meet up at night in real parking lots to race for cash. You have to drive there. Pick someone, set the bet, and race on real streets to a finish a short drive away. Drive it yourself, or let it run on its own. Cops, crashes and blown engines are all real risks, and a worn car often does not finish.</div>';
   if(!ms.length)h+='<div class="say dim">Nobody is meeting up tonight, as far as you have heard.</div>';
   ms.forEach(m=>{const here=atMeet(m),on=meetOpen(m,now);
     h+='<div class="say"><div class="row"><span class="t">Meet at '+esc(m.label)+'</span><span class="dim">'+(here?'you are here':miTxt(hav(S.loc,m)))+'</span></div><div class="dim">'+clock(m.open)+' to '+clock(m.close)+'</div>';
@@ -1690,7 +1694,7 @@ function vRace(now){let h='<h3>Street racing</h3><div class="card">';const rc=S.
     else if(!cars.length)h+='<div class="dim">You need a running car with you, with no trailer hooked up.</div>';
     else{h+='<div style="margin:6px 0">Race in your <select id="rcar">'+cars.map(c=>'<option value="'+c.id+'">'+esc(carName(c.spec))+'</option>').join('')+'</select></div>';
       const my=cars[0];m.racers.forEach((op,k)=>{const q=quickOf(op,op.hp)/quickOf(my,my.hp);
-        h+='<div class="card"><div class="row"><span class="t">'+carArt(op,64,lotLook(op))+' '+esc(op.name)+' · '+esc(carName(op.spec))+'</span></div><div class="dim">It looks '+RLOOK[bandOf(op.hp)]+'. '+(hasMods(op)?'It has '+esc(modLine(op))+'. ':'It looks stock. ')+'Bets up to '+fmt(op.max)+'.'+(S.rc.lv>=2?' Next to your '+esc(carName(my.spec))+' it looks '+(q<.9?'quicker':q>1.1?'slower':'about even')+'.':'')+(S.rc.lv>=5?' The driver looks '+(op.sk>=5?'like they know what they are doing':op.sk>=2?'like they have done this before':'new at this')+'.':'')+'</div>'+(racedTonight(op,now)?'<div class="dim">Already raced you tonight.</div>':'$<input id="rbet'+k+'" data-u="$" type="number" inputmode="numeric" value="'+Math.min(op.max,dol(20,5))+'" style="width:80px"> <button class="b" onclick="G.race('+m.i+','+k+')">Race</button>')+'</div>'})}
+        h+='<div class="card"><div class="row"><span class="t">'+carArt(op,64,lotLook(op))+' '+esc(op.name)+' · '+esc(carName(op.spec))+'</span></div><div class="dim">It looks '+RLOOK[bandOf(op.hp)]+'. '+(hasMods(op)?'It has '+esc(modLine(op))+'. ':'It looks stock. ')+'Bets up to '+fmt(op.max)+'.'+(S.rc.lv>=2?' Next to your '+esc(carName(my.spec))+' it looks '+(q<.9?'quicker':q>1.1?'slower':'about even')+'.':'')+(S.rc.lv>=5?' The driver looks '+(op.sk>=5?'like they know what they are doing':op.sk>=2?'like they have done this before':'new at this')+'.':'')+'</div>'+(racedTonight(op,now)?'<div class="dim">Already raced you tonight.</div>':'$<input id="rbet'+k+'" data-u="$" type="number" inputmode="numeric" value="'+Math.min(op.max,dol(20,5))+'" style="width:80px"> '+(STREET()?'<button class="b" onclick="G.race('+m.i+','+k+',1)">🎮 Drive it</button><button class="b g" onclick="G.race('+m.i+','+k+')">Let it run</button>':'<button class="b" onclick="G.race('+m.i+','+k+')">Race</button>'))+'</div>'})}
     h+='</div>'});
   return h+'<div class="dim" style="margin-top:6px">Racing skill: level '+S.rc.lv+' of '+MAX_SKILL+'. '+(S.stats.races||0)+' races, '+(S.stats.wins||0)+' won.</div></div>'}
 
@@ -2730,7 +2734,7 @@ const G={imp:f=>IMP&&IMP.open(f),impAt:i=>IMP&&IMP.at(i),impBuy:i=>IMP&&IMP.buy(
   reset(){modal('<h2>Start this save over?</h2><p>This deletes the save you are playing now: money, cars, skill and garage. Your other saves are not touched.</p><button class="b" onclick="G.doReset()">Delete and start over</button><button class="b g" onclick="G.close()">Cancel</button>')},
   doReset(){saveOff=true;localStorage.removeItem(SAVE_KEY);location.reload()}
 };
-Object.assign(G,{who(a,b,c){if(WHO)WHO.cmd(a,b,c)},play(a){if(PLAY)PLAY.cmd(a)},hd(a,b){if(window.CFDO)CFDO.cmd(a,b)},sp(a,b,c){if(window.CFSPOT)CFSPOT.cmd(a,b,c)},sos(a,b){if(SOS)SOS.cmd(a,b)},mot(a,b){if(MOT)MOT.cmd(a,b)},v3(){if(V3)V3.next()},v3q(){if(V3&&V3.fine){S.v3q=V3.fine()?1:2;V3.tune();save();render()}},v3m(){ui.v3m=ui.v3m?0:1;document.body.classList.toggle('v3m',!!ui.v3m);render()},td(a,b){if(TEST)TEST.cmd(a,b)},real(a,b){if(REAL)REAL.cmd(a,b)},scn(){S.scn=scnOn()?0:1;setTiles();save();render()},ffo(){ffMenu()},ffgo(x){ffGo(x)},ow(a,b,c,d){if(OWN)OWN.cmd(a,b,c,d)},hx(){ui.hx=ui.hx?0:1;render()},ds(a,b){if(DASH)DASH.cmd(a,b)},ct(a,b,c){if(CITY)CITY.cmd(a,b,c)},rd(a,b,c){if(ROAD)ROAD.cmd(a,b,c)},pt(a,b,c){if(PART)PART.cmd(a,b,c)},hand(a){if(HAND)HAND.cmd(a)},stick(id){if(DRIVE)DRIVE.practice(id)},calm(){if(DRIVE)DRIVE.calm()},carShow(id){if(ui.car!==id)G.carOpen(id);const el=$('car'+id);if(el)$('panel').scrollTop=Math.max(0,el.offsetTop-8)},carOpen(id){ui.car=ui.car===id?0:id;render();if(id){const p=$('panel'),el=p.querySelector('.card .row[onclick="G.carOpen(0)"]');if(el)p.scrollTop=Math.max(0,el.parentNode.offsetTop-8)}},ph(k){ui.ph=k;render();$('panel').scrollTop=0},me(k){ui.me=k;render();$('panel').scrollTop=0},clearF(){ui.f={max:0,runs:false,type:'',saved:false,q:''};render()},bk:askBk,doBk,career(k){ui.career=k;render();$('panel').scrollTop=0},svc:svcToggle,nat:showNat,natBuy,frGet,order:showOrder,orderGo,cdl:cdlStart,trucks:showTrucks,tkBuy,tkSell,auth:authGet,run:startRun,tkHire,tkFire,helmet:buyHelmet,cage:cageCar,school:raceSchool,enter:enterEvent,track:showTrack,proSign,awaySkip(){if(S.away&&canFF())skipAhead(S.away.t1-NOW()+1000)}});
+Object.assign(G,{st(a,b){if(window.CFSTREET)CFSTREET.cmd(a,b)},who(a,b,c){if(WHO)WHO.cmd(a,b,c)},play(a){if(PLAY)PLAY.cmd(a)},hd(a,b){if(window.CFDO)CFDO.cmd(a,b)},sp(a,b,c){if(window.CFSPOT)CFSPOT.cmd(a,b,c)},sos(a,b){if(SOS)SOS.cmd(a,b)},mot(a,b){if(MOT)MOT.cmd(a,b)},v3(){if(V3)V3.next()},v3q(){if(V3&&V3.fine){S.v3q=V3.fine()?1:2;V3.tune();save();render()}},v3m(){ui.v3m=ui.v3m?0:1;document.body.classList.toggle('v3m',!!ui.v3m);render()},td(a,b){if(TEST)TEST.cmd(a,b)},real(a,b){if(REAL)REAL.cmd(a,b)},scn(){S.scn=scnOn()?0:1;setTiles();save();render()},ffo(){ffMenu()},ffgo(x){ffGo(x)},ow(a,b,c,d){if(OWN)OWN.cmd(a,b,c,d)},hx(){ui.hx=ui.hx?0:1;render()},ds(a,b){if(DASH)DASH.cmd(a,b)},ct(a,b,c){if(CITY)CITY.cmd(a,b,c)},rd(a,b,c){if(ROAD)ROAD.cmd(a,b,c)},pt(a,b,c){if(PART)PART.cmd(a,b,c)},hand(a){if(HAND)HAND.cmd(a)},stick(id){if(DRIVE)DRIVE.practice(id)},calm(){if(DRIVE)DRIVE.calm()},carShow(id){if(ui.car!==id)G.carOpen(id);const el=$('car'+id);if(el)$('panel').scrollTop=Math.max(0,el.offsetTop-8)},carOpen(id){ui.car=ui.car===id?0:id;render();if(id){const p=$('panel'),el=p.querySelector('.card .row[onclick="G.carOpen(0)"]');if(el)p.scrollTop=Math.max(0,el.parentNode.offsetTop-8)}},ph(k){ui.ph=k;render();$('panel').scrollTop=0},me(k){ui.me=k;render();$('panel').scrollTop=0},clearF(){ui.f={max:0,runs:false,type:'',saved:false,q:''};render()},bk:askBk,doBk,career(k){ui.career=k;render();$('panel').scrollTop=0},svc:svcToggle,nat:showNat,natBuy,frGet,order:showOrder,orderGo,cdl:cdlStart,trucks:showTrucks,tkBuy,tkSell,auth:authGet,run:startRun,tkHire,tkFire,helmet:buyHelmet,cage:cageCar,school:raceSchool,enter:enterEvent,track:showTrack,proSign,awaySkip(){if(S.away&&canFF())skipAhead(S.away.t1-NOW()+1000)}});
 {const OK='who play mb real scn v3 v3m hx ffo ffgo ow pt rd ct calm carOpen ph me clearF career tab close show skip sat grid follow open back sort filt star radius send help slot save exportSave saveFile saveText copyText importSave impFile impCheck doImport undoImport doUndo credits snd afford gdHide gdShow gdMore gdCar delSlot doDelSlot rename reset doReset payDebt sav payOff loan locate hire fire raise startBiz svc nat natBuy frGet order orderGo trucks tkBuy tkSell auth tkHire tkFire helmet proSign awaySkip track unpin empJobs empQuote empGo impMap storeMap cars lf'.split(' ');
   for(const k of Object.keys(G)){if(OK.includes(k)||typeof G[k]!=='function')continue;const f=G[k];G[k]=function(){if(LIFE&&S&&LIFE.busy()&&!S.away){toast(LIFE.msg());return}if(S&&S.away){toast('You are away until '+fmtD(S.away.t1)+' '+clock(S.away.t1)+'.');return}return f.apply(this,arguments)}}}
 
