@@ -66,6 +66,6 @@ function scan(n){if(n.nodeType===3){words(n);return}if(n.nodeType!==1||/^(CANVAS
 function set(){const v=want();if(v===on)return;on=v;document.body.classList.toggle('px1',v);if(v){if(!document.getElementById('cfpx'))css();if(!ob)ob=new MutationObserver(l=>{for(const m of l){if(m.type==='characterData')words(m.target);else for(const n of m.addedNodes)if(n.isConnected)scan(n)}});ob.observe(document.body,{childList:true,subtree:true,characterData:true});if(document.fonts&&document.fonts.load)document.fonts.load('14px "CF Pixel"').then(()=>{if(on&&window.CFSCENE&&CFSCENE.look)CFSCENE.look()},()=>{});scan(document.body)}else{if(ob)ob.disconnect();gauges();document.querySelectorAll('canvas.pe').forEach(c=>c.replaceWith(c.textContent));try{if(typeof render==='function')render()}catch(e){}}
   if(window.CFSCENE&&CFSCENE.look)CFSCENE.look()}
 function start(){set();setInterval(()=>{if(!on)return;for(const v of wait)if(v.isConnected)draw(v);else wait.delete(v);gauges()},260)}
-window.CFRETRO={set,on:()=>on,font:()=>on?'"CF Pixel",':'',dot:DOT,few};
+window.CFRETRO={set,on:()=>on,font:()=>on?'"CF Pixel",':'',dot:DOT,few,pic};
 if(document.body)start();else addEventListener('DOMContentLoaded',start);
 })();

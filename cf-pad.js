@@ -17,9 +17,9 @@ const down=(b,l)=>{const v=raw(b,l);return v!=null&&(b.t==='b'?v>.5:Math.abs(v-b
 const wheelOn=l=>!!(W&&W.st&&l.some(p=>p.id===W.st.id));
 const dz=(v,d)=>{const a=Math.abs(v||0);return a<d?0:Math.sign(v)*(a-d)/(1-d)};
 /* what your hands and feet are doing right now. cf-play.js asks for this in every step */
-function read(){const l=pads(),o={on:0,st:0,g:0,b:0,c:null,cd:0,mx:0,my:0,lx:0,ly:0,h:null,run:0};if(!l.length||wiz||busy())return o;
+function read(){const l=pads(),o={on:0,st:0,g:0,b:0,c:null,cd:0,hb:0,mx:0,my:0,lx:0,ly:0,h:null,run:0};if(!l.length||wiz||busy())return o;
   if(wheelOn(l)){const s=W.st,v=raw(s,l),x=(v-s.c)*(s.L-s.c)>0?-(v-s.c)/(s.L-s.c):(v-s.c)/((s.R-s.c)||1);o.on=2;o.st=cl(dz(x,.006)*(W.k||2),-1,1);o.g=pedal(W.g,l)||0;o.b=pedal(W.b,l)||0;o.c=W.c?pedal(W.c,l):null;if(W.H){o.h=0;for(const g of GR)if(W.H[g]&&down(W.H[g],l))o.h=+g}}
-  for(const p of l){if(!std(p)||W&&W.st&&W.st.id===p.id)continue;const B=i=>p.buttons[i]?p.buttons[i].value||(p.buttons[i].pressed?1:0):0,x=dz(p.axes[0],.11),y=dz(p.axes[1],.14);if(!o.st)o.st=Math.sign(x)*Math.pow(Math.abs(x),1.45);/* a trigger moves very little: the first half of it is for small amounts */o.g=Math.max(o.g,Math.pow(cl((B(7)-.03)/.94,0,1),1.5));o.b=Math.max(o.b,Math.pow(cl((B(6)-.03)/.94,0,1),1.3));o.cd=o.cd||B(4)>.5?1:0;o.mx=x;o.my=-y;o.run=B(10)>.5||B(7)>.4?1:0;o.lx=dz(p.axes[2],.14);o.ly=dz(p.axes[3],.14);o.on=o.on||1}
+  for(const p of l){if(!std(p)||W&&W.st&&W.st.id===p.id)continue;const B=i=>p.buttons[i]?p.buttons[i].value||(p.buttons[i].pressed?1:0):0,x=dz(p.axes[0],.11),y=dz(p.axes[1],.14);if(!o.st)o.st=Math.sign(x)*Math.pow(Math.abs(x),1.45);/* a trigger moves very little: the first half of it is for small amounts */o.g=Math.max(o.g,Math.pow(cl((B(7)-.03)/.94,0,1),1.5));o.b=Math.max(o.b,Math.pow(cl((B(6)-.03)/.94,0,1),1.3));o.cd=o.cd||B(4)>.5?1:0;o.hb=o.hb||B(0)>.5?1:0;o.mx=x;o.my=-y;o.run=B(10)>.5||B(7)>.4?1:0;o.lx=dz(p.axes[2],.14);o.ly=dz(p.axes[3],.14);o.on=o.on||1}
   return o}
 /* buttons do one thing when you press them */
 function press(k){const P=PLAY();if(!P||window.CFHUD&&CFHUD.pad(k))return;const on=P.on();if(k==='ctl'){if(on)P.cmd(0);else{const b=document.querySelector('[onclick="G.play(1)"]');if(b)b.click();else P.cmd(1)}return}if(k==='cam'){if(window.CF3D)CF3D.next();return}if(!on)return;
