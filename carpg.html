@@ -1687,7 +1687,7 @@ async function startRace(mi,k,hand){hand=hand&&STREET()?1:0;if(raceBusy||S.race|
   const bet=Math.round(+($('rbet'+k)||{}).value);if(!(bet>=dol(10,5))){toast('Type a bet of '+fmt(dol(10,5))+' or more.');return}if(bet>op.max){toast(op.name+' will not bet more than '+fmt(op.max)+'.');return}if(bet>S.cash){toast('You do not have that much cash.');return}
   if(!oppTakes(op,car)){toast(op.name+': "Not racing that. Find somebody else."');return}
   raceBusy=true;modal('<h2>Lining up</h2><p>Picking the finish…</p>');
-  try{const a=pickAddr(m,900,4500),p=a?null:pickPoi(m,['food','store','fuel','bar','trade'],900,4500),fin=a?spot(a,a.a):p?spot(p,p.n):anyPlace(m,1200,4000,'a spot across town');
+  try{const a=pickAddr(m,900,4500),p=a?null:pickPoi(m,['food','store','fuel','bar','trade'],900,4500),fin=a?spot(a,a.a):p?spot(p,p.n):anyPlace(m,1200,4000,'a spot across town');if(!fin.label)fin.label='a spot across town';
     const r=await route(car.loc,fin);r.sigs=null;if(hand&&!r.real){modal('<h2>No route right now</h2><p>The free directions service is busy or did not answer, and you cannot race on a street we do not know. Your money stays with you. Give it a minute and ask again.</p><button class="b" onclick="G.close()">OK</button>');return}if(S.race||S.trip||S.shift||!carById(car.id)||!canDrive(car)||S.cash<bet){G.close();return}
     const miR=miles(r.dist),mine=raceRun(car,S.rc.lv,r),theirs=raceRun(op,op.sk,r);
     const rc={t0:NOW()+15000,dur:Math.max(mine,theirs),f:1,of:1,res:'',ev:null,fine:0,imp:0,bet,mi:miR,carId:car.id,pts:r.pts,mine,theirs,opp:{name:op.name,car:carName(op.spec),ic:carIcon(op.spec)},from:m.label,fin:{lat:fin.lat,lng:fin.lng,label:fin.label}};
