@@ -60,7 +60,7 @@ def pick(s,k,g):v={n:f'{s}-{k}-{n}' for n in g};return{'k':k,'v':v,'d':max(D[f] 
 AD=[n+t for t in('','-b') for n in ADS];ALT=sorted((n for n in(f'ad-{a}' for a in AD) if D[n]<20),key=lambda n:-D[n])[:8];ai=0;ST=[]
 def ad():
     global ai;ai+=1;return one('ad-'+AD[(ai-1)*7%len(AD)],'ad')
-for s,fm,n,g,c in(('rock','106.5','Redline Rock Radio','90s grunge and alternative','#ff2e2e'),('nite','94.1','Nite Run','Jungle, drum and bass','#39c0d8'),('low','101.7','The Lowdown','Slow and low','#c6359c'),('torq','97.9','The Torque','Garage rock','#e8842e')):
+for s,fm,n,g,c in(('rock','106.5','Redline Rock Radio','90s and 2000s rock','#ff2e2e'),('nite','94.1','Nite Run','Jungle, drum and bass','#39c0d8'),('low','101.7','The Lowdown','Slow and low','#c6359c'),('torq','97.9','The Torque','Garage rock','#e8842e')):
     q=DJ[s];sg=[a for a in SG if a[0].startswith(s+'-')];L=[];dj=0
     for r in range(max(1,round(16/len(sg)))):
         for j,a in enumerate(sg):
