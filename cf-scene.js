@@ -185,7 +185,7 @@ function wear(f,M){if(f.W)return f.W;const o={c:new Path2D(),t:new Path2D(),p:ne
       else if(r<.72){const e=(k-.5)*w*1.3,n=4+Math.floor(k*9),P=hash(s,5)<.5?o.t:o.c;for(let j=0;j<=n;j++){const q=j*.7,z=e+(hash(s+j,6)-.5)*.35;const x=X+ux*q-uy*z,y=Y+uy*q+ux*z;j?P.lineTo(x,y):P.moveTo(x,y)}}
       else if(r>.93&&!big){const e=(k-.5)*w*1.1,h=.6+k*.7,q=.8+hash(s,7)*1.6;[[-q,-h],[q,-h],[q,h],[-q,h]].forEach(([a,b],j)=>{const x=X+ux*a-uy*(e+b),y=Y+uy*a+ux*(e+b);j?o.p.lineTo(x,y):o.p.moveTo(x,y)})}
       nx+=(big?9:4)+hash(s,8)*(16-9*age);if(++o.n>400)return f.W=o}L+=l}return f.W=o}
-const TWN=()=>window.CFTOWN;
+const TWN=()=>window.CFTOWN,STT=()=>window.CFPAVE;
 function paint(c,d,v,z,px,flat){if(SPOT())SPOT().prep(d);const M=d.M,x=c.getContext('2d'),ex=[1.6,1.25][z-16]||1,near16=z>16,SX=E.sh[0],SY=E.sh[1];
   /* land */
   x.fillStyle=ground(d.dense?'pave':'yard');x.fillRect(v[0],v[1],v[2]-v[0],v[3]-v[1]);
@@ -196,10 +196,10 @@ function paint(c,d,v,z,px,flat){if(SPOT())SPOT().prep(d);const M=d.M,x=c.getCont
   /* pavement */
   const as=E.snow?'#7d8389':'#595c60',cc=E.snow?'#cdd3d8':'#c2beb4';
   x.lineJoin='round';const R=d.road.filter(f=>hit(f.B,v,30));if(flat&&d.dkr)R.push(...d.dkr.filter(f=>hit(f.B,v,30)));for(const f of R)f.P=f.P||path(f.g,M,1);const st=(f,c,w,cap,dash)=>{x.strokeStyle=c;x.lineWidth=w;x.lineCap=cap||'round';x.setLineDash(dash||[]);x.stroke(f.P)};
-  const surf=p=>p.dirt||p.c==='track'?(E.snow?'#c9c4ba':'#a89370'):p.c==='motorway'||p.c==='trunk'?lit(as,.12):p.k==='alley'?lit(as,.14):p.k==='parking_aisle'?(E.snow?'#8d9298':'#66696c'):as;
-  const xw=p=>p.k!=='road'||p.c==='service'||p.c==='track'?Math.sqrt(ex):ex,LOT=E.snow?'#8d9298':'#66696c',curbed=p=>p.k==='road'&&!p.dirt&&p.c!=='track',NB=d.node.filter(j=>hit([j.X,j.Y,j.X,j.Y],v,34)),edge=(f,lv)=>st(f,lv?'#d7d3ca':cc,(f.p.w*2+(f.p.br?1.6:.7))*xw(f.p),lv?'butt':'round');
+  const surf=p=>p.dirt||p.c==='track'?(E.snow?'#c9c4ba':'#a89370'):p.c==='motorway'||p.c==='trunk'?lit(as,.12):p.k==='alley'?lit(as,.14):p.k==='parking_aisle'?(E.snow?'#8d9298':'#66696c'):STT()&&!E.snow?lit(as,Math.round(STT().age(p)*50)/50):as,gv=p=>STT()&&!E.snow&&STT().shoulder(d,p);
+  const xw=p=>p.k!=='road'||p.c==='service'||p.c==='track'?Math.sqrt(ex):ex,LOT=E.snow?'#8d9298':'#66696c',curbed=p=>p.k==='road'&&!p.dirt&&p.c!=='track',NB=d.node.filter(j=>hit([j.X,j.Y,j.X,j.Y],v,34)),edge=(f,lv)=>{const g=!lv&&gv(f.p);st(f,lv?'#d7d3ca':g?'#8b8576':cc,(f.p.w*2+(f.p.br?1.6:g?2:.7))*xw(f.p),lv?'butt':'round')};
   /* curbs first, then lots, so no curb runs across a parking lot */
-  for(const f of R)if(curbed(f.p)&&!f.p.br)edge(f,0);x.setLineDash([]);corners(x,NB,0,xw,1,()=>cc);
+  for(const f of R)if(curbed(f.p)&&!f.p.br)edge(f,0);x.setLineDash([]);corners(x,NB,0,xw,1,p=>gv(p)?'#8b8576':cc);
   for(const f of d.park)if(hit(f.B,v,2)){f.P=f.P||path(f.g,M);x.fillStyle=LOT;x.fill(f.P,'evenodd');x.strokeStyle='#b5b1a7';x.lineWidth=.35;x.lineCap='round';x.stroke(f.P)}
   x.fillStyle=LOT;near(d.pad,v,6,3,(a,b,r)=>{x.save();x.translate(a,b);x.rotate(r);x.fillRect(-1.6,-3.1,3.2,6.6);x.restore()});
   const foot=f=>{const p=f.p;st(f,p.c==='path'&&p.s!=='sidewalk'?(E.snow?'#d5d1c8':'#b09a78'):cc,Math.max(1.6,p.w*2)*(z<18?1.25:1));/* the lines between the slabs */if((flat||z>18)&&!E.snow&&!(p.c==='path'&&p.s!=='sidewalk'))st(f,'rgba(70,64,54,.34)',Math.max(1.6,p.w*2)-.06,'butt',[.05,1.5])};
@@ -218,12 +218,13 @@ function paint(c,d,v,z,px,flat){if(SPOT())SPOT().prep(d);const M=d.M,x=c.getCont
       /* never thinner than a dot of the picture, or the lines fade away down the road. The two yellow ones move apart by as much */const fat=flat&&px?1.25/px:0,mark=(off,col,lw,dash)=>line(x,f,M,fat>lw&&Math.abs(off)<.3?off+Math.sign(off)*(fat-lw)*.6:off,col,Math.max(lw,fat),dash,len);
       if(flat||z>18){const n=p.c==='motorway'?Math.max(2,Math.round(p.w*2/3.8)):big&&p.one?Math.max(2,Math.round(p.w*2/3.6)):big&&p.w>5.6?4:p.one&&p.w<2.6?1:2,lw=2*w/n;for(let i=0;i<n;i++){const m=-w+lw*(i+.5);mark(m,'rgba(18,18,20,.045)',1.1);mark(m,'rgba(18,18,20,.05)',.55);for(const e of[-.82,.82]){mark(m+e,'rgba(255,252,240,.022)',.95);mark(m+e,'rgba(255,252,240,.026)',.5)}}
         const W=wear(f,M);x.setLineDash([]);x.lineCap='butt';x.fillStyle='rgba(28,29,32,.42)';x.fill(W.p);x.strokeStyle='rgba(16,16,18,.55)';x.lineWidth=.05;x.stroke(W.p);x.strokeStyle='rgba(20,20,22,.5)';x.lineWidth=.045;x.stroke(W.c);x.lineJoin='round';x.strokeStyle='rgba(17,17,20,.62)';x.lineWidth=.095;x.stroke(W.t)}
-      if(p.c==='motorway'){mark(w-1.1,'#e9e9e4',.22);mark(-w+1.1,d.st.yel?'#e0b83f':'#e9e9e4',.22);const n=Math.max(2,Math.round(p.w*2/3.8));for(let i=1;i<n;i++)mark(-w+2*w*i/n,'#eceae2',.2,[3,9])}
+      if(STT()&&(flat||z>18))STT().under(x,d,f,w,big,len,mark);if(p.c==='motorway'){mark(w-1.1,'#e9e9e4',.22);mark(-w+1.1,d.st.yel?'#e0b83f':'#e9e9e4',.22);const n=Math.max(2,Math.round(p.w*2/3.8));for(let i=1;i<n;i++)mark(-w+2*w*i/n,'#eceae2',.2,[3,9])}
       else if(big){if(p.one){const n=Math.max(2,Math.round(p.w*2/3.6));for(let i=1;i<n;i++)mark(-w+2*w*i/n,'#eceae2',.17,[3,6])}else{if(d.st.yel){mark(.17*ex,'#e0b83f',.14*ex);mark(-.17*ex,'#e0b83f',.14*ex)}else if(p.w>5.6){mark(.15*ex,'#eceae2',.12*ex);mark(-.15*ex,'#eceae2',.12*ex)}else mark(0,'#eceae2',.14*ex,[4,4]);if(p.w>5.6)for(const s of[-1,1])mark(s*w*.5,'#eceae2',.16,[3,6])}}}
   }
   /* where a railroad crosses the street: panels between the rails, a line to stop behind and the big X */
   if(near16)for(const f of R)if(f.p.k==='rail')for(const t of rails(d,f))for(const c of t.x){const p=cutLine(t.p,c[0],c[1]);if(p.length<2||f.p.br&&climb(d,(p[0][0]+p[p.length-1][0])/2,(p[0][1]+p[p.length-1][1])/2,(p[p.length-1][0]-p[0][0])/(c[1]-c[0]),(p[p.length-1][1]-p[0][1])/(c[1]-c[0]))>3)continue;x.lineCap='butt';x.strokeStyle=E.snow?'#a7abaf':'#8f8c86';x.lineWidth=2.75;trace(x,p,0);x.stroke();if(!flat&&z>17)track(x,p,z)}
   if(z>17&&!E.snow)for(const q of xings(d))for(const a of q.ap)if(a.mark&&hit([a.x,a.y,a.x,a.y],v,24)){x.save();x.translate(a.x,a.y);x.rotate(Math.atan2(a.v,a.u));x.fillStyle=x.strokeStyle='rgba(240,240,234,.85)';const e=a.sd,y0=e>0?.3:-q.w+.3,y1=e>0?q.w-.3:-.3;x.fillRect(-.6,y0,.6,y1-y0);if(a.far&&/^(US|CA|MX|PR)$/.test(d.st.c)){const m=(y0+y1)/2;x.lineWidth=.3;x.beginPath();x.moveTo(-13,m-1.1);x.lineTo(-8.4,m+1.1);x.moveTo(-13,m+1.1);x.lineTo(-8.4,m-1.1);x.stroke();x.font='700 1.5px system-ui,Arial,sans-serif';x.textAlign='center';x.textBaseline='middle';for(const s of[-1,1]){x.save();x.translate(-10.7,m+s*1.05);x.rotate(Math.PI/2);x.fillText('R',0,0);x.restore()}x.fillRect(-14.6,y0,.5,y1-y0);x.fillRect(-7.2,y0,.5,y1-y0)}x.restore()}
+  if(STT()&&(flat||z>18))STT().bars(x,d,v,E);
   /* where you stop */
   if(z>17&&!E.snow){x.lineCap='butt';x.lineWidth=.55;x.strokeStyle='rgba(240,240,234,.85)';x.setLineDash([]);x.beginPath();for(const b of d.bar)if(hit([b.X,b.Y,b.X,b.Y],v,34)){const s=b.s,w=(b.w-.45)*ex,o=b.one?-w:.35,X=b.X+b.u*s,Y=b.Y+b.v*s;x.moveTo(X+b.v*b.sd*o,Y-b.u*b.sd*o);x.lineTo(X+b.v*b.sd*w,Y-b.u*b.sd*w)}x.stroke()}
   x.setLineDash([]);if(near16)for(const f of R)if(f.p.k==='cross'){st(f,'rgba(240,240,234,.85)',2.6,'butt',[.55,.6])}x.setLineDash([]);
@@ -258,7 +259,7 @@ function corners(x,N,lv,xw,rim,col){for(const j of N){const A=j.a.filter(a=>(a[4
   if(j.n===2){const[a,b]=A,d=a[0]*b[0]+a[1]*b[1],n=a[2]<b[2]?a:b,o=n===a?b:a;if(d<-.86&&n[4].k==='road'&&o[4].k==='road'){const W=o[2]*xw(o[4]),w=n[2]*xw(n[4]);if(W-w<.3)continue;const T=Math.min(18,n[3]*.8),g=rim?.35:0,p=new Path2D(),X=(s,q)=>j.X+n[0]*s-n[1]*q,Y=(s,q)=>j.Y+n[1]*s+n[0]*q;p.moveTo(X(-.5,W+g),Y(-.5,W+g));p.lineTo(X(0,W+g),Y(0,W+g));p.lineTo(X(T,w+g),Y(T,w+g));p.lineTo(X(T,-w-g),Y(T,-w-g));p.lineTo(X(0,-W-g),Y(0,-W-g));p.lineTo(X(-.5,-W-g),Y(-.5,-W-g));x.fillStyle=col(n[4]);x.fill(p);continue}}
   for(let i=0;i<A.length;i++){const a=A[i],b=A[(i+1)%A.length];if(a===b)continue;let t=Math.atan2(b[1],b[0])-Math.atan2(a[1],a[0]);if(t<=0)t+=6.28319;if(t<.6||t>2.9)continue;const wa=a[2]*xw(a[4]),wb=b[2]*xw(b[4]),sn=Math.sin(t),c1=(wb+wa*Math.cos(t))/sn,c2=(wa+wb*Math.cos(t))/sn,k=q=>q.k==='driveway'?1.2:q.k==='road'&&q.c!=='service'?5:2.6,r=Math.min(k(a[4]),k(b[4])),tn=Math.min(r/Math.tan(t/2),9,a[3]*.8-c1,b[3]*.8-c2);if(tn<.3)continue;
     const cx=j.X+a[0]*c1-a[1]*wa,cy=j.Y+a[1]*c1+a[0]*wa,ax=cx+a[0]*tn,ay=cy+a[1]*tn,bx=cx+b[0]*tn,by=cy+b[1]*tn,small=a[2]<b[2]?a:b;
-    if(rim){if(a[4].k!=='road'||b[4].k!=='road')continue;x.strokeStyle=col();x.lineWidth=.75;x.lineCap='round';x.beginPath();x.moveTo(ax,ay);x.arcTo(cx,cy,bx,by,tn*Math.tan(t/2));x.lineTo(bx,by);x.stroke();continue}
+    if(rim){if(a[4].k!=='road'||b[4].k!=='road')continue;x.strokeStyle=col(small[4]);x.lineWidth=.75;x.lineCap='round';x.beginPath();x.moveTo(ax,ay);x.arcTo(cx,cy,bx,by,tn*Math.tan(t/2));x.lineTo(bx,by);x.stroke();continue}
     x.fillStyle=col(a[4].k==='parking_aisle'?a[4]:b[4].k==='parking_aisle'?b[4]:small[4]);x.beginPath();x.moveTo(ax,ay);x.arcTo(cx,cy,bx,by,tn*Math.tan(t/2));x.lineTo(bx,by);x.lineTo(cx-(a[0]+b[0])*.12,cy-(a[1]+b[1])*.12);x.fill()}}}
 /* ---------- where a car really parks ----------
    Your own cars and the ones for sale stand in a driveway, a painted space or along the curb, not on top of a dot. */
