@@ -1,0 +1,1 @@
+{"name":"CARPG","short_name":"CARPG","description":"A car life simulation on the real map.","id":"carpg","start_url":"carpg.html","scope":"./","display":"standalone","background_color":"#0b0d1a","theme_color":"#0b0d1a","icons":[{"src":"carpg-icon-192.png","sizes":"192x192","type":"image/png"},{"src":"carpg-icon-512.png","sizes":"512x512","type":"image/png"}]}
