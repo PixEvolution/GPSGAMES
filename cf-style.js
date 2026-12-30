@@ -1,5 +1,5 @@
 /* CARPG — Redline Digital. How the 3D world is drawn: like a game from the disc days.
-   'ps2' = small photo-like pictures on every surface, soft picture, hazy warm light. 'ps1' = big pixels, few colors with a dot pattern, corners that jump a little. 'hd' = sharp and clean.
+   'ps2' = small photo-like pictures on every surface, soft picture, hazy warm light. 'ps1' = big pixels, few colors with a dot pattern. 'hd' = sharp and clean.
    If this file is missing the 3D view still works and looks like 'hd'. */
 (function(){
 const hs=(a,b)=>{let h=Math.imul(a|0,374761393)^Math.imul(b|0,668265263);h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)>>>0)/4294967296},cv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
@@ -7,8 +7,7 @@ let cur='hd',ORG=null,DET=null;
 const want=()=>{const k=window.CFUI?CFUI.get('look'):'ps1';return k==='ps2'||k==='hd'?k:'ps1'};
 /* called once when the 3D view starts, before anything is painted */
 function init(T,R){cur=want();DET=null;const C=T.ShaderChunk;if(!ORG)ORG={project_vertex:C.project_vertex,dithering_fragment:C.dithering_fragment};Object.assign(C,ORG);if(cur==='hd')return;
-  /* corners land on whole dots. What is right in front of your eyes stays put, or the dash would shake */
-  if(cur==='ps1')C.project_vertex+='\nif(projectionMatrix[3][3]==0.&&gl_Position.w>2.2){vec2 gd=vec2(projectionMatrix[1][1]/projectionMatrix[0][0],1.);gd=gd.x<1.?vec2(1.,1./gd.x)*190.:gd*190.;gl_Position.xy=floor(gl_Position.xy/gl_Position.w*gd+.5)/gd*gl_Position.w;}\n';
+  /* corners used to land on whole dots, like on the real thing. It made everything thin or stacked flash, so the world stands still now */
   const by='\n#ifdef TONE_MAPPING\n{vec2 p=floor(mod(gl_FragCoord.xy,4.));vec2 a=mod(p,2.),b=floor(p*.5);float d=(mod(a.x*2.+a.y*3.,4.)*4.+mod(b.x*2.+b.y*3.,4.))/16.;gl_FragColor.rgb=floor(clamp(gl_FragColor.rgb,0.,1.)*LV+d)/LV;}\n#endif\n';
   C.dithering_fragment+=by.replace(/LV/g,cur==='ps1'?'31.':'95.');
   /* the color of those years: shade a bit cool, light a bit warm, less candy green */
