@@ -59,8 +59,8 @@
 	}
 
 .leaflet-container img.leaflet-tile {
-	/* See: https://bugs.chromium.org/p/chromium/issues/detail?id=600120 */
-	mix-blend-mode: plus-lighter;
+	/* CARPG: Leaflet adds up the colors where two pictures lie over each other (plus-lighter). Ours overlap by a dot so there are no gaps, and that made a bright grid all over the map */
+	mix-blend-mode: normal;
 }
 
 .leaflet-container.leaflet-touch-zoom {
