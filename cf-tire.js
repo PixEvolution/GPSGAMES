@@ -26,7 +26,8 @@ function turn(me,o){let v=me.v,vy=me.vy||0,w=me.w||0,r=me.r,x=0,z=0;const C=o.ch
     if((o.hb||lk)&&sp>.2){const q=Math.max(.4,Math.hypot(v,vr)),m=A*fr*(lk&&!o.hb?.74:.8);Fr=-m*vr/q;if(!lk)Fx-=m*v/q}else Fr=A*fr*rk*lost*curve(sr);
     lat=(Ff*Math.cos(st)+Fr);[ro,rv]=spring(ro,rv,cl(lat/G,-1.3,1.3)*k,C.fr*.86,C.dm,h);
     const v1=v+(vy*w+Fx)*h;v=(v>0)!==(v1>0)&&Math.abs(v)<.6?0:v1;vy+=(lat-v*w)*h*k;w+=(Ff*Math.cos(st)*a-Fr*b)/K*h*k;
-    /* a car does not like to spin faster and faster: the tires scrub it off */const e=Math.abs(Math.atan2(vy,Math.abs(v)+.01));w*=Math.exp(-h*(.45+(e>.62?(e-.62)*6:0)));w=cl(w,-2.9,2.9);
+    /* a car does not like to spin faster and faster: the tires scrub it off */const e=Math.abs(Math.atan2(vy,Math.abs(v)+.01));const free=!o.hb&&!lk&&v>1;/* on the grip side of a slide the body settles quickly, so the car goes where you point it */w*=Math.exp(-h*(.45+(free?cl(sp/9,0,2.6)*cl(1-e/.22,0,1):0)+(e>.62?(e-.62)*6:0)));w=cl(w,-2.9,2.9);
+    /* town speed: a street corner answers your hands at once */if(free&&sp<13&&e<.3){const as=cl(1.3-sp/10,0,1)*cl(1-e/.3,0,1),mxw=A*.93*C.fk/Math.max(1,sp),w0=cl(v*Math.tan(st)/o.wb,-mxw,mxw);w+=(w0-w)*(1-Math.exp(-h/.13))*as}
     /* walking pace: the wheels simply roll where they point */if(k<1){const w0=v*Math.tan(st)/o.wb,q=(1-Math.exp(-h/.035))*(1-k);w+=(w0-w)*q;vy+=(w0*b-vy)*q}
     const rm=r+w*h/2;x+=(Math.sin(rm)*v+Math.cos(rm)*vy)*h;z+=(-Math.cos(rm)*v+Math.sin(rm)*vy)*h;r+=w*h}
   me.v=v;me.vy=vy;me.w=w;me.lt=lt;me.lv=lv;me.rl=ro;me.rv=rv;me.saf=sf;me.sar=sr;me.lat=lat;/* what you see: nose and lean, in radians */me.pi=lt*.043*C.soft;me.ro=ro*.058*C.soft;
@@ -34,7 +35,7 @@ function turn(me,o){let v=me.v,vy=me.vy||0,w=me.w||0,r=me.r,x=0,z=0;const C=o.ch
   me.lock=(o.hb||lk)&&sp>.8?1:0;const s=sp>2.5?cl((Math.abs(ar)-.15)/.22,0,1):0,f=sp>5?cl((Math.abs(af)-.2)/.25,0,1):0;me.sld=Math.max(s,me.lock?cl(sp/5,.0,1)*.75:0,go&&!dF&&use>1.25&&o.wet>.85?cl((use-1.15)*.8,0,.8):0);me.sldF=Math.max(f,lk?cl(sp/6,0,1):0);
   return{x,z,r:r-me.r}}
 /* how far the wheels turn for your hands. Small moves are fine at speed, and full lock asks for a bit more than the tires hold */
-function aim(raw,me,o){const sp=Math.hypot(me.v,me.vy||0),kin=Math.atan(o.wb*o.A/(sp*sp+.01)),fr=me.free||0,same=raw*fr>0;let m=Math.min(.6,kin*.97+.018+.075*cl(sp/12,0,1));const c=Math.min(.6,kin*.9+.014),sl=cl((Math.abs(me.ar||0)-.09)/.14,0,1)*(me.v>3?1:0);
+function aim(raw,me,o){const sp=Math.hypot(me.v,me.vy||0),kin=Math.atan(o.wb*o.A/(sp*sp+.01)),fr=me.free||0,same=raw*fr>0;let m=Math.min(.6,kin*.97+.03+.075*cl(sp/12,0,1));const c=Math.min(.6,kin*.9+.014),sl=cl((Math.abs(me.ar||0)-.09)/.14,0,1)*(me.v>3?1:0);
   /* a real steering wheel: the same hand always gives the same turn, and in a slide you get all the lock you need to catch it yourself. The car only helps a little */
   if(o.wheel){if(same)m+=Math.max(0,Math.min(.6,Math.abs(fr)*1.25+.08)-m)*sl;const k=sl*(.18+.2*o.skill);return{st:cl(raw*m*(1-k*.5)+fr*k,-.66,.66),mx:Math.max(.02,m)}}
   const q=raw*c+raw*Math.abs(raw)*Math.max(0,m-c);
