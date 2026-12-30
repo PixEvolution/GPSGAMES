@@ -1,0 +1,51 @@
+# python build.py <voices folder> <songs folder> : makes ../../radio/*.mp3 and stations.json
+# Songs of your own: put them in tools/radio/songs/<station>/Artist - Title.mp3 (nite, low, torq). They join the rotation. Write where each one comes from in songs/LICENSES.txt.
+import sys,os,json,subprocess as sp,glob,re
+from concurrent.futures import ThreadPoolExecutor
+here=os.path.dirname(os.path.abspath(__file__));out=os.path.join(here,'..','..','radio');os.makedirs(out,exist_ok=True)
+from scripts import *
+V,M=sys.argv[1:3]
+AIR='highpass=f=110,equalizer=f=3200:t=q:w=1.2:g=3,acompressor=threshold=-20dB:ratio=4:attack=5:release=90:makeup=2'
+def ff(a):sp.run(['ffmpeg','-v','fatal','-y',*a],check=True)
+def dur(f):
+    r=sp.run(['ffmpeg','-v','error','-i',f,'-f','s16le','-ac','1','-ar','8000','-'],capture_output=True,check=True).stdout;return round(len(r)/16000,2)
+END=['-ac','1','-ar','32000','-map_metadata','-1','-fflags','+bitexact']
+def say(n,bed=None):
+    f=f'{out}/{n}.mp3';w=f'{V}/{n}.wav'
+    if bed:# an ad talks over quiet music that comes up at the end
+        d=dur(w)+1.6;ff(['-i',w,'-ss',str(bed[1]),'-i',f'{M}/{bed[0]}.wav','-filter_complex',f'[0]{AIR},adelay=500,apad=pad_dur=1.1,asplit[v][k];[1]highpass=f=140,volume=0.55,atrim=0:{d}[b];[b][k]sidechaincompress=threshold=0.015:ratio=9:attack=30:release=350[q];[v][q]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-15:TP=-1.5,afade=t=out:st={d-.5}:d=0.5',*END,'-b:a','48k',f])
+    else:ff(['-i',w,'-af',AIR+',loudnorm=I=-15:TP=-1.5,adelay=120,apad=pad_dur=0.25',*END,'-b:a','40k',f])
+    return n,dur(f)
+def song(a):
+    n,src,t=a;f=f'{out}/{n}.mp3';own=src.startswith(M);eq=('bass=g=-5:f=90,equalizer=f=1500:t=q:w=.8:g=4,treble=g=5:f=4500,' if n[:4]=='nite' else 'bass=g=-4:f=80,equalizer=f=1800:t=q:w=.8:g=3,treble=g=4:f=4500,' if n[:3]=='low' else 'treble=g=2:f=5000,') if own else ''
+    ff(['-i',src,'-vn','-af',eq+'loudnorm=I=-15:TP=-1.5',*END,'-b:a','64k' if own else '80k',f]);return n,dur(f)
+NM={'nite':['Boost Leak','Night Shift','Third Gear'],'low':['Sunday Wash','Slow Roll','Corner Store'],'torq':['Ten Millimeter','Jack Stand','Ran When Parked']}
+SG=[(f'{s}-{i+1}',f'{M}/{s}-{i+1}.wav',{'a':'Redline Sound','t':t}) for s,l in NM.items() for i,t in enumerate(l)]
+for s in NM:
+    for i,f in enumerate(sorted(glob.glob(f'{here}/songs/{s}/*.*'))):
+        a,_,t=os.path.splitext(os.path.basename(f))[0].partition(' - ');SG.append((f'{s}-x{i+1}',f,{'a':a if t else '','t':t or a}))
+BED={'ron':('torq-2',22),'lube':('low-3',14),'tow':('low-1',0),'dash':('nite-3',14),'law':('low-2',0),'tint':('low-3',30),'ins':('low-2',30),'wash':('nite-2',2),'gym':('torq-1',30),'dine':('low-1',46),'part':('torq-2',8),'psa':('nite-1',0)}
+W=[(f'{s}-{t}{i}',None) for s,q in DJ.items() for t in('id','dj') for i in range(len(q[t]))]+[(f'{s}-{t}-{n}',None) for s,q in DJ.items() for t in('wx','tm') for n in q[t]]+[('ad-'+n,BED[n]) for n in ADS]+[(f'talk-t{i}',None) for i in range(len(TALK))]+[(f'talk-id{i}',None) for i in range(len(TALKID))]
+with ThreadPoolExecutor(4) as p:D=dict([*p.map(lambda a:say(*a),W),*p.map(song,SG)])
+one=lambda f,k,**x:{'k':k,'f':f,'d':D[f],**x}
+def pick(s,k,g):v={n:f'{s}-{k}-{n}' for n in g};return{'k':k,'v':v,'d':max(D[f] for f in v.values())}
+AD=list(ADS);ai=0;ST=[]
+def ad():
+    global ai;ai+=1;return one('ad-'+AD[(ai-1)%len(AD)],'ad')
+for s,fm,n,g,c in(('nite','94.1','Nite Run','Jungle, drum and bass','#39c0d8'),('low','101.7','The Lowdown','Slow and low','#c6359c'),('torq','97.9','The Torque','Rock','#e8482e')):
+    q=DJ[s];sg=[a for a in SG if a[0].startswith(s+'-')];L=[];dj=0
+    for r in range(max(1,round(9/len(sg)))):
+        for j,a in enumerate(sg):
+            i=r*len(sg)+j;L.append(one(a[0],'song',**a[2]));m=i%4
+            if m==0:L+=[one(f'{s}-dj{dj%len(q["dj"])}','dj'),ad()];dj+=1
+            elif m==1:L+=[one(f'{s}-id{i%len(q["id"])}','id'),pick(s,'wx',q['wx'])]
+            elif m==2:L+=[ad(),one(f'{s}-dj{dj%len(q["dj"])}','dj')];dj+=1
+            else:L+=[pick(s,'tm',q['tm']),one(f'{s}-id{i%len(q["id"])}','id')]
+    ST.append({'id':s,'fm':fm,'n':n,'g':g,'c':c,'l':L})
+L=[]
+for i in range(len(TALK)):
+    if i%2==0:L.append(one(f'talk-id{i//2%len(TALKID)}','id'))
+    L+=[one(f'talk-t{i}','talk'),ad()]
+ST.append({'id':'talk','fm':'1610','am':1,'n':'Under the Hood','g':'Car talk and advice','c':'#e0b83f','l':L})
+json.dump({'v':1,'st':ST},open(out+'/stations.json','w'),separators=(',',':'))
+for s in ST:print(s['id'],len(s['l']),'parts',round(sum(x['d'] for x in s['l'])/60,1),'min')

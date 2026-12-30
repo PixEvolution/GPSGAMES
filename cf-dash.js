@@ -144,7 +144,7 @@ function drove(c,mi){if(!ok(c)||!(mi>0))return;ensure(c);c.oq+=oilRate(c)*mi;c.c
 /* a stop at a gas station: things on your list, and the dipstick if that is your habit */
 function station(c,tr,e){const g=S.getq;if(g){for(const k of['qt','coolant'])if(g[k])grab(k,g[k]);S.getq=null}if(!S.chkoil||!ok(c))return;ensure(c);const m=tr?tr.mi*e.f:0,q=c.oq+oilRate(c)*m,n=Math.floor(q+.15);if(n<1)return;for(let i=0;i<n;i++)if(have('qt'))take('qt');else if(S.cash>=cost('qt'))money(-cost('qt'),'A quart of oil');else return;c.oq=q-n-oilRate(c)*m;c.fck=null;log('You checked the oil while the '+name(c)+' filled up. It was '+(n===1?'a quart':n+' quarts')+' low, and you added it.')}
 function grab(k,n){const p=cost(k)*n;if(S.cash<p){toast('You need '+fmt(p)+' for that.');return}money(-p,(k==='qt'?n+' quarts of oil':'A jug of coolant'));(S.sup=S.sup||{})[k]=have(k)+n}
-const shop=()=>S.loc&&!S.trip?nearPois(S.loc,['fuel','parts'],0,350)[0]:null;
+const shop=()=>S.loc&&!S.trip?nearPois(S.loc,['fuel','parts'],0,150).find(q=>visiting(q.p))||null:null;
 let tk=0;function tick(now){if(S.getq&&now-tk>15e3){tk=now;const s=shop();if(s){const g=S.getq;S.getq=null;for(const k in g)if(g[k])grab(k,g[k]);log('You picked up what was on your list at '+s.p.n+'.')}}}
 /* ---------- the dipstick ---------- */
 const lvl=q=>q<=.35?['full','good']:q<.75?['a little low','']:q<1.4?['about a quart low','bad']:q<2.3?['about 2 quarts low','bad']:['nothing on the stick','bad'],clv=q=>q<=.6?['full','good']:q<1.6?['at the low mark',''] :['empty','bad'];

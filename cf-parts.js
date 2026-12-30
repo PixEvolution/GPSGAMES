@@ -144,7 +144,7 @@ function order(c,quiet){const sh=ui.sh,now=NOW(),want=missing(c).filter(n=>!comi
 function take(o,i){if(i.k==='tool'){if(i.lend){(S.loan=S.loan||{})[i.id]={dep:i.pr,t:NOW()}}else tools()[i.id]=1}else if(i.k==='sup')sup()[i.id]=(sup()[i.id]||0)+1;else inv().push({car:i.car,id:i.id,q:i.q})}
 const list=o=>o.items.map(i=>label({k:i.k,id:i.id})).join(', ').toLowerCase();
 /* orders arrive, or you walk into the store. Loaned tools and old parts go back on the same trip */
-function tick(now){const at=p=>!S.trip&&S.loc&&p&&p.lat!=null&&hav(S.loc,p)<350;
+function tick(now){const at=visiting;
   for(const o of ords().slice()){if(o.at>now&&o.mode!=='yard')continue;const c=carById(o.car),gone=()=>S.ord=ords().filter(x=>x!==o);if(!c&&o.items.every(i=>i.k==='part')){gone();continue}
     if(o.mode==='ship'){gone();const bad=!/^the online|^mail/.test(o.store.n)?null:o.items.find(i=>i.k==='part'&&Math.random()<.05);if(bad){o.items=o.items.filter(i=>i!==bad);money(bad.pr,'Refund, wrong part sent');log('The box came, but the '+label({k:'part',id:bad.id}).toLowerCase()+' is for a different car. You got your money back and have to order it again.')}o.items.forEach(i=>take(o,i));if(o.items.length)log('Delivered: '+list(o)+'.')}
     else if(o.mode==='pick'){if(at(o.store)&&storeOpen(now,o.store)){gone();o.items.forEach(i=>take(o,i));log('You picked up at '+o.store.n+': '+list(o)+'.')}}
