@@ -8,15 +8,15 @@ const want=()=>{const k=window.CFUI?CFUI.get('look'):'ps1';return k==='ps2'||k==
 /* called once when the 3D view starts, before anything is painted */
 function init(T,R){cur=want();DET=null;const C=T.ShaderChunk;if(!ORG)ORG={project_vertex:C.project_vertex,dithering_fragment:C.dithering_fragment};Object.assign(C,ORG);if(cur==='hd')return;
   /* corners land on whole dots. What is right in front of your eyes stays put, or the dash would shake */
-  if(cur==='ps1')C.project_vertex+='\nif(projectionMatrix[3][3]==0.&&gl_Position.w>2.2){vec2 gd=vec2(projectionMatrix[1][1]/projectionMatrix[0][0],1.);gd=gd.x<1.?vec2(1.,1./gd.x)*150.:gd*150.;gl_Position.xy=floor(gl_Position.xy/gl_Position.w*gd+.5)/gd*gl_Position.w;}\n';
+  if(cur==='ps1')C.project_vertex+='\nif(projectionMatrix[3][3]==0.&&gl_Position.w>2.2){vec2 gd=vec2(projectionMatrix[1][1]/projectionMatrix[0][0],1.);gd=gd.x<1.?vec2(1.,1./gd.x)*190.:gd*190.;gl_Position.xy=floor(gl_Position.xy/gl_Position.w*gd+.5)/gd*gl_Position.w;}\n';
   const by='\n#ifdef TONE_MAPPING\n{vec2 p=floor(mod(gl_FragCoord.xy,4.));vec2 a=mod(p,2.),b=floor(p*.5);float d=(mod(a.x*2.+a.y*3.,4.)*4.+mod(b.x*2.+b.y*3.,4.))/16.;gl_FragColor.rgb=floor(clamp(gl_FragColor.rgb,0.,1.)*LV+d)/LV;}\n#endif\n';
   C.dithering_fragment+=by.replace(/LV/g,cur==='ps1'?'31.':'95.');
   /* the color of those years: shade a bit cool, light a bit warm, less candy green */
   C.tonemapping_pars_fragment=C.tonemapping_pars_fragment.replace('return clamp(mix(vec3(l),c,.9),0.,1.);',cur==='ps1'?'c=mix(vec3(l),c,.88);c=mix(c,c*c*(3.-2.*c),.55*smoothstep(.02,.3,l))*1.13;c+=.005*(1.-smoothstep(0.,.2,l));return clamp(c*mix(vec3(.9,.99,1.06),vec3(1.1,1.01,.86),smoothstep(.05,.75,l)),0.,1.);':'c=mix(vec3(l),c,.8);c=mix(c,c*c*(3.-2.*c),.3);return clamp(c*mix(vec3(.93,.98,1.06),vec3(1.08,1.02,.9),smoothstep(.05,.8,l)),0.,1.);')}
 /* how many dots: about what those machines put on a TV */
-const ratio=(w,h,p,low)=>cur==='hd'?0:Math.min(p,(cur==='ps1'?[260,240,220,200]:[500,440,380,300])[low]/Math.max(200,Math.min(w,h)));
+const ratio=(w,h,p,low)=>cur==='hd'?0:Math.min(p,(cur==='ps1'?[340,310,250,210]:[500,440,380,300])[low]/Math.max(200,Math.min(w,h)));
 /* pictures on things: hard dots up close, or a soft smear */
-function filt(T,t){if(cur==='ps1'){t.magFilter=T.NearestFilter;t.minFilter=T.NearestMipmapLinearFilter;t.anisotropy=1}else if(cur==='ps2')t.anisotropy=Math.min(2,t.anisotropy);return t}
+function filt(T,t){if(cur==='ps1'){t.magFilter=T.NearestFilter;t.minFilter=T.LinearMipmapLinearFilter;/* lines on the road stay readable far ahead */t.anisotropy=Math.min(4,t.anisotropy)}else if(cur==='ps2')t.anisotropy=Math.min(2,t.anisotropy);return t}
 const shrink=(c,w)=>{if(cur==='hd')return c;const k=w*(cur==='ps1'?.5:1)/c.width;if(k>=1)return c;const o=cv(Math.round(c.width*k),Math.round(c.height*k)),x=o.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c,0,0,o.width,o.height);return o};
 /* years of weather on a painted wall: blotches, runs of dirt from the top, splashes at the foot */
 function age(c,s,k){if(cur==='hd')return c;const x=c.getContext('2d'),w=c.width,h=c.height;k=k||1;for(const[n,a]of[[7,.2],[19,.14],[53,.1]]){const q=cv(n,Math.max(2,Math.round(n*h/w))),y=q.getContext('2d');for(let i=0;i<q.width;i++)for(let j=0;j<q.height;j++){const v=hs(i*7+s,j*13+n);y.fillStyle=v>.5?'rgba(255,250,238,'+((v-.5)*a*1.1*k).toFixed(3)+')':'rgba(22,20,24,'+((.5-v)*2*a*k).toFixed(3)+')';y.fillRect(i,j,1,1)}x.imageSmoothingEnabled=true;/* wraps around, so no seam shows where the picture repeats */x.drawImage(q,0,0,w,h);x.drawImage(q,0,0,1,q.height,w-w/n/2,0,w/n/2,h)}

@@ -17,6 +17,7 @@ const HOW={
  into:[0,1,0,'You ran into the side of a car that was crossing in front of you.','Cover the brake when you come to a crossing. A car already in it has to be let through, whatever the light says.'],
  head:[0,1,0,'You were on the wrong side of the road and hit a car coming at you.','The speed of both cars adds up in a crash like this. Only cross the middle when you can see it is clear all the way.'],
  park:[0,1,0,'You ran into a parked car.','Leave a door of space next to parked cars. If the owner is not there you have to leave a note with your name and number.'],
+ cop:[0,1,1,'You ran into a police car.','There is no way through a road block. Stop, or turn off before you get to it. Hitting a police car is a crime of its own, on top of what they wanted you for.'],
  back:[0,1,0,'You backed into another car.','Walk around behind the car before you get in, and look over both shoulders the whole time you back up.'],
  train:[0,1,1,'You were on the railroad tracks and a train hit you.','A train needs a mile to stop. Never go onto the tracks until there is room for your whole car on the other side.'],
  slide:[6,1,1,'You came into a curve too fast, slid off the road and hit a pole.','Slow down before the curve, not in it. If the car slides, look and steer where you want to go and stay off the brake.'],
@@ -42,10 +43,10 @@ const say=t=>log(t),quiet=()=>LIFE&&LIFE.catching();
 /* a crash or a deer just happened. v0: what the car was worth right before */
 function start(car,e,v0){const how=e.key;const deer=e.type==='deer',sev=e.wreck?2:e.strand?1:0,bad=WX[weather()].cr>1,me=LIFE&&LIFE.me(),tired=me&&LIFE.crash(NOW())>1.5;let key='deer';
   if(!deer){const BK=window.CFBIKE,bk=car.spec.bike&&BK,w=Object.keys(HOW).filter(k=>bk?/^(b_|rear|hit|red|merge|lane)/.test(k):!/^b_/.test(k)).map(k=>[k,HOW[k][0]*(k==='slide'&&bad?5:k==='drift'&&tired?6:k==='rear'&&bad?1.5:1)]);let x=Math.random()*w.reduce((a,y)=>a+y[1],0);key=w[0][0];for(const y of w){x-=y[1];if(x<=0){key=y[0];break}}if(how&&HOW[how])key=how}
-  {const l=[.45,.8,1][sev],z=/^(rear|slide|wall|drift|deer|left|red|ranred|ranstop|into|head|park)$/.test(key)?'f':/^(hit|back)$/.test(key)?'r':'s',b=car.bmp&&(car.fl||[]).some(x=>/^(dents|smash|frame)$/.test(x[0]))?car.bmp:car.bmp={};b[z]=Math.max(b[z]||0,l);if(z!=='s')b.s=Math.max(b.s||0,l*.4)}
+  {const l=[.45,.8,1][sev],z=/^(rear|slide|wall|drift|deer|left|red|ranred|ranstop|into|head|park|cop)$/.test(key)?'f':/^(hit|back)$/.test(key)?'r':'s',b=car.bmp&&(car.fl||[]).some(x=>/^(dents|smash|frame)$/.test(x[0]))?car.bmp:car.bmp={};b[z]=Math.max(b[z]||0,l);if(z!=='s')b.s=Math.max(b.s||0,l*.4)}
   const h=HOW[key],size=clamp(newPrice0(car.spec)/INF()/35000,.6,2.5),sh=S.shift,work=sh&&sh.carId===car.id?(sh.type==='ride'||sh.type==='taxi'?'ride':/haul|long/.test(sh.type)?'':'food'):'';
   const k={id:S.nextId++,t:NOW(),car:car.id,name:carName(car.spec),key,sev,fault:deer?0:h[1],one:deer||h[2]?1:0,acv:Math.round(v0),dmg:0,ins:car.ins||'none',work,did:{},st:'scene',pol:Object.assign({},pol())};
-  if(car.acc&&car.acc.cam)k.did.cam=1;
+  if(car.acc&&car.acc.cam)k.did.cam=1;if(key==='cop')k.did.cops=1;/* they are already there, and their ticket is part of the arrest */
   k.dmg=Math.round(dol(e.loss*(sev?270:260)*size*R(.85,1.2)||1500)/10)*10;if(e.wreck)k.dmg=Math.max(k.dmg,Math.round(k.acv*R(1.05,1.6)),dol(9000*size));
   if(!k.one){const o=[[1500,4500],[4000,11000],[9000,22000]][sev];k.oth={car:carName(randomSpec()),ins:Math.random()>=NOINS?1:0,dmg:Math.round(dol(R(o[0],o[1]))/10)*10,bi:0};if(k.fault&&key!=='park'&&Math.random()<[.1,.3,.55][sev])k.oth.bi=Math.round(dol(28000*R(.3,1.7)*(sev?1:.3))/100)*100;k.wit=Math.random()<.5?1:0}
   const HX=car.spec.bike&&window.CFBIKE?window.CFBIKE.hurt(sev):HURT[sev];if((!deer||car.spec.bike)&&Math.random()<HX[0]){const x=HX;k.hurt=x[1];k.med=dol(x[3]*R(.7,1.4),10);k.medT=k.t+12*D;if(sev)k.did.med=1;
