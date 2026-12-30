@@ -32,13 +32,24 @@ def song(a):
     if '-x' in n:return long(n,src)
     f=f'{out}/{n}.mp3';own=src.startswith(M);eq=('bass=g=-5:f=90,equalizer=f=1500:t=q:w=.8:g=4,treble=g=5:f=4500,' if n[:4]=='nite' else 'bass=g=-4:f=80,equalizer=f=1800:t=q:w=.8:g=3,treble=g=4:f=4500,' if n[:3]=='low' else 'treble=g=2:f=5000,') if own else ''
     ff(['-i',src,'-vn','-af',eq+'loudnorm=I=-15:TP=-1.5',*END,'-b:a','64k' if own else '80k',f]);return n,dur(f)
+# songs are numbered in the order they stand in LICENSES.txt: a new one goes at the end, so the others keep their files
+LIC=open(here+'/songs/LICENSES.txt').read()
 NM={'rock':[],'nite':['Boost Leak','Night Shift','Third Gear'],'low':['Sunday Wash','Slow Roll','Corner Store'],'torq':['Ten Millimeter','Jack Stand','Ran When Parked']}
 SG=[(f'{s}-{i+1}',f'{M}/{s}-{i+1}.wav',{'a':'Redline Sound','t':t}) for s,l in NM.items() for i,t in enumerate(l)]
 for s in NM:
-    for i,f in enumerate(sorted(glob.glob(f'{here}/songs/{s}/*.*'))):
+    for i,f in enumerate(sorted(glob.glob(f'{here}/songs/{s}/*.*'),key=lambda f:(LIC.find(s+'/'+os.path.basename(f))%10**9,f))):
         a,_,t=os.path.splitext(os.path.basename(f))[0].partition(' - ');SG.append((f'{s}-x{i+1}',f,{'a':a if t else '','t':t or a}))
 BED={'ron':('torq-2',22),'lube':('low-3',14),'tow':('low-1',0),'dash':('nite-3',14),'law':('low-2',0),'tint':('low-3',30),'ins':('low-2',30),'wash':('nite-2',2),'gym':('torq-1',30),'dine':('low-1',46),'part':('torq-2',8),'psa':('nite-1',0),'body':('torq-3',10),'batt':('nite-2',30),'yard':('torq-1',6),'cof':('low-1',20),'tire':('torq-2',40),'mov':('low-3',2),'stor':('low-2',12),'driv':('low-3',44)}
 W=[(f'{s}-{t}{i}',None) for s,q in DJ.items() for t in('id','dj') for i in range(len(q[t]))]+[(f'{s}-{t}-{n}',None) for s,q in DJ.items() for t in('wx','tm') for n in q[t]]+[(f'ad-{n}{t}',BED.get(n) or list(BED.values())[i*5%12]) for i,n in enumerate(ADS) for t in('','-b')]+[(f'news-{i}',None) for i in range(len(NEWS))]+[(f'gary-t{i}',None) for i in range(len(GARY))]+[(f'gary-id{i}',None) for i in range(len(GARYID))]+[(f'talk-t{i}',None) for i in range(len(TALK))]+[(f'talk-id{i}',None) for i in range(len(TALKID))]+[(f'{s}-call{i}',None) for s,q in CALL.items() for i in range(len(q))]
+# KEEP=1 python build.py ... : makes only what is not there yet, for example one new song
+if os.environ.get('KEEP'):
+    O={x['f']:x for s in json.load(open(out+'/stations.json'))['st'] for x in s['l'] if 'f' in x};say0,song0,board0=say,song,board
+    def say(n,bed=None):f=f'{out}/{n}.mp3';return(n,O[n]['d'] if n in O else dur(f)) if os.path.exists(f) else say0(n,bed)
+    def song(a):
+        n=a[0];k=sorted((f for f in O if f.startswith(n+'-')),key=lambda f:int(f.rsplit('-',1)[1]))
+        if k:return n,[[f,O[f]['d']] for f in k]
+        return(n,O[n]['d']) if n in O else song0(a)
+    def board(a):n=f'loc-{a[0]}';return(n,[dur(f'{out}/{n}.mp3'),O[n]['s']]) if n in O else board0(a)
 with ThreadPoolExecutor(4) as p:D=dict([*p.map(lambda a:say(*a),W),*p.map(song,SG),*p.map(board,enumerate([('low-1',10),('nite-2',10),('low-3',20)]))])
 BD=[];
 def loc():
