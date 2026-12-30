@@ -11,7 +11,11 @@ DJ={
  "Kaz here. Somebody texted in, how do I go faster for free? Easy. Take the junk out of your trunk. Next record.",
  "Word is there's a meet tonight. I don't know where, I don't know when, and if the cops ask, I don't know you.",
  "You're riding with Kaz. Quick reminder. Cold tires do not grip. Warm them up, or meet a mailbox.",
- "Big Tone called the station. He says he won last night. Jax called too. He says Big Tone is a liar. We love it here."],
+ "Big Tone called the station. He says he won last night. Jax called too. He says Big Tone is a liar. We love it here.",
+ "Kaz on Nite Run. My lawyer says I can't say street racing is cool. So. Street racing is a crime. This next song is a hundred and seventy beats per minute. For no reason.",
+ "Somebody left a neon tube, half a bumper and a shoe outside the studio. Whoever lost that race, come get your shoe.",
+ "This is Kaz. My car has nine thousand dollars of speakers in it, and no reverse gear. I regret nothing. I just can't back out of it.",
+ "Nite Run fact. A wing on a front wheel drive car does nothing at all. But inside, in your heart, you're going two hundred."],
  'wx':{'clear':"Clear skies on Nite Run. No excuses. Go drive.",'rain':"It's wet out there tonight. Leave some room, take it easy on the gas, and mind the painted lines. They're ice when they're wet.",'snow':"Snow on the road. Slow hands, slow feet. And please, clean the whole windshield, not just a little hole.",'fog':"Fog out there. Low beams, not high beams. High beams just light up the wall in front of you."},
  'tm':{'morn':"Good morning. Or, if you haven't slept, good night. It's Kaz.",'day':"Daytime on Nite Run. We're only half awake, but the bass is not.",'eve':"Sun's going down. That's our time. This is Nite Run.",'night':"It's late. The road's empty. This one's for everybody still out there."}},
 'low':{'v':(R,.98),'id':[
@@ -23,7 +27,11 @@ DJ={
  "Uncle Rell here. Let me tell you something about a clean car. Costs you a bucket, a sponge, and one hour. Looks like a thousand dollars. Go wash your car.",
  "This one goes out to everybody on the second shift. We see you. Traffic's light. Get home safe.",
  "Uncle Rell. My nephew asked me how to pick a good used car. I said, bring a flashlight, bring a friend, and leave your feelings at home.",
- "Y'all ever smell something sweet when the heater's on? That ain't candy. That's coolant. Go get that looked at. Then come back to The Lowdown."],
+ "Y'all ever smell something sweet when the heater's on? That ain't candy. That's coolant. Go get that looked at. Then come back to The Lowdown.",
+ "Uncle Rell here. A man cut me off today. I didn't honk. I didn't yell. I just rode next to him, at eleven miles an hour, and looked at him. For six miles.",
+ "This is The Lowdown. My doctor said, Rell, slow down. I said, Doc. I have been doing nine miles an hour since nineteen eighty six.",
+ "Uncle Rell. My hydraulics went off at a funeral. Front, back, side to side. The family said it was beautiful.",
+ "Remember. Anybody can go fast, baby. It takes a real one to be late on purpose."],
  'wx':{'clear':"Nothing but clear sky over The Lowdown. Drop that window. Let the elbow breathe.",'rain':"Rain's coming down, family. Lights on, wipers on, and slow that thing down.",'snow':"It's snowing. Uncle Rell is inside. You be careful. Everything takes longer when it's white out there. Especially stopping.",'fog':"Can't see past the hood out there. Take your time. Nobody ever got famous for being early."},
  'tm':{'morn':"Good morning, good morning. Coffee's hot, engine's cold. Give both of them a minute.",'day':"Middle of the day on The Lowdown. Lunch break music. Take the full hour.",'eve':"Evening, family. Work's done. Take the long way.",'night':"After hours on The Lowdown. Keep it down in the parking lot. Folks are sleeping."}},
 'torq':{'v':(D,1.06),'id':[
@@ -35,7 +43,11 @@ DJ={
  "It's Wrench. Pro tip. If the bolt won't move, stop. Spray it, walk away, eat a sandwich. The bolt gets lonely and gives up.",
  "You know what this truck needs? Nothing. You know what I'm gonna do? Buy parts for it.",
  "This is Wrench. Never, ever, get under a car that's only on a jack. Jack stands. Every time. I need you alive. You're our whole audience.",
- "Somebody asked if I can fix a transmission. Buddy, I can take one apart. Putting it back is a different question."],
+ "Somebody asked if I can fix a transmission. Buddy, I can take one apart. Putting it back is a different question.",
+ "Wrench here. My wife said it's her or the truck. I'm gonna miss that woman. She held the flashlight real good.",
+ "It's Wrench. I found out why that truck was only five hundred bucks. It was only half his.",
+ "This is The Torque. The doctor asked if I'm exposed to any chemicals at work. I said, doc, which one's your favorite?",
+ "Wrench on The Torque. There's three kinds of bolts. Too tight, too loose, and in my foot."],
  'wx':{'clear':"It's clear out! That means your car is dirty and everybody can see it.",'rain':"Raining! Brakes work great in the rain, right up until they don't. Leave some space.",'snow':"Snow day! Rear wheel drive people, we love you, and we'll wave when we go around you.",'fog':"Fog! If you can't see it, don't race it."},
  'tm':{'morn':"Get up! It's morning, it's The Torque, and the neighbors already hate you.",'day':"Middle of the day. Wrenches down, volume up.",'eve':"It's quitting time! Clock out, crank it up.",'night':"It's late, it's loud, it's The Torque."}},
 'rock':{'v':('bm_lewis',1.08),'id':[
@@ -49,7 +61,11 @@ DJ={
  "Axel on Redline Rock Radio. If your car runs hot, turn the heater all the way up and pull over. You'll sweat. Your engine won't.",
  "I sold my car to buy this guitar. Then I sold the guitar to buy the car back. I've got nothing left to lose, and I still need tires.",
  "This is Axel. Somebody out there is driving home on a donut spare right now. Fifty miles an hour, mate. That's all it's got.",
- "Burnout Generation gets a lot of plays round here. Cheap tires, broken lights, a rusted out sedan. That's not a song, that's our car park."],
+ "Burnout Generation gets a lot of plays round here. Cheap tires, broken lights, a rusted out sedan. That's not a song, that's our car park.",
+ "Axel here. I've been told to stop telling people to turn it up. So, legally, keep it at a sensible level. Now, everybody who isn't a coward, turn it up.",
+ "My last band broke up over a van. Not in the van. Over the van. We each still own one wheel.",
+ "This is Axel on Redline Rock Radio. A bloke wrote in to say that rock is dead. Well, so's my battery, mate, and I still get that going every morning.",
+ "I got married on a drag strip. Lasted eleven seconds. Best run of my life."],
  'wx':{'clear':"Clear skies on Redline Rock Radio. Dry road, windows down, no excuses.",'rain':"It's raining, so ease off. Your tires can only move so much water. Save it for the solo.",'snow':"Snow on the ground. Brake early, steer gently, and headbang responsibly.",'fog':"Fog out there. Low beams, not high beams. High beams just light up the fog."},
  'tm':{'morn':"Good morning from Redline Rock Radio. Coffee in one hand. Both hands on the wheel. Work it out.",'day':"It's the middle of the day on Redline Rock Radio, and nobody can hear your boss over this.",'eve':"The sun's going down, the lights are coming on. This is Redline Rock Radio.",'night':"It's the middle of the night on Redline Rock Radio. White lines and black smoke. Keep it running."}},
 }
@@ -76,6 +92,22 @@ ADS={
 'mov':[('pf3',1.0,"Two guys. One truck. One of them has a bad back. Barely Broken Moving. We'll get most of it there.")],
 'stor':[('pm5',1.0,"Do you have a project car? Does your family want the garage back? Lock and Leave Storage. First month's a dollar. We won't ask when you're going to finish it.")],
 'driv':[('pf4',1.0,"Learn to drive with Miss Donna. Thirty years. Four hundred students. One mailbox. Donna's Driving School. Hands at nine and three, honey.")],
+'loan':[('am_puck',1.15,"No credit? Bad credit? No idea what credit is? You're approved! At Fast Freddy's Auto Finance, we say yes before you sit down! Only four hundred and ninety nine a month, for the rest of your natural life!"),('af_sarah',1.45,"Rate may be higher than the car's top speed. If you die, your cousin owes us. Freddy is not a bank. Freddy is not legally Freddy.")],
+'nrg':[('am_fenrir',1.12,"Sleep is for people with nothing to drive! Redline Fuel, the energy drink! Nine hundred milligrams of caffeine, and a flavor we call, Blue!"),('pm17',1.1,"I drank one, and I painted my house. I live in an apartment!"),('af_sarah',1.4,"Do not drink Blue. Do not pour Blue on paint. If you can hear colors, call someone.")],
+'tune':[('am_eric',1.05,"Is your car too quiet? Can your neighbors still sleep? That's not a car. That's furniture. Visit Decibel Dan's Exhaust. We cut it off, and we send you home."),('pf16',1.0,"My husband went to Decibel Dan's. I have not heard him in months. I haven't heard anything in months.")],
+'suv':[('bm_george',0.98,"The all new Colossus. Nineteen feet long. Nine seats. One of you. Because you may, one day, have to cross a desert to reach the school. The Colossus. It's not parked. It's zoned."),('af_sarah',1.4,"The Colossus does not fit in a garage, a lane, or most budgets.")],
+'ex':[('af_jessica',1.05,"He took the house. He took the dog. Did he take the car? Not yet. At Split Down the Middle Auto Body, we will cut any car, exactly in half, for the court."),('pm18',1.0,"I got the back half. It still doesn't have a spare.")],
+'park':[('am_michael',1.0,"Hello, citizen. Did you park for eleven seconds? We saw. City Parking Services. You can't fight us. You can't find us. You can find your car, at our lot, for two hundred and eighty dollars. Cash. Have a safe day.")],
+'gps':[('af_nova',1.0,"In four hundred feet, turn left. You missed it. You always miss it. Introducing Wayfinder Honest. The only navigation that tells you what it really thinks."),('pm19',1.0,"It told me to call my mother."),('af_nova',1.0,"And did you?")],
+'gun':[('am_santa',1.02,"Folks, come on down to Crazy Carl's Fireworks and Used Tires! It's the only store in the state that's been on fire twice, and stayed open both times! Buy a set of four, get a rocket the size of your leg!"),('af_sarah',1.4,"Carl is a nickname and a diagnosis. No smoking within one mile of Carl.")],
+'pray':[('am_onyx',0.95,"Brothers and sisters. Is your engine knocking? Then somebody is at the door. The Drive Through Chapel of the Holy Overhaul. Confess your miles. Be cleansed. Basic wash is ten dollars. Forgiveness with hot wax, fifteen.")],
+'app':[('af_bella',1.1,"Meet Honkr. The dating app for people in traffic. See somebody you like in the next lane? Honk! They honk back? It's a match!"),('pm20',1.0,"I met eleven people. All of them want to fight me.")],
+'warr':[('af_heart',1.0,"We have been trying to reach you about your car's extended warranty. We tried your phone. We tried your work. We tried your grandmother. She's lovely. Extended Warranty Department. We are in the parking lot."),],
+'kid':[('am_liam',1.1,"Dad, are we there yet? Dad, are we there yet? Dad!"),('am_eric',1.0,"The Quiet Ride back seat divider. One inch of solid glass. They can see you. They can wave. That's all they can do.")],
+'gas':[('am_puck',1.08,"Gas prices got you down? Why not siphon your past? Bob's Used Cooking Oil. It runs in any old diesel, and your whole street will smell like fries!"),('pf17',1.0,"I have been followed by dogs for a week. I've never felt so loved.")],
+'gym2':[('am_fenrir',1.1,"You bought carbon fiber mirrors to save two pounds. Look down, champ! The Power to Weight Gym. The cheapest forty pounds your car will ever lose is you!")],
+'pol':[('am_michael',1.0,"I'm Dale Humphries, and I'm running for county road commissioner. My opponent says he will fix the potholes. I say, those potholes are our heritage. My grandfather lost a wheel in that hole. I lost a wheel in that hole. Vote Dale. Keep it rough."),('af_sarah',1.35,"Paid for by Humphries Wheel and Axle.")],
+'reh':[('af_sarah',0.98,"It started with one project car. He said he could stop. Now there are nine, and one of them is in the kitchen. If someone you love is hiding parts under the bed, call the Project Car Helpline."),('pm21',1.0,"Hi. I'm Rick. It's been four days since my last bumper."),('af_sarah',0.98,"We believe in you, Rick.")],
 }
 TALK=[ # Under the Hood, with Hank and Marge. True advice, silly people.
 [(H,1.04,"You're under the hood, with Hank and Marge. Caller, what's it doing?"),('am_echo',1.0,"It squeals when I brake. Been doing it a month. Last week it stopped squealing!"),(M,1.05,"Oh, that's great. Hank, tell him why that's not great."),(H,1.04,"The squeal is a little metal tab. It's telling you the pads are thin. If it went from a squeal to a grind, the pads are gone. Now it's metal on metal, and it's eating the rotors."),(M,1.05,"So a small job became a bigger job. Stop driving it, and get pads and rotors.")],
@@ -116,3 +148,34 @@ CALL={'nite':[
 [(*AX,"Axel here. Who's this?"),('pf14',1.0,"My check engine light came on, so I turned you up until I couldn't see it."),(*AX,"That's not how that works. But thank you.")],
 [(*AX,"Redline Rock Radio, go."),('pm16',1.0,"I got a speeding ticket because of your station."),(*AX,"How fast?"),('pm16',1.0,"Six over."),(*AX,"Six! Call me back when it's a story.")],
 [(*AX,"You're on the air."),('pf15',1.0,"Me and my dad just got his old truck running. First time since nineteen ninety eight."),(*AX,"Oh, that's proper. This one's for the two of you.")]]}
+# the news, on every station. Two people who take it all very seriously
+AN,AM='bf_emma','am_eric'
+NEWS=[
+[(AN,1.05,"This is Redline News. A sinkhole has opened on the interstate. The city has responded, by putting a cone in it."),(AM,1.05,"The cone is now also missing. More at eleven.")],
+[(AN,1.05,"Redline News. Police chased a stolen street sweeper for four hours last night. The suspect got away. The roads have never looked better.")],
+[(AM,1.05,"In local news, a man has finally finished his project car, after twenty six years."),(AN,1.05,"He drove it to the end of the driveway, and it caught fire. He described it as, worth it.")],
+[(AN,1.05,"A new study finds that ninety percent of drivers think they're better than average."),(AM,1.05,"The other ten percent were in a ditch, and could not be reached.")],
+[(AM,1.05,"Redline News. The new downtown roundabout opened on Monday. Officials say most of the cars that went in, are expected to come out by the weekend.")],
+[(AN,1.05,"Thieves have stolen forty catalytic converters from one parking lot. Police heard about it from everybody, at the same time, when they all started their cars.")],
+[(AM,1.05,"Gas prices went up again today. Experts blame supply, demand, the weather, and a man named Steve."),(AN,1.05,"Steve did not return our calls.")],
+[(AN,1.05,"And finally. A local man bought a car online without looking at it. It arrived this morning. In a box. It was not a kit.")],
+]
+# Gary Unfiltered: he is angry, and he is wrong about nearly everything
+GY='am_michael'
+GARY=[
+[(GY,1.12,"You're listening to Gary Unfiltered! I'm Gary Stubbs. They took my TV show, they took my column, and they took my license! They will never take my microphone! Caller, go!"),('pf18',1.0,"Hi Gary. I love bike lanes."),(GY,1.12,"Goodbye! Next!")],
+[(GY,1.12,"Turn signals! Why should I tell a stranger where I'm going? That's private! That is my personal information! Line two."),('pm22',1.0,"Gary, you hit my car this morning. You didn't signal."),(GY,1.12,"See? This is what they do! They follow you!")],
+[(GY,1.12,"Welcome back. Speed limits. Who decided? Was I asked? I was not asked! Caller, you're unfiltered."),('pf19',1.0,"I'm an engineer. I decided. It's a school, Gary."),(GY,1.12,"We're having some trouble with the line. Moving on!")],
+[(GY,1.12,"I bought an electric car. To hate it properly! And I'll tell you what I found. It's fast, it's quiet, and it's cheap to run. I'm furious! Line one!"),('pm23',1.0,"So you like it?"),(GY,1.12,"I love it! It's a disgrace!")],
+[(GY,1.12,"My neighbor has eleven cars on his lawn. Eleven! I called the city. They said, Gary, those are your cars. I said, that's what he wants you to think!")],
+[(GY,1.12,"Today's topic. Seat belts. I wear one. I'm angry, I'm not stupid. Caller."),('pm24',1.0,"First time I agree with you, Gary."),(GY,1.12,"Then I take it back! No. No, I don't. Wear it. But I want you to know I'm mad about it!")],
+[(GY,1.12,"They're putting a roundabout on my street. A circle! You know who else drives in circles? Every day? Me! Because I can't find the exit!")],
+[(GY,1.12,"Line four, make it good."),('pf20',1.0,"Gary, it's your mother. You've got the car. I'm at the dentist."),(GY,1.12,"We'll be right back after these messages!")],
+]
+GARYID=["AM eight eighty. Gary Unfiltered. He's loud. He's live. He's not allowed within a hundred yards of the Department of Motor Vehicles.","This is Gary Unfiltered. The opinions on this station belong to Gary. Nobody else wants them."]
+# the Community Board: real places near the player. The names are different in every town, so the player's own device says them (cf-radio.js). These lines come first
+LOC=[
+[('am_echo',1.03,"And now, the Community Board. Read by our computer, because the intern quit.")],
+[('am_echo',1.03,"It's time for the Community Board. Our computer has been outside, and it wants to talk about it.")],
+[('am_echo',1.03,"This is the Community Board. Real places, near you. Here's our computer. It's doing its best.")],
+]

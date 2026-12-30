@@ -10,6 +10,8 @@ for s,q in DJ.items():
     for t in('wx','tm'):J+=[(f'{s}-{t}-{n}',[(*v,x)]) for n,x in q[t].items()]
 J+=[('ad-'+n,l) for n,l in ADS.items()]+[(f'talk-t{i}',l) for i,l in enumerate(TALK)]+[(f'talk-id{i}',[(H,1.03,x)]) for i,x in enumerate(TALKID)]
 J+=[(f'{s}-call{i}',l) for s,q in CALL.items() for i,l in enumerate(q)]
+J+=[(f'loc-{i}',l) for i,l in enumerate(LOC)]
+J+=[(f'news-{i}',l) for i,l in enumerate(NEWS)]+[(f'gary-t{i}',l) for i,l in enumerate(GARY)]+[(f'gary-id{i}',[('af_nova',1.03,x)]) for i,x in enumerate(GARYID)]
 PD=sys.argv[5] if len(sys.argv)>5 else '';sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','voice'));PM=None
 def piper(v,sp,x):
     global PM
@@ -25,6 +27,6 @@ for i,(n,l) in enumerate(J):
     a=[]
     for v,sp,x in l:
         if v[0]=='p':
-            sr=24000;w=np.clip(res(piper(v,sp,x),22050,sr),-1,1);w=phone(w,sr) if 'ad-' not in n else w;a+=[w.astype('float32'),np.zeros(int(sr*.22))];continue
+            sr=24000;w=np.clip(res(piper(v,sp,x),22050,sr),-1,1);w=phone(w,sr) if n[:3]!='ad-' else w;a+=[w.astype('float32'),np.zeros(int(sr*.22))];continue
         w,sr=k.create(x,voice=v,speed=sp,lang='en-gb' if v[0]=='b' else 'en-us');a+=[w,np.zeros(int(sr*.22))]
     sf.write(f,np.concatenate(a[:-1]),sr)

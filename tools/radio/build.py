@@ -24,6 +24,9 @@ def long(n,src):
     for i in range(k):
         a=i*PC;e=T if i==k-1 else a+PC;s0=round((a-(LAP if i else 0))*44100);s1=round((e+(0 if i==k-1 else LAP))*44100);ff(['-i',w,'-af',f'atrim=start_sample={s0}:end_sample={s1},asetpts=N/SR/TB','-b:a','128k','-map_metadata','-1','-fflags','+bitexact',f'{out}/{n}-{i}.mp3']);L.append([f'{n}-{i}',round(e-a,2)])
     return n,L
+# the Community Board: the opening line, then quiet music for the computer to talk over
+def board(a):
+    i,bed=a;n=f'loc-{i}';w=f'{V}/{n}.wav';d=dur(w);ff(['-i',w,'-ss',str(bed[1]),'-i',f'{M}/{bed[0]}.wav','-filter_complex',f"[0]{AIR},adelay=250,apad=pad_dur=14[v];[1]highpass=f=140,atrim=0:{d+12.5},volume='if(lt(t,{d+.3}),0.12,0.2)':eval=frame,afade=t=out:st={d+11.5}:d=1[q];[v][q]amix=inputs=2:duration=shortest:normalize=0",*END,'-b:a','48k',f'{out}/{n}.mp3']);return n,[dur(f'{out}/{n}.mp3'),round(d+.45,2)]
 def song(a):
     n,src,t=a
     if '-x' in n:return long(n,src)
@@ -35,12 +38,15 @@ for s in NM:
     for i,f in enumerate(sorted(glob.glob(f'{here}/songs/{s}/*.*'))):
         a,_,t=os.path.splitext(os.path.basename(f))[0].partition(' - ');SG.append((f'{s}-x{i+1}',f,{'a':a if t else '','t':t or a}))
 BED={'ron':('torq-2',22),'lube':('low-3',14),'tow':('low-1',0),'dash':('nite-3',14),'law':('low-2',0),'tint':('low-3',30),'ins':('low-2',30),'wash':('nite-2',2),'gym':('torq-1',30),'dine':('low-1',46),'part':('torq-2',8),'psa':('nite-1',0),'body':('torq-3',10),'batt':('nite-2',30),'yard':('torq-1',6),'cof':('low-1',20),'tire':('torq-2',40),'mov':('low-3',2),'stor':('low-2',12),'driv':('low-3',44)}
-W=[(f'{s}-{t}{i}',None) for s,q in DJ.items() for t in('id','dj') for i in range(len(q[t]))]+[(f'{s}-{t}-{n}',None) for s,q in DJ.items() for t in('wx','tm') for n in q[t]]+[('ad-'+n,BED[n]) for n in ADS]+[(f'talk-t{i}',None) for i in range(len(TALK))]+[(f'talk-id{i}',None) for i in range(len(TALKID))]+[(f'{s}-call{i}',None) for s,q in CALL.items() for i in range(len(q))]
-with ThreadPoolExecutor(4) as p:D=dict([*p.map(lambda a:say(*a),W),*p.map(song,SG)])
+W=[(f'{s}-{t}{i}',None) for s,q in DJ.items() for t in('id','dj') for i in range(len(q[t]))]+[(f'{s}-{t}-{n}',None) for s,q in DJ.items() for t in('wx','tm') for n in q[t]]+[('ad-'+n,BED.get(n) or list(BED.values())[i*5%12]) for i,n in enumerate(ADS)]+[(f'news-{i}',None) for i in range(len(NEWS))]+[(f'gary-t{i}',None) for i in range(len(GARY))]+[(f'gary-id{i}',None) for i in range(len(GARYID))]+[(f'talk-t{i}',None) for i in range(len(TALK))]+[(f'talk-id{i}',None) for i in range(len(TALKID))]+[(f'{s}-call{i}',None) for s,q in CALL.items() for i in range(len(q))]
+with ThreadPoolExecutor(4) as p:D=dict([*p.map(lambda a:say(*a),W),*p.map(song,SG),*p.map(board,enumerate([('low-1',10),('nite-2',10),('low-3',20)]))])
+BD=[];
+def loc():
+    i=len(BD);BD.append(1);n=f'loc-{i%3}';return{'k':'loc','f':n,'d':max(D[n][0],D[ALT[i%len(ALT)]]),'s':D[n][1],'x':ALT[i%len(ALT)]}
 one=lambda f,k,**x:{'k':k,'f':f,'d':D[f],**x}
 def full(n,t):return [{'k':'song','f':f,'d':d,**t,**({'c':1} if i else {})} for i,(f,d) in enumerate(D[n])] if isinstance(D[n],list) else [one(n,'song',**t)]
 def pick(s,k,g):v={n:f'{s}-{k}-{n}' for n in g};return{'k':k,'v':v,'d':max(D[f] for f in v.values())}
-AD=list(ADS);ai=0;ST=[]
+AD=list(ADS);ALT=sorted((n for n in(f'ad-{a}' for a in AD) if D[n]<20),key=lambda n:-D[n])[:8];ai=0;ST=[]
 def ad():
     global ai;ai+=1;return one('ad-'+AD[(ai-1)%len(AD)],'ad')
 for s,fm,n,g,c in(('rock','106.5','Redline Rock Radio','Hard rock','#ff2e2e'),('nite','94.1','Nite Run','Jungle, drum and bass','#39c0d8'),('low','101.7','The Lowdown','Slow and low','#c6359c'),('torq','97.9','The Torque','Garage rock','#e8842e')):
@@ -49,14 +55,20 @@ for s,fm,n,g,c in(('rock','106.5','Redline Rock Radio','Hard rock','#ff2e2e'),('
         for j,a in enumerate(sg):
             i=r*len(sg)+j;L+=full(a[0],a[2]);m=i%4
             if m==0:L+=[one(f'{s}-dj{dj%len(q["dj"])}','dj'),ad()];dj+=1
-            elif m==1:L+=[one(f'{s}-call{i//4%len(CALL[s])}','dj'),pick(s,'wx',q['wx'])]
+            elif m==1:L+=[one(f'{s}-call{i//4%len(CALL[s])}','dj'),one(f'news-{(i//4+len(ST)*2)%len(NEWS)}','news'),pick(s,'wx',q['wx'])]
             elif m==2:L+=[ad(),one(f'{s}-dj{dj%len(q["dj"])}','dj')];dj+=1
-            else:L+=[pick(s,'tm',q['tm']),one(f'{s}-id{i%len(q["id"])}','id')]
+            else:L+=[pick(s,'tm',q['tm']),loc(),one(f'{s}-id{i%len(q["id"])}','id')]
     ST.append({'id':s,'fm':fm,'n':n,'g':g,'c':c,'l':L})
 L=[]
 for i in range(len(TALK)):
     if i%2==0:L.append(one(f'talk-id{i//2%len(TALKID)}','id'))
-    L+=[one(f'talk-t{i}','talk'),ad()]
+    L+=[one(f'talk-t{i}','talk'),loc() if i%3==1 else ad()]
 ST.append({'id':'talk','fm':'1610','am':1,'n':'Under the Hood','g':'Car talk and advice','c':'#e0b83f','l':L})
+L=[]
+for i in range(len(GARY)):
+    if i%3==0:L.append(one(f'gary-id{i//3%len(GARYID)}','id'))
+    L+=[one(f'gary-t{i}','talk'),ad()]
+    if i%2:L+=[one(f'news-{i//2}','news')]
+ST.append({'id':'gary','fm':'880','am':1,'n':'Gary Unfiltered','g':'Angry talk','c':'#b23fe0','l':L})
 json.dump({'v':1,'st':ST},open(out+'/stations.json','w'),separators=(',',':'))
 for s in ST:print(s['id'],len(s['l']),'parts',round(sum(x['d'] for x in s['l'])/60,1),'min')
