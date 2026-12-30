@@ -199,7 +199,7 @@ setTimeout(function(){if(!done){var s=document.getElementById('fronts');if(s)s.i
 
 <script>
 /* CARPG — Redline Digital. Engine file. Car table lives in cf-cars.js. */
-const CF_VERSION='3.60.3';
+const CF_VERSION='3.60.4';
 const MIN=60000, HOUR=3600000, DAY=86400000, MI=1609.34;
 const REAL_Y=new Date().getFullYear();
 const START_CASH=6500, GAS_PRICE=3.30, TAX=0.06, TITLE_FEE=15;
@@ -2294,9 +2294,9 @@ let gridLayer,map,layer,tripLayer,copLayer,meMarker,vehMarker,pickMarker,streetT
 function toast(m){if(LIFE&&LIFE.catching())return;const box=$('toast'),d=document.createElement('div');d.textContent=m;box.appendChild(d);while(box.children&&box.children.length>2)box.children[0].remove();setTimeout(()=>d.remove(),Math.min(9000,Math.max(4200,1500+String(m).length*48)))}
 function modal(html){$('mbox').innerHTML=html;$('modal').style.display='flex'}
 const icon=(html)=>L.divIcon({html,className:'',iconSize:[0,0]});
-function initMap(){map=L.map('map',{zoomControl:false,attributionControl:false,renderer:L.svg({padding:.6})}).setView([39.5,-98.35],4);/* who made the map: at the top, where no card covers it */L.control.attribution({position:'topleft',prefix:false}).addTo(map);
-  streetTiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:21,maxNativeZoom:19,updateWhenIdle:false,updateInterval:250,attribution:'&copy; OpenStreetMap contributors'});
-  satTiles=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:19,updateWhenIdle:false,updateInterval:250,attribution:'Imagery &copy; Esri'});for(const l of[streetTiles,satTiles])l.on('tileloadstart',e=>{/* one dot over the next square, so no thin gaps flash between them on an enlarged page */e.tile.style.width=e.tile.style.height='257px'});
+function initMap(){map=L.map('map',{zoomControl:false,attributionControl:false,renderer:L.svg({padding:matchMedia('(pointer:coarse)').matches?.25:.6})}).setView([39.5,-98.35],4);/* who made the map: at the top, where no card covers it */L.control.attribution({position:'topleft',prefix:false}).addTo(map);
+  streetTiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:21,maxNativeZoom:19,updateWhenIdle:false,updateInterval:250,updateWhenZooming:!matchMedia('(pointer:coarse)').matches,attribution:'&copy; OpenStreetMap contributors'});
+  satTiles=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:19,updateWhenIdle:false,updateInterval:250,updateWhenZooming:!matchMedia('(pointer:coarse)').matches,attribution:'Imagery &copy; Esri'});for(const l of[streetTiles,satTiles])l.on('tileloadstart',e=>{/* one dot over the next square, so no thin gaps flash between them on an enlarged page */e.tile.style.width=e.tile.style.height='257px'});
   if(SCENE)try{SCENE.start(map,{pois:()=>S&&S.pois?S.pois.list:null,cars:parkedCars,drives:ownDrives,made:ownMade,placed:()=>setTimeout(()=>{if(S&&S.garage&&!S.trip)drawMap()},0)})}catch(e){}
   setTiles();map.on('dragstart',()=>{if(ui.follow){ui.follow=false;drawBtns()}});
   gridLayer=L.layerGroup().addTo(map);layer=L.layerGroup().addTo(map);tripLayer=L.layerGroup().addTo(map);copLayer=L.layerGroup().addTo(map);map.on('moveend zoomend',drawGrid);
