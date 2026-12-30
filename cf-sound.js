@@ -1,5 +1,7 @@
 /* CARPG — Redline Digital. Every sound is made on the spot with Web Audio. There are no sound files. */
 (function(){
+/* Safari keeps every change of a volume or a tone ever asked for and walks through all of them for each new one. An engine asks 30 times a second, so a long drive got slower and slower. The old ones are done: throw them out now and then, the sound stays where it is */
+try{const A=window.AudioParam&&AudioParam.prototype,f=A&&A.setTargetAtTime;if(f)A.setTargetAtTime=function(v,t,c){if((this._n=(this._n||0)+1)>40){this._n=1;this.cancelScheduledValues(0)}return f.call(this,v,t,c)}}catch(e){}
 let ac=null,dead=false,out=null,on=localStorage.getItem('cf_snd')!=='0',eng=null,rainG=null,noiseB=null;
 /* A phone takes the sound away when it locks, a call comes in or you switch apps. Waking it only works from inside a touch.
    If it will not wake, throw it out, and the next touch builds a new one. */
