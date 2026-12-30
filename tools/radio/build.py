@@ -70,6 +70,14 @@ for i in range(len(GARY)):
     L+=[one(f'gary-t{i}','talk'),ad()]
     if i%2:L+=[one(f'news-{i//2}','news')]
 ST.append({'id':'gary','fm':'880','am':1,'n':'Gary Unfiltered','g':'Angry talk','c':'#b23fe0','l':L})
+# the host says the name of the town you are near: cities.py, one file for each town. A fixed length, so the stations stay in step everywhere
+def town(l):
+    o=[]
+    for x in l:
+        if x['k'] in('id','wx','tm'):o.append({'k':'city','d':3.1})
+        if x['k']!='city':o.append(x)
+    return o
+for s in ST:s['l']=town(s['l'])
 import hashlib
 hs=hashlib.md5()
 for q in sorted(os.listdir(out)):
