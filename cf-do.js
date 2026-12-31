@@ -5,7 +5,7 @@
    S.tw = {hp: [made, tried, best row], pr: practice 0 to 100, fs: fishing practice, big: {fish: pounds}, fc: caught, lic: license good until, seen: {name: 1}, rs: [day, mood got by resting]} */
 (function(){
 const Q=Math.PI/180,cl=(x,a,b)=>Math.max(a,Math.min(b,x)),dA=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a)),SC=()=>window.CFSCENE,X=()=>window.CF3D&&CF3D.port,W=()=>window.CFOWN,TW=()=>window.CFTOWN,rnd=(a,b)=>a+Math.random()*(b-a),snd=k=>window.CFS&&CFS.play&&CFS.play(k),now=()=>performance.now();
-const st=()=>S.tw||(S.tw={hp:[0,0,0],pr:0,fs:0,big:{},fc:0,lic:0,seen:{},rs:[0,0]}),me=()=>S.me&&S.me.on?S.me:null,mood=n=>{const m=me();if(m)m.mood=cl(m.mood+n,0,100)},has=k=>window.CFFREE&&CFFREE.on()||!!(W()&&W().O().box[k]),cost=n=>typeof INF==='function'?(n<20?Math.max(1,Math.round(n*INF()*4)/4):dol(n)):n,$$=n=>n%1?'$'+n.toFixed(2):fmt(n);
+const st=()=>S.tw||(S.tw={hp:[0,0,0],pr:0,fs:0,big:{},fc:0,lic:0,seen:{},rs:[0,0]}),me=()=>S.me&&S.me.on?S.me:null,mood=n=>{const m=me();if(m)m.mood=cl(m.mood+n,0,100)},has=k=>window.CFFREE&&CFFREE.on()||!!(W()&&W().O().box[k]),cost=n=>typeof INF==='function'?(n<20?Math.max(1,Math.round(n*INF()*4)/4):dol(n)):n,$$=n=>window.CFFREE&&CFFREE.on()?'free':n%1?'$'+n.toFixed(2):fmt(n);
 /* ---------- where you stand, in the meters of the map square ---------- */
 function loc(x,z){const O=X().O(),X0=O.x+x/O.M,Y0=O.y+z/O.M,q=SC().get(Math.floor(X0),Math.floor(Y0)),d=q&&q.d;if(!d)return null;const s=O.M/d.M,ox=(d.x-O.x)*O.M,oz=(d.y-O.y)*O.M;return{d,s,ox,oz,a:(x-ox)/s,b:(z-oz)/s,w:(a,b)=>[ox+a*s,oz+b*s]}}
 /* water, but not a swimming pool. A creek is only a line on the map: you can wade through it */

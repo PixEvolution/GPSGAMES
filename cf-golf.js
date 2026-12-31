@@ -45,7 +45,7 @@ let NR={t:-1e9,k:null};function here(p){const T=now();if(T-NR.t<1500)return NR;N
 /* ---------- a round ---------- */
 /* R: {c course, disc, h hole now, i how many done, s strokes, b ball [lat,lng], lie, m go|aim|fly|in, card, left holes, cl club, aim, cart} */
 let R=null,GO={},held=0,box=null,els={},g3=null;
-const btn=(t,c,g)=>'<button class="b'+(g?' g':'')+'" onclick="G.hd(\'golf\',\''+c+'\')">'+t+'</button>',dim=t=>'<span class="sy" style="background:rgba(17,20,24,.82);color:#fff;padding:9px 12px;display:inline-block;margin:2px 0">'+t+'</span>',$$=n=>n%1?'$'+n.toFixed(2):fmt(n),ON=()=>window.CFON,tell=a=>{const n=ON();if(n&&n.tell&&n.peek().st==='on')n.tell({t:'act',a})};
+const btn=(t,c,g)=>'<button class="b'+(g?' g':'')+'" onclick="G.hd(\'golf\',\''+c+'\')">'+t+'</button>',dim=t=>'<span class="sy" style="background:rgba(17,20,24,.82);color:#fff;padding:9px 12px;display:inline-block;margin:2px 0">'+t+'</span>',$$=n=>window.CFFREE&&CFFREE.on()?'free':n%1?'$'+n.toFixed(2):fmt(n),ON=()=>window.CFON,tell=a=>{const n=ON();if(n&&n.tell&&n.peek().st==='on')n.tell({t:'act',a})};
 const FEE=()=>D().cost(32),CART=()=>D().cost(12),SET=()=>D().cost(10),discs=()=>!!st().dd||D().has('discs');
 function offer(p){if(R)return R.m==='go'&&R.far>9?R.ride?btn('Stop here','ride',1):btn(R.disc||!R.cart?'Walk to the '+(R.i0?'next tee':R.disc?'disc':'ball'):'Drive the cart to the '+(R.i0?'next tee':'ball'),'ride')+more():R.m==='go'?more():'';
   const n=here(p);if(!n.k)return'';const c=n.c,nm=(c&&c.name)||(n.o&&n.o.n)||'';if(!c)return dim((n.k==='disc'?'🥏 ':'⛳ ')+'Looking at the course map…');if(!c.holes.length)return'';const h=new Date(NOW()).getHours(),t=n.k==='disc';if(!t&&(h<6||h>=21))return dim('⛳ '+esc(nm||'The course')+' opens at 6 in the morning.');

@@ -57,6 +57,9 @@ type Hub struct {
 	dir    string
 	plans  map[string]*Plan
 	ghosts map[string]*Ghost // the characters of people who are away
+
+	room *Room // a freeroam server, see room.go. The online world has none
+	left time.Time
 }
 
 func newHub(a *App) *Hub {
@@ -86,7 +89,11 @@ func (h *Hub) start() {
 	}()
 }
 
-func (h *Hub) stop() {
+func (h *Hub) stop() { h.stopWhy("The server was switched off.") }
+
+func (h *Hub) lastOut() time.Time { h.mu.Lock(); defer h.mu.Unlock(); return h.left }
+
+func (h *Hub) stopWhy(why string) {
 	h.mu.Lock()
 	if h.quit != nil {
 		close(h.quit)
@@ -98,7 +105,7 @@ func (h *Hub) stop() {
 	}
 	h.mu.Unlock()
 	for _, c := range l {
-		c.end("The server was switched off.")
+		c.end(why)
 	}
 	for i := 0; i < 20 && h.count() > 0; i++ {
 		time.Sleep(50 * time.Millisecond)
@@ -245,7 +252,11 @@ func (h *Hub) serve(ctx context.Context, ws *websocket.Conn, acc *Account, v int
 			n++
 		}
 	}
-	if h.quit == nil || n >= conf.Max {
+	max, name := conf.Max, conf.Name
+	if h.room != nil {
+		max, name = h.room.max, h.room.name
+	}
+	if h.quit == nil || n >= max {
 		h.mu.Unlock()
 		ws.Close(4009, "The server is full.")
 		return
@@ -266,13 +277,18 @@ func (h *Hub) serve(ctx context.Context, ws *websocket.Conn, acc *Account, v int
 			l = append(l, o.card())
 		}
 	}
-	b, _ := json.Marshal(map[string]any{"t": "wel", "id": c.n, "sid": conf.SID, "name": conf.Name, "you": acc.Name, "all": l})
+	b, _ := json.Marshal(map[string]any{"t": "wel", "id": c.n, "sid": conf.SID, "name": name, "you": acc.Name, "all": l})
 	c.send(b)
 	h.c[c.n] = c
 	in, _ := json.Marshal(c.card())
 	h.all(in, c)
+	where := ""
+	if h.room != nil {
+		where = " in freeroam on " + name
+		h.hostNow()
+	}
 	h.mu.Unlock()
-	h.a.say("%s is online", acc.Name)
+	h.a.say("%s is online%s", acc.Name, where)
 
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
@@ -322,8 +338,15 @@ func (h *Hub) serve(ctx context.Context, ws *websocket.Conn, acc *Account, v int
 		b, _ = json.Marshal(g.card())
 		h.all2(b)
 	}
+	h.left = time.Now()
+	if h.room != nil {
+		h.hostNow()
+		if len(h.c) == 0 {
+			go h.a.rooms.later(h.room)
+		}
+	}
 	h.mu.Unlock()
-	h.a.say("%s left", acc.Name)
+	h.a.say("%s left%s", acc.Name, where)
 }
 
 func (h *Hub) read(c *Client, b []byte) {
@@ -335,6 +358,8 @@ func (h *Hub) read(c *Client, b []byte) {
 		S  int
 		Ok bool
 		A  json.RawMessage
+
+		Set json.RawMessage
 	}
 	if json.Unmarshal(b, &m) != nil {
 		return
@@ -381,6 +406,10 @@ func (h *Hub) read(c *Client, b []byte) {
 		q, _ := json.Marshal(map[string]any{"t": "me", "id": c.n, "me": c.me})
 		h.all(q, c)
 		h.mu.Unlock()
+	case "set", "kick":
+		if h.room != nil {
+			h.roomMsg(c, m.T, m.Set, m.To)
+		}
 	case "ask", "let", "mv", "hop", "act":
 		h.ride(c, &rideMsg{T: m.T, To: m.To, S: m.S, Ok: m.Ok, A: m.A})
 	}

@@ -115,7 +115,7 @@ func (a *App) gameHandler() http.Handler {
 	}
 	m.HandleFunc("GET /hello", func(w http.ResponseWriter, r *http.Request) {
 		c := a.config()
-		send(w, 200, map[string]any{"game": "CARPG", "v": 2, "sid": c.SID, "name": c.Name, "on": a.hub.count(), "max": c.Max})
+		send(w, 200, map[string]any{"game": "CARPG", "v": 2, "sid": c.SID, "name": c.Name, "on": a.hub.count(), "max": c.Max, "rooms": 1})
 	})
 	// the same person on another device, or for the first time: they only need their Redline Studio account
 	m.HandleFunc("POST /account", func(w http.ResponseWriter, r *http.Request) {
@@ -461,6 +461,37 @@ func (a *App) gameHandler() http.Handler {
 		a.say("%s started a new life", c.Name)
 		send(w, 200, a.world.state(c.ID))
 	})
+	// freeroam servers, see room.go
+	m.HandleFunc("GET /rooms", func(w http.ResponseWriter, r *http.Request) {
+		if c := who(w, r); c != nil {
+			send(w, 200, map[string]any{"rooms": a.rooms.list(c.ID)})
+		}
+	})
+	m.HandleFunc("POST /room", func(w http.ResponseWriter, r *http.Request) {
+		c := who(w, r)
+		if c == nil {
+			return
+		}
+		var q struct {
+			Name, Pw string
+			Max      int
+			Set      RoomSet
+		}
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&q) != nil {
+			no(w, 400, "bad request")
+			return
+		}
+		if !lim.ok("open"+c.ID, 6, .02) {
+			no(w, 429, "Too fast. Wait a moment.")
+			return
+		}
+		o, err := a.rooms.open(c, q.Name, q.Pw, q.Max, q.Set)
+		if err != nil {
+			no(w, 422, err.Error())
+			return
+		}
+		send(w, 200, map[string]any{"id": o.id})
+	})
 	m.HandleFunc("GET /ws", func(w http.ResponseWriter, r *http.Request) {
 		// the page was checked above. Compression would only cost time on messages this small
 		s, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true, CompressionMode: websocket.CompressionDisabled})
@@ -473,8 +504,9 @@ func (a *App) gameHandler() http.Handler {
 		_, b, err := s.Read(ctx)
 		stop()
 		var h struct {
-			T, Code string
-			V       int
+			T, Code  string
+			V        int
+			Room, Pw string
 		}
 		if err != nil || json.Unmarshal(b, &h) != nil || h.T != "hi" {
 			s.Close(4000, "bad hello")
@@ -492,6 +524,23 @@ func (a *App) gameHandler() http.Handler {
 		}
 		if c.Block {
 			s.Close(4003, "The host blocked you on this server.")
+			return
+		}
+		if h.Room != "" {
+			if !lim.ok("room"+c.ID, 12, .1) {
+				s.Close(4008, "Too many tries. Wait a moment.")
+				return
+			}
+			q, err := a.rooms.enter(h.Room, h.Pw, c)
+			if err == errPw {
+				s.Close(4012, err.Error())
+				return
+			}
+			if err != nil {
+				s.Close(4011, err.Error())
+				return
+			}
+			q.hub.serve(r.Context(), s, c, h.V)
 			return
 		}
 		a.hub.serve(r.Context(), s, c, h.V)

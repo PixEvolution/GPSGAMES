@@ -20,7 +20,7 @@ import (
 	"time"
 )
 
-const version = "1.5.0"
+const version = "1.6.0"
 
 //go:embed ui.html
 var uiPage string
@@ -50,6 +50,7 @@ type App struct {
 	cfg      Config
 	store    *Store
 	hub      *Hub
+	rooms    *Rooms
 	world    *World
 	market   *Market
 	red      *Redline
@@ -169,6 +170,7 @@ func newApp(dir string) (*App, error) {
 	}
 	a.red, a.own = newRedline(), newOwner(a)
 	a.hub = newHub(a)
+	a.rooms = newRooms(a)
 	a.tun = newTunnel(a)
 	return a, nil
 }
@@ -215,12 +217,25 @@ func (a *App) turnOff() {
 	a.mu.Unlock()
 	a.own.write("")
 	a.hub.stop()
+	a.rooms.stop()
 	a.tun.stop()
 	srv.Close()
 	a.market.stop()
 	a.world.stop()
 	stayAwake(false)
 	a.say("Server is off")
+}
+
+// everybody who is on: in the online world, and on the freeroam servers
+func (a *App) players() []map[string]any {
+	o := a.hub.list()
+	for _, r := range a.rooms.all() {
+		for _, p := range r.hub.list() {
+			p["doing"] = p["doing"].(string) + ", freeroam on " + r.name
+			o = append(o, p)
+		}
+	}
+	return o
 }
 
 func (a *App) state() map[string]any {
@@ -235,7 +250,7 @@ func (a *App) state() map[string]any {
 		up = int(time.Since(since).Seconds())
 	}
 	return map[string]any{"on": on, "up": up, "name": c.Name, "max": c.Max, "tun": st, "msg": msg, "host": host, "game": a.gameURL, "owner": owner, "ownMsg": ownMsg,
-		"players": a.hub.list(), "accounts": a.store.accounts(), "log": log, "dir": a.dir, "fixed": c.Host, "key": c.Key != "", "auto": autoOn(), "canAuto": canAuto, "ver": version}
+		"players": a.players(), "accounts": a.store.accounts(), "log": log, "dir": a.dir, "fixed": c.Host, "key": c.Key != "", "auto": autoOn(), "canAuto": canAuto, "ver": version}
 }
 
 // the window. Only this computer can open it, and only the page itself can press its buttons
@@ -316,10 +331,12 @@ func (a *App) uiHandler() http.Handler {
 			err = a.own.logout()
 		case "kick":
 			a.hub.kick(q.ID, "The host took you off the server.")
+			a.rooms.kick(q.ID, "The host took you off the server.")
 		case "block", "unblock":
 			b := r.PathValue("do") == "block"
 			if err = a.store.block(q.ID, b); err == nil && b {
 				a.hub.kick(q.ID, "The host blocked you on this server.")
+				a.rooms.kick(q.ID, "The host blocked you on this server.")
 			}
 		case "auto":
 			err = setAuto(q.V == "1")
