@@ -12,9 +12,15 @@ function chassis(s,dk,q0){const c=String(s.cls||'')+' '+String(s.model||''),tr=/
   return{fw,h,soft,fr:9.6/Math.sqrt(soft),dm:.5-.13*old-(tr?.05:0),ky:tr||van?1.2:ev?1:suv?1.12:1.04,abs:ev||s.y>=(tr?1996:1999)||s.y>=1992&&/luxury|large|midsize/i.test(c),fk:dk==='F'?.955:dk==='A'?.97:.985,rk:1.035+(tr?-.02:0)}}
 /* the body on its springs: it follows the push late, goes a little too far, and settles */
 const spring=(p,v,to,w,d,h)=>{v+=((to-p)*w*w-2*d*w*v)*h;return[p+v*h,v]};
+/* a drift. Pull the handbrake in a turn (or give a strong rear-wheel-drive car a lot of gas) and stay on the gas: the car keeps its angle, and your hands choose how much.
+   Steer into the turn for more angle, the other way for less, far the other way and it swings over to the other side. Off the gas it straightens out.
+   A front-wheel-drive car has no push at the back, so there it only lasts a moment. me.df = how much it drifts, me.dd = which way it turns (1 right) */
+function drift(me,o,dt){const b=me.beta||0,e=Math.abs(b),sp=Math.hypot(me.v,me.vy||0),F=o.dk==='F',raw=o.raw||0;if(o.hb)me.dh=.9;else me.dh=Math.max(0,(me.dh||0)-dt);me.dg=o.gas>.2?.3:Math.max(0,(me.dg||0)-dt);
+  const run=me.df>0;if(!run){me.dt=0;if(sp<6||me.v<2||o.hb||o.off&&sp<8)return me.df=0;/* it begins where the slide already is */if(!(e>.13&&me.dg>0&&(me.dh>0||!F&&o.use>.95&&o.gas>.6&&e>.2&&raw*-b>0)))return me.df=0;me.dd=b<0?1:-1;me.df=.01}
+  if(e>.06)me.dd=b<0?1:-1;me.dt+=dt;const hold=me.dg>0&&sp>4.5&&me.v>1&&(e>.07||Math.abs(raw)>.3)&&!o.lock&&!(F&&me.dt>1.5);me.df=cl(me.df+(o.hb?0:hold?6:-5)*dt,0,1);return me.df}
 /* one small step for the whole car. me.v = forward, me.vy = sideways to the right, me.w = how fast it turns (rad/s) */
 function turn(me,o){let v=me.v,vy=me.vy||0,w=me.w||0,r=me.r,x=0,z=0;const C=o.ch||{fw:.55,h:.55,soft:1,fr:9.6,dm:.45,ky:1.04,abs:1,fk:.97,rk:1.03},a=o.wb*(1-C.fw),b=o.wb*C.fw,K=a*b*C.ky,n=Math.max(1,Math.ceil(o.dt/.004)),h=o.dt/n,st=o.st,A=o.A;
-  const use=cl(o.use,0,1.6),dF=o.dk==='F',dR=o.dk==='R'||!o.dk,go=o.gas>.05,hl=C.h/o.wb;let lt=me.lt||0,lv=me.lv||0,ro=me.rl||0,rv=me.rv||0,sf=me.saf||0,sr=me.sar||0,af=0,ar=0,lat=0;
+  const D=drift(me,o,o.dt),into=(o.raw||0)*(me.dd||1);const use=cl(o.use,0,1.6),dF=o.dk==='F',dR=o.dk==='R'||!o.dk,go=o.gas>.05,hl=C.h/o.wb;let lt=me.lt||0,lv=me.lv||0,ro=me.rl||0,rv=me.rv||0,sf=me.saf||0,sr=me.sar||0,af=0,ar=0,lat=0;
   /* brakes: they take most from the front. Locked wheels only slide, and cannot steer */const lk=!!o.lock,bk=1-.42*o.brk*o.brk;
   let fk=C.fk*bk,rk=C.rk*(1-.3*o.brk*o.brk);if(go&&!o.hb){if(dF)fk*=use>1.02?.55:Math.sqrt(1-.5*Math.min(1,use*use));else if(dR)rk*=Math.abs(me.ar||0)>.2&&use>.5?Math.min(1,.7+.8*Math.max(0,Math.abs(me.beta||0)-.4)):use>1.02?Math.max(.42,.62-.18*(use-1)):Math.sqrt(1-.6*use*use);else{const q=Math.sqrt(1-.22*Math.min(1,use*use));fk*=q;rk*=q}}
   const lost=1-.07*Math.min(1.2,Math.abs(ro))*C.soft-(o.jolt||0);
@@ -26,8 +32,8 @@ function turn(me,o){let v=me.v,vy=me.vy||0,w=me.w||0,r=me.r,x=0,z=0;const C=o.ch
     if((o.hb||lk)&&sp>.2){const q=Math.max(.4,Math.hypot(v,vr)),m=A*fr*(lk&&!o.hb?.74:.8);Fr=-m*vr/q;if(!lk)Fx-=m*v/q}else Fr=A*fr*rk*lost*curve(sr);
     lat=(Ff*Math.cos(st)+Fr);[ro,rv]=spring(ro,rv,cl(lat/G,-1.3,1.3)*k,C.fr*.86,C.dm,h);
     const v1=v+(vy*w+Fx)*h;v=(v>0)!==(v1>0)&&Math.abs(v)<.6?0:v1;vy+=(lat-v*w)*h*k;w+=(Ff*Math.cos(st)*a-Fr*b)/K*h*k;
-    /* a car does not like to spin faster and faster: the tires scrub it off */const e=Math.abs(Math.atan2(vy,Math.abs(v)+.01));const free=!o.hb&&!lk&&v>1;/* on the grip side of a slide the body settles quickly, so the car goes where you point it */w*=Math.exp(-h*(.45+(free?cl(sp/9,0,2.6)*cl(1-e/.22,0,1):0)+(e>.62?(e-.62)*6:0)));w=cl(w,-2.9,2.9);
-    /* town speed: a street corner answers your hands at once */if(free&&sp<13&&e<.3){const as=cl(1.3-sp/10,0,1)*cl(1-e/.3,0,1),mxw=A*.93*C.fk/Math.max(1,sp),w0=cl(v*Math.tan(st)/o.wb,-mxw,mxw);w+=(w0-w)*(1-Math.exp(-h/.13))*as}
+    /* a car does not like to spin faster and faster: the tires scrub it off */const e=Math.abs(Math.atan2(vy,Math.abs(v)+.01));const free=!o.hb&&!lk&&v>1;/* on the grip side of a slide the body settles quickly, so the car goes where you point it */w*=Math.exp(-h*(.45+(free&&!D?cl(sp/9,0,2.6)*cl(1-e/.22,0,1):0)+(e>.62?(e-.62)*6:0)));w=cl(w,-2.9,2.9);/* the drift: turn as fast as the way bends, and a bit more or less until the angle is the one you ask for */if(D&&!o.hb){const d=me.dd,g=o.dk==='F'?.7:1,bt=(into>0?.42+.32*into:.42*(1+into*1.9))*g,er=bt+Math.atan2(vy,Math.max(1,v))*d,wt=cl(lat/Math.max(4,sp)+d*cl(er*3.4,-1.5,1.5),-2.4,2.4);w+=(wt-w)*(1-Math.exp(-h/.11))*D;/* the back wheels keep pushing it around, so it does not lose all its speed */v+=Math.abs(Fr*Math.sin(Math.atan2(vy,Math.max(1,v))))*.62*cl(o.gas*1.2,0,1)*(o.dk==='F'?.3:1)*D*h}
+    /* town speed: a street corner answers your hands at once */if(free&&!D&&sp<13&&e<.3){const as=cl(1.3-sp/10,0,1)*cl(1-e/.3,0,1),mxw=A*.93*C.fk/Math.max(1,sp),w0=cl(v*Math.tan(st)/o.wb,-mxw,mxw);w+=(w0-w)*(1-Math.exp(-h/.13))*as}
     /* walking pace: the wheels simply roll where they point */if(k<1){const w0=v*Math.tan(st)/o.wb,q=(1-Math.exp(-h/.035))*(1-k);w+=(w0-w)*q;vy+=(w0*b-vy)*q}
     const rm=r+w*h/2;x+=(Math.sin(rm)*v+Math.cos(rm)*vy)*h;z+=(-Math.cos(rm)*v+Math.sin(rm)*vy)*h;r+=w*h}
   me.v=v;me.vy=vy;me.w=w;me.lt=lt;me.lv=lv;me.rl=ro;me.rv=rv;me.saf=sf;me.sar=sr;me.lat=lat;/* what you see: nose and lean, in radians */me.pi=lt*.043*C.soft;me.ro=ro*.058*C.soft;
@@ -36,6 +42,7 @@ function turn(me,o){let v=me.v,vy=me.vy||0,w=me.w||0,r=me.r,x=0,z=0;const C=o.ch
   return{x,z,r:r-me.r}}
 /* how far the wheels turn for your hands. Small moves are fine at speed, and full lock asks for a bit more than the tires hold */
 function aim(raw,me,o){const sp=Math.hypot(me.v,me.vy||0),kin=Math.atan(o.wb*o.A/(sp*sp+.01)),fr=me.free||0,same=raw*fr>0;let m=Math.min(.6,kin*.97+.03+.075*cl(sp/12,0,1));const c=Math.min(.6,kin*.9+.014),sl=cl((Math.abs(me.ar||0)-.09)/.14,0,1)*(me.v>3?1:0);
+  /* in a drift the front wheels look where the car goes, and your hands add to that */if(me.df>0){const D=me.df,s0=fr+raw*.24;if(!o.wheel)return{st:cl(s0*D+(raw*c+fr*.3)*(1-D),-.66,.66),mx:Math.max(.02,m)}}
   /* a real steering wheel: the same hand always gives the same turn, and in a slide you get all the lock you need to catch it yourself. The car only helps a little */
   if(o.wheel){if(same)m+=Math.max(0,Math.min(.6,Math.abs(fr)*1.25+.08)-m)*sl;const k=sl*(.18+.2*o.skill);return{st:cl(raw*m*(1-k*.5)+fr*k,-.66,.66),mx:Math.max(.02,m)}}
   const q=raw*c+raw*Math.abs(raw)*Math.max(0,m-c);
