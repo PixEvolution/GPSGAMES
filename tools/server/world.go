@@ -40,13 +40,15 @@ type Deed struct {
 }
 
 type Line struct {
-	N    int       `json:"n"`
-	T    time.Time `json:"t"`
-	K    string    `json:"k"` // got, sold, home, rent, out, info
-	A    int64     `json:"a,omitempty"`
-	W    string    `json:"w"`
-	Cell string    `json:"cell,omitempty"`
-	D    *Deed     `json:"d,omitempty"`
+	N    int             `json:"n"`
+	T    time.Time       `json:"t"`
+	K    string          `json:"k"` // got, sold, home, rent, out, info, car, carsold
+	A    int64           `json:"a,omitempty"`
+	W    string          `json:"w"`
+	Cell string          `json:"cell,omitempty"`
+	D    *Deed           `json:"d,omitempty"`
+	X    json.RawMessage `json:"x,omitempty"`   // a car
+	Car  int64           `json:"car,omitempty"` // which car of the seller
 }
 
 type Life struct {

@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-const version = "1.2.0"
+const version = "1.3.0"
 
 //go:embed ui.html
 var uiPage string
@@ -50,6 +50,7 @@ type App struct {
 	store    *Store
 	hub      *Hub
 	world    *World
+	market   *Market
 	red      *Redline
 	own      *Owner
 	ownStop  chan struct{}
@@ -162,6 +163,9 @@ func newApp(dir string) (*App, error) {
 	if a.world, err = openWorld(a, dir); err != nil {
 		return nil, err
 	}
+	if a.market, err = openMarket(a, dir); err != nil {
+		return nil, err
+	}
 	a.red, a.own = newRedline(), newOwner(a)
 	a.hub = newHub(a)
 	a.tun = newTunnel(a)
@@ -189,6 +193,7 @@ func (a *App) turnOn() error {
 	go srv.Serve(l)
 	a.hub.start()
 	a.world.start()
+	a.market.start()
 	a.tun.start()
 	go a.own.run(stop)
 	stayAwake(true)
@@ -211,6 +216,7 @@ func (a *App) turnOff() {
 	a.hub.stop()
 	a.tun.stop()
 	srv.Close()
+	a.market.stop()
 	a.world.stop()
 	stayAwake(false)
 	a.say("Server is off")

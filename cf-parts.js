@@ -33,7 +33,8 @@ function left(c,s){const k=base(s),v=P[k][4];if(v&&c.sv&&c.sv[v])return lim(1-SV
 const failing=(c,f)=>{const k=byF[f];return k?slots(c).filter(s=>base(s)===k&&left(c,s)<=0):[]},count=(c,f)=>Math.max(1,P[byF[f]]&&P[byF[f]][5]?failing(c,f).length:1);
 const own=c=>!!c&&!!c.pl&&!!c.fl&&!(c.spec&&c.spec.trl);
 /* a car you just got: every part gets a past that fits the miles and what is already wrong */
-function ensure(c){if(!c||!c.spec||c.spec.trl||c.pl||!window.CFF)return;window.CFF.sync(c);if(c.dead&&!c.fl.length)return;c.pl={};c.pk=c.pk||{};const w=c.cap>0?1-c.hp/c.cap:.3;for(const s of slots(c)){const L=lifeOf(c,s),fac=R(.75,1.4),u=Math.min(.94,Math.min(1,c.miles/(L*fac)*1.4+.03)*(Math.random()*.8+.2*w+.05));c.pl[s]=[Math.round(c.miles-u*L*fac),+fac.toFixed(2)]}match(c);for(const k in c.ob||{})learn(c,k)}
+function ensure(c){if(c&&c.mk&&!c.pl){/* the same car for everybody who looks at it */const f=Math.random;Math.random=srand('pl'+c.id);try{ensure0(c)}finally{Math.random=f}return}ensure0(c)}
+function ensure0(c){if(!c||!c.spec||c.spec.trl||c.pl||!window.CFF)return;window.CFF.sync(c);if(c.dead&&!c.fl.length)return;c.pl={};c.pk=c.pk||{};const w=c.cap>0?1-c.hp/c.cap:.3;for(const s of slots(c)){const L=lifeOf(c,s),fac=R(.75,1.4),u=Math.min(.94,Math.min(1,c.miles/(L*fac)*1.4+.03)*(Math.random()*.8+.2*w+.05));c.pl[s]=[Math.round(c.miles-u*L*fac),+fac.toFixed(2)]}match(c);for(const k in c.ob||{})learn(c,k)}
 /* every fault sits in a part, and that part is finished */
 const sig=c=>c.fl.map(x=>x[0]).join();
 function match(c){c.fg=sig(c);for(const x of c.fl){const k=byF[x[0]];if(!k||P[k][4])continue;const l=slots(c).filter(s=>base(s)===k);if(!l.length||l.some(s=>left(c,s)<=0))continue;const s=l.sort((a,b)=>left(c,a)-left(c,b))[0];c.pl[s][0]=Math.round(c.miles-lifeOf(c,s)*c.pl[s][1]*1.01)-1}}

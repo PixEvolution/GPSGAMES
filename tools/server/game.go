@@ -115,7 +115,7 @@ func (a *App) gameHandler() http.Handler {
 	}
 	m.HandleFunc("GET /hello", func(w http.ResponseWriter, r *http.Request) {
 		c := a.config()
-		send(w, 200, map[string]any{"game": "CARPG", "v": 1, "sid": c.SID, "name": c.Name, "on": a.hub.count(), "max": c.Max})
+		send(w, 200, map[string]any{"game": "CARPG", "v": 2, "sid": c.SID, "name": c.Name, "on": a.hub.count(), "max": c.Max})
 	})
 	// the same person on another device, or for the first time: they only need their Redline Studio account
 	m.HandleFunc("POST /account", func(w http.ResponseWriter, r *http.Request) {
@@ -341,6 +341,80 @@ func (a *App) gameHandler() http.Handler {
 			io.WriteString(o, "]}")
 		})
 	})
+	// ---------- the marketplace, and the plan of a player who goes away
+	m.HandleFunc("POST /market/{do}", func(w http.ResponseWriter, r *http.Request) {
+		c := who(w, r)
+		if c == nil {
+			return
+		}
+		do := r.PathValue("do")
+		if !lim.ok("m"+c.ID, 40, 1) {
+			no(w, 429, "Too fast. Wait a moment.")
+			return
+		}
+		b, err := body(w, r)
+		var q struct {
+			marketAsk
+			ID, Until, Price int64
+			Ads              []newAd
+		}
+		if err != nil || len(b) > 4<<20 || json.Unmarshal(b, &q) != nil {
+			no(w, 400, "bad request")
+			return
+		}
+		// one at a time for each player: a sale and a save at the same moment would not know of each other
+		defer a.world.turn(c.ID)()
+		if a.world.lifeID(c.ID) != q.Life {
+			no(w, 410, "This life was started over on another device.")
+			return
+		}
+		var o map[string]any
+		switch do {
+		case "look":
+			o, err = a.market.look(c.ID, q.marketAsk)
+		case "add":
+			o, err = a.market.add(c.ID, q.marketAsk, q.Ads)
+		case "hold":
+			o, err = a.market.hold(c.ID, q.ID, q.Until)
+		case "buy":
+			o, err = a.market.buy(c.ID, c.Name, q.ID, q.Price)
+		case "sell":
+			o, err = a.market.sell(c.ID, c.Name, q.Ads)
+		default:
+			err = say("bad request")
+		}
+		if err != nil {
+			no(w, 422, err.Error())
+			return
+		}
+		file(w, r, func(z io.Writer) { json.NewEncoder(z).Encode(o) })
+	})
+	m.HandleFunc("PUT /world/plan", func(w http.ResponseWriter, r *http.Request) {
+		c := who(w, r)
+		if c == nil {
+			return
+		}
+		if !lim.ok("p"+c.ID, 10, .05) {
+			no(w, 429, "Too fast. Wait a moment.")
+			return
+		}
+		b, err := body(w, r)
+		p := &Plan{}
+		if err != nil || len(b) > 2<<20 || json.Unmarshal(b, p) != nil || !p.ok() {
+			no(w, 400, "bad request")
+			return
+		}
+		if a.world.lifeID(c.ID) != p.Life {
+			no(w, 410, "This life was started over on another device.")
+			return
+		}
+		if err = a.hub.setPlan(c.ID, p); err != nil {
+			a.say("The plan of %s was not stored: %v", c.Name, err)
+			no(w, 500, "The server could not store it.")
+			return
+		}
+		send(w, 200, map[string]any{"ok": 1})
+	})
 	m.HandleFunc("GET /offers", func(w http.ResponseWriter, r *http.Request) {
 		if c := who(w, r); c != nil {
 			send(w, 200, map[string]any{"offers": a.world.offers(c.ID)})
@@ -382,6 +456,8 @@ func (a *App) gameHandler() http.Handler {
 			no(w, 422, err.Error())
 			return
 		}
+		a.market.reset(c.ID)
+		a.hub.dropPlan(c.ID)
 		a.say("%s started a new life", c.Name)
 		send(w, 200, a.world.state(c.ID))
 	})
@@ -396,7 +472,10 @@ func (a *App) gameHandler() http.Handler {
 		ctx, stop := context.WithTimeout(r.Context(), 10*time.Second)
 		_, b, err := s.Read(ctx)
 		stop()
-		var h struct{ T, Code string }
+		var h struct {
+			T, Code string
+			V       int
+		}
 		if err != nil || json.Unmarshal(b, &h) != nil || h.T != "hi" {
 			s.Close(4000, "bad hello")
 			return
@@ -415,7 +494,7 @@ func (a *App) gameHandler() http.Handler {
 			s.Close(4003, "The host blocked you on this server.")
 			return
 		}
-		a.hub.serve(r.Context(), s, c)
+		a.hub.serve(r.Context(), s, c, h.V)
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if o := r.Header.Get("Origin"); o != "" {

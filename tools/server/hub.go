@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"math"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"sync"
@@ -27,6 +28,7 @@ type Client struct {
 	has  bool
 	seq  int
 	t0   time.Time
+	v    int // what this game understands. 2: people who are away
 }
 
 func (c *Client) end(why string) { c.once.Do(func() { c.why = why; close(c.gone) }) }
@@ -46,9 +48,17 @@ type Hub struct {
 	next int
 	quit chan struct{}
 	now  int // which tick it is
+
+	dir    string
+	plans  map[string]*Plan
+	ghosts map[string]*Ghost // the characters of people who are away
 }
 
-func newHub(a *App) *Hub { return &Hub{a: a, c: map[int]*Client{}} }
+func newHub(a *App) *Hub {
+	h := &Hub{a: a, c: map[int]*Client{}, dir: filepath.Join(a.dir, "plans"), plans: map[string]*Plan{}, ghosts: map[string]*Ghost{}}
+	h.loadPlans()
+	return h
+}
 
 func (h *Hub) count() int { h.mu.Lock(); defer h.mu.Unlock(); return len(h.c) }
 
@@ -90,13 +100,15 @@ func (h *Hub) stop() {
 	}
 }
 
-func meters(a, b *Client) float64 {
-	y := (a.at[0] - b.at[0]) * 111320
-	d := math.Abs(a.at[1] - b.at[1])
+func meters(a, b *Client) float64 { return metersAt(&a.at, &b.at) }
+
+func metersAt(a, b *[7]float64) float64 {
+	y := (a[0] - b[0]) * 111320
+	d := math.Abs(a[1] - b[1])
 	if d > 180 {
 		d = 360 - d
 	}
-	return math.Hypot(y, d*111320*math.Cos(a.at[0]*math.Pi/180))
+	return math.Hypot(y, d*111320*math.Cos(a[0]*math.Pi/180))
 }
 
 // ten times a second everybody close by, every two seconds everybody else
@@ -104,10 +116,21 @@ func (h *Hub) tick(k int) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.now = k
-	if len(h.c) < 2 {
+	t := time.Now()
+	if k%600 == 0 {
+		h.ghostCheck(t)
+	}
+	if len(h.c) < 1 || len(h.c) < 2 && len(h.ghosts) < 1 {
 		return
 	}
-	now := time.Now().UnixMilli()
+	now := t.UnixMilli()
+	for _, g := range h.ghosts {
+		if (k+g.n)%10 == 0 && g.turn(now) {
+			b, _ := json.Marshal(g.card())
+			h.all2(b)
+		}
+		g.move(now)
+	}
 	for _, c := range h.c {
 		p := [][]any{}
 		for _, o := range h.c {
@@ -118,11 +141,27 @@ func (h *Hub) tick(k int) {
 				p = append(p, []any{o.n, o.at[0], o.at[1], o.at[2], o.at[3], o.at[4], o.at[5], o.at[6]})
 			}
 		}
+		if c.v > 1 {
+			for _, g := range h.ghosts {
+				if !g.has {
+					continue
+				}
+				if (k+g.n)%20 == 0 || c.has && !g.still() && metersAt(&c.at, &g.at) < 2500 {
+					p = append(p, []any{g.n, g.at[0], g.at[1], g.at[2], g.at[3], g.at[4], g.at[5], g.at[6]})
+				}
+			}
+		}
 		if len(p) > 0 {
 			b, _ := json.Marshal(map[string]any{"t": "s", "n": now, "p": p})
 			c.send(b)
 		}
 	}
+}
+
+func (h *Hub) everybody(b []byte) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.all2(b)
 }
 
 func (h *Hub) all(b []byte, but *Client) {
@@ -179,8 +218,8 @@ func (h *Hub) kick(id, why string) {
 	}
 }
 
-func (h *Hub) serve(ctx context.Context, ws *websocket.Conn, acc *Account) {
-	c := &Client{acc: acc, ws: ws, out: make(chan []byte, 64), gone: make(chan struct{}), t0: time.Now()}
+func (h *Hub) serve(ctx context.Context, ws *websocket.Conn, acc *Account, v int) {
+	c := &Client{acc: acc, ws: ws, out: make(chan []byte, 64), gone: make(chan struct{}), t0: time.Now(), v: v}
 	conf := h.a.config()
 	h.mu.Lock()
 	n := 0
@@ -196,9 +235,17 @@ func (h *Hub) serve(ctx context.Context, ws *websocket.Conn, acc *Account) {
 		ws.Close(4009, "The server is full.")
 		return
 	}
+	h.ghostOut(acc.ID)
 	h.next++
 	c.n = h.next
 	l := []map[string]any{}
+	if v > 1 {
+		for _, g := range h.ghosts {
+			if l = append(l, g.card()); len(l) >= 150 {
+				break
+			}
+		}
+	}
 	for _, o := range h.c {
 		if o.acc.ID != acc.ID {
 			l = append(l, o.card())
@@ -255,6 +302,10 @@ func (h *Hub) serve(ctx context.Context, ws *websocket.Conn, acc *Account) {
 	delete(h.c, c.n)
 	b, _ = json.Marshal(map[string]any{"t": "out", "id": c.n})
 	h.all(b, nil)
+	if g := h.ghostAdd(acc.ID, time.Now()); g != nil {
+		b, _ = json.Marshal(g.card())
+		h.all2(b)
+	}
 	h.mu.Unlock()
 	h.a.say("%s left", acc.Name)
 }

@@ -182,6 +182,13 @@ func (s *Store) block(id string, b bool) error {
 	return s.flush()
 }
 
+func (s *Store) blocked(id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a := s.acc[id]
+	return a == nil || a.Block
+}
+
 func (s *Store) accounts() []map[string]any {
 	s.mu.Lock()
 	l := []Account{}

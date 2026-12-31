@@ -227,5 +227,24 @@ function cmd(c,a,b){const m=me(),T=NOW();if(c==='on'){const o=S.me;S.me=Object.a
   else if(c==='ff'){if(m.act)skipAhead(m.act.t1-T+1000);return}
   else if(c==='stay'){m.out=0;m.hold=0}else if(c==='home')m.hold=T;save();render()}
 const mustLeave=T=>open(T).filter(b=>b.k==='work').reduce((a,b)=>Math.min(a,leave(b)),Infinity);
-window.CFLIFE={/* what is next, and when to leave for it from where you are */due(){const T=NOW(),l=open(T).filter(b=>b.k!=='sleep'&&b.t0>T-H).map(b=>({b,leave:leave(b)})).sort((a,b)=>a.leave-b.leave)[0];return l?{key:l.b.key,label:l.b.label,leave:l.leave,p:place(l.b),k:l.b.k}:null},mustLeave,me,fresh,run,busy,crash,card,doing,vLife,vJob,cmd,planDay,TR,EV,jobs,travelMs,catching:()=>catching,msg:()=>{const a=me().act;return a.label+' until '+tm(a.t1)+'. You can still message and browse.'}};
+/* what this character will be doing in the next two weeks, for the server of the online world: it goes by this while you are away (tools/server/plan.go).
+   0 home, 1 asleep, 2 work, 3 shop, 4 out, 5 walk, 6 drive, 7 ride, 8 wrenching at home. Only roads that are known already */
+function outline(){const T=NOW(),sk=S.skew||0,m=me(),end=T+14*D,rt=[],ix={},seg=[],h=home();let t=T,n=0;
+  const put=(k,a,b,o)=>{a=Math.round(a);b=Math.round(b);if(b-a<1000)return;seg.push(Object.assign({t0:a-sk,t1:b-sk,k,r:-1,car:0,lat:0,lng:0},o||{}))},way=(r,k)=>{if(!r||!Array.isArray(r.pts)||r.pts.length<2||r.real===false)return-1;if(ix[k]!=null)return ix[k];if(rt.length>18)return-1;const p=r.pts,s=Math.max(1,Math.ceil(p.length/2500)),l=[];for(let i=0;i<p.length;i+=s)l.push(+(+p[i][0]).toFixed(5),+(+p[i][1]).toFixed(5));const z=p[p.length-1];l.push(+(+z[0]).toFixed(5),+(+z[1]).toFixed(5));if(n+l.length>55000)return-1;n+=l.length;rt.push(l);return ix[k]=rt.length-1},
+  K={car:6,walk:5,ride:7},ms=(r,k)=>k==='walk'?r.dist/1.34*1000:r.dur*(k==='car'?1.12:1),there=(p,car)=>({lat:+p.lat.toFixed(5),lng:+p.lng.toFixed(5),car:car?1:0}),road=(a,b)=>m&&m.rt[rk(a,b)]||guess(a,b);
+  const out={rt,seg,c:m&&wheels()||S.cars.find(c=>!c.trailer&&!c.dead&&!c.imp)||null};
+  /* first what is going on right now */let pos=isHome()?h:{lat:S.loc.lat,lng:S.loc.lng},how='',then=null;
+  if(S.trip&&S.trip.legs){const r=S.trip;how=r.mode==='walk'?'walk':r.mode==='drive'||r.mode==='test'?'car':'ride';for(const[i,L]of r.legs.entries())if(L.t1>t){put(K[how],Math.max(L.t0,seg.length?t:0),L.t1,{r:way(L,'now'+i)});t=L.t1}const L=r.legs[r.legs.length-1],e=L&&L.pts&&L.pts[L.pts.length-1];pos=r.destKind==='garage'?h:e?{lat:e[0],lng:e[1]}:pos;then=m&&m.go&&m.go.ev;if(how==='car'&&r.carId)out.c=carById(r.carId)||out.c}
+  else if(S.ctl){how=S.ctl.k==='drive'?'car':'walk';if(S.ctl.k==='drive')out.c=carById(S.ctl.c)||out.c}
+  const kind=k=>k==='work'?2:k==='shop'?3:k==='sleep'?1:k==='wrench'?8:4;
+  if(m&&m.act&&!S.trip){put(kind(m.act.k),t,Math.min(m.act.t1,end),near(pos,h)?0:there(pos,out.c&&!near(out.c.loc||h,h)&&near(out.c.loc,pos)));t=Math.max(t,Math.min(m.act.t1,end))}
+  else if(!near(pos,h)){const b=then?Math.max(t+5*M,then.t1):t+10*M;put(then?kind(then.k):4,t,b,there(pos,how==='car'));t=b}
+  if(!near(pos,h)){const k=how||(out.c&&near(out.c.loc||h,pos)?'car':walks(pos,h)?'walk':'ride'),r=road(pos,h),e=t+ms(r,k);put(K[k],t,e,{r:way(r,rk(pos,h))});t=e}
+  if(m){const l=[];for(let i=-1;i<15;i++)l.push(...planDay(add(day(T),i)));const L=l.filter(b=>!b.info&&!m.done[b.key]&&!m.skip[b.key]&&b.t1>t&&b.t0<end).sort((a,b)=>a.t0-b.t0),W1=[];
+    for(const b of L){let p=null;try{p=b.k==='sleep'||b.k==='wrench'?h:place(b)}catch(e){}if(!p||typeof p.lat!=='number'||near(p,h)&&kind(b.k)===4)continue;const hm=near(p,h),k=hm?'':mode(h,p),a=hm?null:road(h,p),z=hm?null:road(p,h),go=hm?0:ms(a,k),bk=hm?0:ms(z,k);W1.push({b,p,hm,k,a,z,go,bk,t0:b.t0-go,t1:b.t1+bk})}
+    const jobs1=W1.filter(x=>x.b.k==='work');
+    for(const x of W1){let s=Math.max(t,x.t0),e=x.b.t1;const w=x.b.k==='work'?null:jobs1.find(j=>j.t0>=s&&j.t0<x.t1);if(w)e=Math.min(e,w.t0-x.bk);if(e-(s+x.go)<10*M||seg.length>540)continue;put(0,t,s);
+      if(x.hm)put(kind(x.b.k),s,e);else{put(K[x.k],s,s+x.go,{r:way(x.a,rk(h,x.p))});put(kind(x.b.k),s+x.go,e,there(x.p,x.k==='car'));put(K[x.k],e,e+x.bk,{r:way(x.z,rk(x.p,h))})}t=e+x.bk}}
+  put(0,t,Math.max(t+H,end));return out}
+window.CFLIFE={outline,/* what is next, and when to leave for it from where you are */due(){const T=NOW(),l=open(T).filter(b=>b.k!=='sleep'&&b.t0>T-H).map(b=>({b,leave:leave(b)})).sort((a,b)=>a.leave-b.leave)[0];return l?{key:l.b.key,label:l.b.label,leave:l.leave,p:place(l.b),k:l.b.k}:null},mustLeave,me,fresh,run,busy,crash,card,doing,vLife,vJob,cmd,planDay,TR,EV,jobs,travelMs,catching:()=>catching,msg:()=>{const a=me().act;return a.label+' until '+tm(a.t1)+'. You can still message and browse.'}};
 })();
