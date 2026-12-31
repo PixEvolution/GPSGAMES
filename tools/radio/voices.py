@@ -8,6 +8,7 @@ for s,q in DJ.items():
     v=q['v']
     for t in('id','dj'):J+=[(f'{s}-{t}{i}',[(*v,x)]) for i,x in enumerate(q[t])]
     for t in('wx','tm'):J+=[(f'{s}-{t}-{n}',[(*v,x)]) for n,x in q[t].items()]
+    J+=[(inn(s,t),[(*v,x)]) for t,x in INTRO.get(s,{}).items()]
 import hashlib
 # commercials: every part is read by somebody picked at random out of all the voices, and each one exists in two takes with different people
 cast=lambda n,l,t:[('p'+x[0][1]+str(int(hashlib.md5(f'{n}{x[0]}{t}'.encode()).hexdigest()[:6],16)),*x[1:]) for x in l]
