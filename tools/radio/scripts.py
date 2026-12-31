@@ -131,7 +131,8 @@ TALKID=["Sixteen ten A M. Under the Hood. Real answers, bad jokes.","Under the H
 inn=lambda s,t:s+'-in-'+''.join(c for c in t.lower() if c.isalnum())
 # the host says the name of a song right before it plays. Only songs that stand here have one
 INTRO={'nite':{'Midnight Overpass':"Kaz on Nite Run, ninety four one. Brand new on the station. Get up on the highway, roll the windows down, and let the lights slide by. This is Midnight Overpass.",
- 'Redline Runner':"It's Kaz. This next one should come with a seat belt. Shift late, brake later, and do not try this with your mother's car. Nite Run. This is Redline Runner."}}
+ 'Redline Runner':"It's Kaz. This next one should come with a seat belt. Shift late, brake later, and do not try this with your mother's car. Nite Run. This is Redline Runner.",
+ 'Wet Asphalt':"Kaz here, slowing it down a little. Wipers on, heater on, nowhere to be. Leave some room in front of you, and listen to this one. Nite Run. This is Wet Asphalt."}}
 KZ,RE,WR,AX=DJ['nite']['v'],DJ['low']['v'],DJ['torq']['v'],DJ['rock']['v']
 CALL={'nite':[
 [(*KZ,"You're on Nite Run. Who's this?"),('pm9',1.0,"It's Deuce. My car is stock."),(*KZ,"Deuce, I can hear the blow off valve right now."),('pm9',1.0,"That's the wind.")],
