@@ -10,7 +10,10 @@ function folk(t){const o=[];if(!V()||!Y())return o;const X=V().port,me=P()&&P().
     /* they see you coming */if(D<6.5&&S.ctl&&S.ctl.k==='walk'&&!met[l.id]&&VO()){met[l.id]=1;setTimeout(()=>VO().sell(l,'hey',at[l.id]),200)}else if(D<25&&VO())VO().ready(VO().seller(l,at[l.id]))}return o}
 /* the one within reach */
 const near=me=>{let b=null,d=3.4;for(const i in at){const l=listingById(+i);if(!there(l))continue;const D=Math.hypot(at[i].x-me.x,at[i].z-me.z);if(D<d){d=D;b=l}}return b};
-const offer=me=>{const l=near(me);return l?'<button class="b" onclick="G.mt(\'talk\','+l.id+')">💬 Talk to '+esc(l.seller.name)+' · '+esc(carName(l.spec))+'</button>':''};
+const offer=me=>{const l=near(me);return l?'<button class="b" onclick="G.mt(\'talk\','+l.id+')">💬 Talk to '+esc(l.seller.name)+' · '+esc(carName(l.spec))+'</button>':byCar(me)};
+/* you are where the car is, but the seller is not within reach, or not there yet */
+const by=()=>{if(!S.loc||S.trip)return null;let b=null,d=45;for(const l of S.listings){if(!l.addr||!l.meet||l.deliv||l.done||S.ctl&&S.ctl.td===l.id)continue;const w=window.CFSCENE&&CFSCENE.where?CFSCENE.where('l'+l.id):null,p=S.ctl&&P()&&P().where?P().where():S.loc,D=Math.min(hav(p,l.meet),w?hav(p,{lat:w[0],lng:w[1]}):1e9);if(D<d){d=D;b=l}}return b};
+const byCar=()=>{const l=by();return!l?'':l.meetFrom&&NOW()<l.meetFrom?'<div class="dim">'+esc(l.seller.name)+' comes at '+clock(l.meetFrom)+'.</div>':'<button class="b" onclick="G.mt(\'talk\','+l.id+')">🔎 Check out the '+esc(carName(l.spec))+'</button>'};
 let said='';
 const story=l=>{const t=l.seller.type;return l.dead?'dead':t==='clueless'?'dunno':t==='shady'?'good':bandOf(l.hp)>=3?'good':'fair'};
 const TXT={hey:'Hey, you here about the car?',good:'Runs great. Nothing wrong with it.',fair:'It is not perfect. I am not going to lie to you.',dunno:'I do not really know cars. It was fine last time I drove it.',dead:'It does not run right now.'};
@@ -36,4 +39,4 @@ function offer1(l){window.CFMEET.after=document.getElementById('offer')&&documen
 function pay(l,p){if(S.cash>=buyTotal(p))window.CFMEET.after=ask('deal');try{pay1(l,p)}finally{window.CFMEET.after=null}}
 function pay1(l,p){if(l.mk&&!l.got&&window.CFMARK&&CFMARK.on()){if(S.cash<buyTotal(p)){BUY(l.id,p);return}CFMARK.take(l,p,()=>pay1(l,p),()=>{said='';delete at[l.id];if(S.ctl)ui.tab='map';G.close();save();render()});return}const n=S.cars.length,k=S.ctl,m=k&&P().pos(),w=at[l.id];if(k&&k.k==='walk'&&!(l.deliv&&l.deliv.paid)){BUY(l.id,p);if(S.cars.length===n)return;/* you keep standing there, and it is yours now */said='';delete at[l.id];ui.tab='map';G.close();save();render();return}BUY(l.id,p)}
 const OFFER=id=>G.offer(id),BUY=(id,p)=>G.buy(id,p);
-window.CFMEET={folk,offer,cmd,at,near}})();
+window.CFMEET={by,folk,offer,cmd,at,near}})();

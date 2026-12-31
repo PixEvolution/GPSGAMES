@@ -25,12 +25,14 @@ async function real(p,kind){if(!SC()||!SC().raw||!isFinite(p.lat+p.lng))return n
   /* nothing but fields, woods or water here: the closest town then */const t=town(p);if(t){const h=p.lat*1000%6.283,q={lat:t.lat+Math.sin(h)*.004,lng:t.lng+Math.cos(h)*.005},b=await near(q,kind);if(b.p&&(b.e<3000||!a.p))return b.p}
   return a.p||(kind==='b'?real(p,'h'):a.ok?{lat:p.lat,lng:p.lng,no:1}:null)}
 /* ---------- sellers ---------- */
-const busy=new Map(),five=q=>({lat:+q.lat.toFixed(5),lng:+q.lng.toFixed(5)}),on=l=>S.loc&&S.loc.place==='listing'&&S.loc.id===l.id||S.trip&&(S.trip.destKind==='listing'&&S.trip.destId===l.id||S.trip.carL===l.id)||S.ctl&&(S.ctl.td===l.id||S.ctl.to&&S.ctl.to.id===l.id);
+const busy=new Map(),five=q=>({lat:+q.lat.toFixed(5),lng:+q.lng.toFixed(5)}),on=l=>S.loc&&S.loc.place==='listing'&&S.loc.id===l.id||S.trip&&(S.trip.destKind==='listing'&&S.trip.destId===l.id||S.trip.carL===l.id)||S.ctl&&(S.ctl.td===l.id||S.ctl.to&&S.ctl.to.kind==='listing'&&S.ctl.to.id===l.id&&l.meet&&hav(S.loc,l.meet)<150);
 function fix(l){if(!l||l.sp||l.mkp||l.done||l.deliv||on(l))return Promise.resolve();if(busy.has(l.id))return busy.get(l.id);const s0=S,p=(async()=>{try{
   const a=await real(l,'h');if(S!==s0||l.sp||on(l)||!a)return;const m=l.meet;let q=null,lab='';if(m&&Math.abs(m.lat-l.lat)+Math.abs(m.lng-l.lng)>1e-4){const z=nearPois(m,['fuel','store'],0,5000).sort((x,y)=>x.d-y.d)[0];if(z){q=five(z.p);lab=z.p.n}else q=await real(m,'b')}
   if(S!==s0||l.sp||on(l))return;l.sp=1;l.lat=a.lat;l.lng=a.lng;l.town=nearTown(l);if(m){if(q){m.lat=q.lat;m.lng=q.lng;if(lab)m.label=('the '+lab).slice(0,60)}else{m.lat=a.lat;m.lng=a.lng}}save();if(m)render()}catch(e){window.CFDOORERR=e}finally{busy.delete(l.id)}})();busy.set(l.id,p);return p}
 /* before you set off. Never holds you up for long */
 const ready=(kind,id)=>{const l=kind==='listing'&&listingById(id);return l&&!l.sp&&!l.mkp?Promise.race([fix(l),new Promise(r=>setTimeout(r,9000))]):Promise.resolve()};
+/* meetings that were made before this existed */
+setInterval(()=>{try{if(typeof S==='undefined'||!S||!S.garage||document.hidden)return;const l=S.listings.find(l=>l.addr&&l.meet&&!l.sp&&!l.mkp&&!l.done&&!l.deliv&&!on(l)&&!busy.has(l.id)&&!(l.dt>Date.now()));if(l){l.dt=Date.now()+60000;fix(l)}}catch(e){window.CFDOORERR=e}},4000);
 /* ---------- work: a stop that was only a rough point ---------- */
 async function job(o){for(const k of['pick','drop']){const p=o[k];if(!p||!p.w)continue;const h=/house|address|rider/.test(p.label)?'h':'b';try{const a=await real(p,h),sh=S.shift;if(!a||!p.w||!sh||sh.offer!==o&&sh.job!==o||sh.job===o&&(k==='pick'&&sh.stage!=='offer'||k==='drop'&&sh.stage==='toDrop'))continue;p.lat=a.lat;p.lng=a.lng;delete p.w;if(sh.offer===o&&o.dMi){const c=typeof carById==='function'&&carById(sh.carId);if(c&&c.loc)o.toMi=+miles(hav(c.loc,o.pick)*1.3).toFixed(1);o.dMi=+miles(hav(o.pick,o.drop)*1.3).toFixed(1);render()}}catch(e){window.CFDOORERR=e}}}
 window.CFDOOR={real,fix,ready,job,near};
