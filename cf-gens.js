@@ -462,6 +462,8 @@ mazda (mx-6).*|1988-1997|cpe90|461 175 131 261|slim|std|e1
 mazda (rx-7).*|1984-1985|cpe90|432 167 126 242|pop|bar|
 mazda (rx-7).*|1986-1991|cpe90|431 169 127 243|pop|bar|e1
 mazda (rx-7).*|1993-1995|vette|429 176 123 243|pop|round|e1
+mazda (mx-5).*|1998-2015|convert|395 170 125 227|mx0|oval|
+mazda (miata).*|1998-2015|convert|395 170 125 227|mx0|oval|
 mazda (rx-8).*|2004-2011|coupe|443 177 134 270|mazda0|dot|
 mazda (mpv).*|1989-1998|astro|446 182 173 280|h90|vert|
 mazda (mpv).*|2000-2006|minivan|477 183 175 284|mazda0|vert|

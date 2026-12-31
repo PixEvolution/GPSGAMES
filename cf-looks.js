@@ -261,7 +261,7 @@ nissan.*(patrol|safari)|1980-2026|suv|505 194 185 297|nissan|vert
 nissan.*(navara|frontier)|1998-2026|pickup|526 185 184 315|nissan|vert
 nissan.*(qashqai|rogue|x-trail|kicks|juke)|2007-2026|cross|443 184 163 266|nissan|ell
 nissan.*(sentra|tsuru|sunny|almera|altima|maxima|teana)|1983-2026|sedan|464 180 146 270|nissan|ell
-mazda.*(mx-?5|miata)|1990-1997|convert|395 168 123 227|pop|dot
+mazda.*(mx-?5|miata)|1990-1997|convert|395 168 123 227|pop|oval
 mazda.*(mx-?5|miata)|1998-2026|convert|394 172 124 232|mazda|round
 mazda.*(rx-?7)|1979-2002|vette|429 176 123 243|pop|round
 mazda.*(cx-?[3-9]|cx-?[3-9]0)|2007-2026|cross|458 184 168 270|mazda|slim
