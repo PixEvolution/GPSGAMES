@@ -380,7 +380,8 @@ function building(type,dk,lit,snow,seed,look,bays){const r=rng(hash(String(seed|
   if(type==='warehouse'){let v='';for(let x=3;x<113;x+=3.5)v+='M'+x+' -52V0';return base(0,114)+R(0,-52,114,52,dk('#98a3ab'))+'<path d="M0 -52L57 -65L114 -52Z" fill="'+dk('#98a3ab')+'"/>'+L(v,'#5d6870',.6,.55)+roof('M-3 -51L57 -68L117 -51L113 -51L57 -65L1 -51Z','#59636b',-68,-51,-3,117)+R(0,-9,114,9,dk('#6f7a82'),' opacity=".7"')+gdoor(40,46,37,1)+entry(12,10,20,'#3f4a55')+win(8,-40,16,8)+win(95,-40,13,8)+lampW(63,-43)+lampW(17,-25)+R(37,-7,1.8,7,dk('#e0b72f'))+R(87.6,-7,1.8,7,dk('#e0b72f'))}
   return''}
 const tap=(c,x,y,k,opt)=>'<g transform="translate('+x.toFixed(1)+' '+y.toFixed(1)+') scale('+k.toFixed(3)+')"'+(c.id!=null?' data-car="'+c.id+'" onclick="G.carShow('+c.id+')" style="cursor:pointer"':'')+'><title>'+c.name+'</title><rect x="0" y="0" width="120" height="48" fill="transparent"/>'+opt+'</g>';
-const svgBox=(w,h,b,label)=>'<div class="cfscene"><svg viewBox="0 0 '+w+' '+h+'" style="width:'+(w/360*100).toFixed(1)+'%" role="img" aria-label="'+label+'">'+b+'</svg></div>';
+/* the picture is made of big dots, so words go under it */
+let cap=[];const svgBox=(w,h,b,label)=>'<div class="cfscene"><svg viewBox="0 0 '+w+' '+h+'" style="width:'+(w/360*100).toFixed(1)+'%" role="img" aria-label="'+label+'">'+b+'</svg></div>'+cap.splice(0).map(t=>'<div class="dim">'+t+'</div>').join('');
 /* inside: bays, a pegboard that fills up with tools as your skill grows, and what is being worked on.
    cars: [{id,name,car,opt,busy}] */
 function inside(p){const n=Math.min(12,Math.max(p.bays<2?1:2,Math.min(p.bays,p.cars.length+1))),w=Math.max(360,n*180),h=150,f=98;
@@ -393,9 +394,9 @@ function inside(p){const n=Math.min(12,Math.max(p.bays<2?1:2,Math.min(p.bays,p.c
   for(let x=176;x<w-60;x+=180)b+='<rect x="'+x+'" y="24" width="38" height="26" fill="'+(p.sc?mix('#0b1322','#a9cfe8',sun(p.sc)):'#a9cfe8')+'" stroke="#dfe3e6" stroke-width="2.4"/><path d="M'+(x+19)+' 24V50" stroke="#dfe3e6" stroke-width="1.6"/>';
   b+='<g transform="translate('+(w-64)+' 60)"><ellipse cx="18" cy="37" rx="17" ry="4" fill="#0c0d0f"/><ellipse cx="18" cy="31" rx="17" ry="6.5" fill="#1b1d20"/><ellipse cx="18" cy="23" rx="17" ry="6.5" fill="#202327"/><ellipse cx="18" cy="22" rx="8" ry="3" fill="#0c0d0f"/></g>';
   for(let i=0;i<n;i++){const x=i*(w/n),c=p.cars[i],m=x+w/n/2;b+='<path d="M'+(m-28)+' 9h56" stroke="#fffdf0" stroke-width="3.4" stroke-linecap="round"/><path d="M'+(m-28)+' 9h56" stroke="#fffbe0" stroke-width="9" stroke-linecap="round" opacity=".28"/><path d="M'+(m-28)+' 11L'+(m-74)+' '+h+'H'+(m+74)+'L'+(m+28)+' 11Z" fill="#fff8d6" opacity=".13"/>';if(i)b+='<path d="M'+x+' '+(f+3)+'L'+(x-7)+' '+h+'" stroke="#e3c341" stroke-width="2.4"/>';
-    if(!c){b+='<ellipse cx="'+m+'" cy="130" rx="30" ry="4" fill="#3f4142" opacity=".55"/><text x="'+m+'" y="124" text-anchor="middle" font-size="10" fill="#d5d8da" opacity=".75">empty bay</text>';continue}
+    if(!c){b+='<ellipse cx="'+m+'" cy="130" rx="30" ry="4" fill="#3f4142" opacity=".55"/>';continue}
     const k=1.36*Math.min(1.06,c.z),X=m-60*k,Y=140-43.6*k-(c.busy?9:0);if(c.busy)for(const q of [.3,.7])b+='<path d="M'+(X+120*k*q-5)+' 140L'+(X+120*k*q)+' '+(Y+36*k).toFixed(1)+'L'+(X+120*k*q+5)+' 140Z" fill="#d8a11d" stroke="#5e470b"/>';
-    b+=tap(c,X,Y,k,(c.busy?'':shadow)+carG(c.car,c.opt));if(c.busy)b+='<text x="'+m+'" y="'+(h-2)+'" text-anchor="middle" font-size="9" fill="#ffe08a">'+c.busy+'</text>'}
+    b+=tap(c,X,Y,k,(c.busy?'':shadow)+carG(c.car,c.opt));if(c.busy)cap.push(c.name+': '+c.busy)}
   return svgBox(w,h,b,'Inside: '+p.cars.length+' cars')}
 /* outside: the building, the yard, and the cars that sit in the weather */
 function outside(p){const cars=p.cars.slice(0,12),b0=p.type==='none'?14:168,bk=BK[p.type]||1,r=rng(.77),w=Math.max(360,b0+cars.length*128+8),h=138,B=backdrop(w,h,72,p.sc),lit=B.d<.45;
@@ -403,7 +404,7 @@ function outside(p){const cars=p.cars.slice(0,12),b0=p.type==='none'?14:168,bk=B
   /* the drive: concrete with joints, running up to the building */
   const dv=B.snow?'#c4ccd3':p.type==='none'||p.type==='shed'?'#94866c':'#a5a39c';b+='<path d="M'+(p.type==='none'?-4:86)+' 96H'+(p.type==='none'?w:148)+'L'+(p.type==='none'?w:166)+' 104H'+w+'V'+h+'H'+(p.type==='none'?-4:58)+'Z" fill="'+B.dk(dv)+'"/>'+(dv==='#94866c'?'':'<path d="M'+(p.type==='none'?0:78)+' 110H'+w+'M'+(p.type==='none'?0:68)+' 124H'+w+Array.from({length:Math.ceil((w-150)/64)},(_,i)=>'M'+(168+i*64)+' 104l-10 34').join('')+'" stroke="'+B.dk('#7d7b75')+'" stroke-width=".7" opacity=".7"/>')+'<path d="M'+(p.type==='none'?0:166)+' 104H'+w+'" stroke="#000" stroke-width="1" opacity=".18"/>';
   if(p.type!=='none')b+=tree(6,95,1.3,B.dk,B.snow,r)+'<g transform="translate(16 97) scale('+bk+')">'+building(p.type,B.dk,lit,B.snow,p.seed,p.look,p.bays)+'</g>';
-  if(!cars.length)b+='<text x="'+((b0+w)/2)+'" y="122" text-anchor="middle" font-size="10" fill="'+(B.snow&&B.d>.4?'#3a4046':'#e8eaec')+'" opacity=".85">nothing parked outside</text>';
+  if(!cars.length)cap.push('Nothing parked outside.');
   cars.forEach((c,i)=>{const k=1.02*Math.min(1.1,c.z);b+=tap(c,b0+i*128+(122-120*k)/2,128-43.6*k,k,shadowOf(c.car)+carG(c.car,c.opt))});
   if(B.d<.5)b+='<rect width="'+w+'" height="'+h+'" fill="#060a16" opacity="'+(.22*(1-B.d*2)).toFixed(2)+'" pointer-events="none"/><g pointer-events="none"><path d="M160 100V44H172" stroke="#5a6068" stroke-width="2" fill="none"/><ellipse cx="174" cy="45" rx="5" ry="2" fill="#fff0c0"/><path d="M170 46L108 132H338L178 46Z" fill="#ffe7a6" opacity=".13"/></g>';
   return svgBox(w,h,b+'<g pointer-events="none">'+falling(w,h,B.wx)+'</g>','Outside: '+p.cars.length+' cars')}
