@@ -39,7 +39,7 @@ const T={
  pont:{prop,plug,fuel:fuelL,imp,start,hull:['Tube',0,320,480,240,{top:.5,acc:.6},'One side sits lower than the other.','Out of the water, weld the dent shut, pressure test.']},
  bass:{prop,plug,fuel:fuelL,imp,start,hull:hullL(240,680)},speed:{prop,plug,fuel:fuelL,imp,start,hull:hullL(260,740)}};
 const BT=['Truck tire',9000,440,190,120,{top:.4,pull:.16},'A bang, then rubber slaps against the fender.','Nobody does these at home. The new one weighs 110 pounds.'],BIGT={tire:BT,brake:['Brake shoes',14000,310,420,240,{brk:.4},'You push the pedal and it takes twice as long to stop.','Wheel off, drum off, new shoes, set the slack.'],
- air:['Air line',11000,48,160,45,{dead:1},'A loud hiss, the pressure drops and the brakes lock by themselves.','Find the hiss with soapy water. Cut, new fitting, push it in.'],bat:['Batteries',9000,540,90,40,{dead:1},'You turn the key and it just clicks.','Four of them, 70 pounds each.'],
+ air:['Air line',11000,48,160,45,{dead:1,lock:1},'A loud hiss, the pressure drops and the brakes lock by themselves.','Find the hiss with soapy water. Cut, new fitting, push it in.'],bat:['Batteries',9000,540,90,40,{dead:1},'You turn the key and it just clicks.','Four of them, 70 pounds each.'],
  turbo:['Turbocharger',42000,1750,850,420,{acc:.4,top:.75},'It smokes black and climbs hills at a walk.','Eight hot bolts, oil lines, new gaskets.'],clutch:['Clutch',30000,1150,1400,900,{acc:.3},'The engine revs and the truck thinks about it.','The transmission comes out. All of it.'],
  rad:['Radiator',26000,980,720,300,{dead:1},'White steam everywhere. The gauge is on H.','Drain it, hoses off, the old one out through the front.'],start:['Starter',16000,330,190,90,{dead:1},'One clunk, and then silence.','Two bolts and a thick cable, lying on your back.']};
 const big=r=>!!(r&&r.spec&&r.spec.big),parts=r=>big(r)?BIGT:RO()&&RO().K[r.k]?T[r.k]:null,price=r=>big(r)?1e5:RO().K[r.k].$,nameOf=r=>big(r)?carName(r.spec):RO().K[r.k].n,low=r=>big(r)?'the '+carName(r.spec):'the '+RO().K[r.k].n.toLowerCase();
@@ -49,7 +49,7 @@ const hs=(a,b)=>{const v=Math.sin(a*12.9898+b*78.233)*43758.5453;return v-Math.f
 function ensure(r){if(r.pt)return r.pt;const T0=parts(r);r.pt={};let i=0;const w=cl((100-(r.hp==null?90:r.hp))/75,0,1);for(const k in T0)r.pt[k]=T0[k][1]?+(w*(.35+.75*hs(r.id||1,++i))).toFixed(3):0;r.bk=r.bk||{};for(const k in r.pt)if(r.pt[k]>.97)r.pt[k]=.97;return r.pt}
 const lim=(r,k)=>.88+.3*hs((r.id||1)+(r.nr||0),k.length*7+k.charCodeAt(0));
 /* all broken parts together */
-function mul(r){const m={top:1,acc:1,brk:1,rng:1,pull:0,dead:0};if(!r||r.rent)return m;if(r.bk)for(const k in r.bk){const e=(parts(r)||{})[k];if(!e)continue;const q=e[5];for(const z of['top','acc','brk','rng'])if(q[z])m[z]*=q[z];if(q.pull)m.pull+=q.pull*(hs(r.id||1,k.length)<.5?-1:1);if(q.dead)m.dead=1}if(r.wk)m.dead=2;return m}
+function mul(r){const m={top:1,acc:1,brk:1,rng:1,pull:0,dead:0,lock:0};if(!r||r.rent)return m;if(r.bk)for(const k in r.bk){const e=(parts(r)||{})[k];if(!e)continue;const q=e[5];for(const z of['top','acc','brk','rng'])if(q[z])m[z]*=q[z];if(q.pull)m.pull+=q.pull*(hs(r.id||1,k.length)<.5?-1:1);if(q.dead)m.dead=1;if(q.lock)m.lock=1}if(r.wk)m.dead=2;return m}
 function snap(r,k,quiet){const e=(parts(r)||{})[k];if(!e||r.bk&&r.bk[k])return;ensure(r);r.bk=r.bk||{};r.bk[k]=NOW();r.pt[k]=1;r.ck=0;if(!quiet){snd('bump');if(P()&&P().on())say(e[6]+' '+(big(r)?'Something broke on '+low(r)+'.':'Something is broken.')+' Stop and look at it.',8000);log(nameOf(r)+': '+e[6])}if(typeof save==='function')save()}
 /* miles, x = how hard it was used */
 function drove(r,mi,x){const T0=parts(r);if(!T0||r.rent||r.co||!(mi>0))return;ensure(r);for(const k in T0){const l=T0[k][1];if(!l||r.bk[k])continue;r.pt[k]+=mi*(x||1)*(1+.6*hs(r.id||2,l))/l;/* a nail does not care how old the tire is */if(r.pt[k]>=lim(r,k)||k==='tire'&&Math.random()<mi*(big(r)?.00012:.0022))snap(r,k)}}
@@ -58,7 +58,7 @@ function crash(r,v){const T0=parts(r);if(!T0||r.rent||r.co)return;ensure(r);cons
 /* ---------- what the player sees and does ---------- */
 const B=(t,args,g)=>'<button class="b'+(g?' g':'')+'" onclick="G.brk('+args.map(q=>typeof q==='number'?q:'\''+q+'\'').join(',')+')">'+t+'</button>';
 const find=id=>(S.rides||[]).find(r=>r.id===+id)||(S.big||[]).find(r=>r.id===+id)||null;
-const with_=r=>r.by&&!(RO().K[r.k]||{}).w||!S.loc||(()=>{const l=r.by||r.np?S.garage:r.loc;return!!l&&hav(l,S.loc)<160})();
+const with_=r=>using(r)||r.by&&!(RO().K[r.k]||{}).w||!S.loc||(()=>{const l=r.by||r.np?S.garage:r.loc;return!!l&&hav(l,S.loc)<160})();
 const store=r=>typeof nearPois==='function'&&S.loc&&nearPois(S.loc,big(r)?['parts','repair','trade','dealer']:['parts','trade','store','repair','dealer'],0,220).length>0;
 const word=w=>w<.35?'good':w<.65?'worn a little':w<.85?'worn':'nearly done';
 const bad=r=>r.bk?Object.keys(r.bk).filter(k=>parts(r)[k]):[];
@@ -77,6 +77,7 @@ function sheet(id){const r=find(id);if(!r)return;const T0=parts(r);if(!T0)return
   modal(h+'<button class="b g" onclick="G.close()">Close</button>')}
 const shop$=(r,k)=>Math.round((r.pb&&r.pb[k]?0:part$(r,k)*1.35)+lab$(r,k)+(big(r)?c$(150):0)),scrap=r=>Math.max(c$(3),Math.round(c$(price(r))*.08));
 function cmd(a,id,k){if(a==='doc'){treat(id);return}if(a==='body'){bodySheet();return}const r=find(id);if(!r)return;if(a==='sheet'){sheet(id);return}const e=k&&parts(r)[k];
+  if(a==='tow'){const me=P()&&P().pos(),q=me&&using(r)&&window.CFSEA&&CFSEA.shore(me);if(!q){toast('No shore anywhere near.');return}if(!pay(c$(180),'Towed in by a boat tow service'))return;me.x=q[0];me.z=q[1];me.v=0;RO().cmd('off');r.by=1;r.loc=null;G.close();say('A tow boat pulled you in and brought '+low(r)+' home. '+fmt(c$(180))+'.',7000);save();render();return}
   if(a==='look'){if(!with_(r)){toast('You have to be next to it for that.');return}r.ck=NOW();snd('click');if(S.me&&S.me.en)S.me.en=Math.max(3,S.me.en-1)}
   else if(a==='part'){if(!store(r)||!pay(part$(r,k),e[0]+' for '+low(r)))return;(r.pb=r.pb||{})[k]=1}
   else if(a==='order'){if(!pay(part$(r,k),e[0]+' for '+low(r)))return;(r.od=r.od||{})[k]=NOW()+D;toast('Ordered. It comes tomorrow.')}
@@ -125,7 +126,7 @@ let cr=null;function draw(){const me=P()&&P().on()&&P().pos(),T3=RO()&&RO().T&&R
 function html(){const l=hurts(),R0=(S.rides||[]).concat((S.big||[]).filter(c=>!c.co)).filter(r=>parts(r)&&(bad(r).length||r.wk));if(!l.length&&!R0.length)return'';let h='<div class="card"><div class="t">🔧 Broken</div>';if(l.length)h+='<div class="row" style="margin-top:6px"><span>🩹 You: '+l.map(x=>I[x.k].n).join(', ')+'</span><span><button class="chip" onclick="G.brk(\'body\')">Look</button></span></div>';for(const r of R0)h+='<div class="row" style="margin-top:6px"><span>'+esc(nameOf(r))+' <span class="dim">· '+(r.wk?'being fixed, '+durTxt(Math.max(0,r.wk.t-NOW())):bad(r).length+' thing'+(bad(r).length>1?'s':''))+'</span></span><span>'+chip(r)+'</span></div>';return h+'</div>'}
 const chip=r=>parts(r)?'<button class="chip" onclick="G.brk(\'sheet\','+r.id+')">'+(r.wk?'In work':bad(r).length?'⚠ Broken, look':'Check it')+'</button>':'';
 /* the buttons next to it, in 3D */
-function btns(r){if(!r||r.rent||!parts(r))return'';return bad(r).length||r.wk?B(r.wk?'It is being fixed':'🔧 Look what is wrong',['sheet',r.id],1):''}
+function btns(r){if(!r||r.rent||!parts(r))return'';return bad(r).length||r.wk?B(r.wk?'It is being fixed':'🔧 Look what is wrong',['sheet',r.id],1)+(using(r)&&(RO().K[r.k]||{}).w&&mul(r).dead?B('Call a tow boat, '+fmt(c$(180)),['tow',r.id],1):''):''}
 /* you cannot use it at all: why */
 const stuck=r=>{const m=mul(r);return m.dead===2?'It is being worked on.':m.dead?'It is broken. '+(parts(r)[bad(r).find(k=>parts(r)[k][5].dead)]||[])[6]:''};
 window.CFBRK={T,BIGT,I,mul,drove,crash,snap,ensure,done,sheet,cmd,tick,add,fall,report,legs,no,walked,limp,draw,html,chip,btns,stuck,bad,bodySheet,find,part$,shop$};
