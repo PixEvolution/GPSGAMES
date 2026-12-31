@@ -8,8 +8,12 @@ const SC=()=>window.CFSCENE,cl=(x,a,b)=>Math.max(a,Math.min(b,x)),Q=Math.PI/180,
 const open3=f=>/^(roof|carport)$/.test(f.p.c);
 /* ---------- where the pumps are ---------- */
 let LK=null,LV=0;
+/* a shop, a restaurant, a garage: the building it is in is not a home, whatever the map thinks it is */
+const HOMEY=/^(court|fish|beach|disc|nature|park|golf|sos|mini|kart|zoo)$/;
+function trade(d,l){const M=d.M;for(const q of l){if(HOMEY.test(q.k))continue;const x=(q.X-d.x)*M,y=(q.Y-d.y)*M;if(x<-20||y<-20||x>M+20||y>M+20)continue;let f=null,b=q.k==='fuel'?32:13;for(const g of d.build){if(g.p.lo||g.p.tw||open3(g))continue;const B=g.B,D=Math.hypot(Math.max(B[0]-x,0,x-B[2]),Math.max(B[1]-y,0,y-B[3]));if(D>=b)continue;const a=(B[2]-B[0])*(B[3]-B[1]);if(a<38)continue;const e=D===0&&CFTL.inPoly(g.g,x/M,y/M)?-1:D;if(e<b){b=e;f=g}}
+  if(!f||f.p.k!=='house'&&f.p.k!=='small')continue;const p=f.p;p.k=q.k==='repair'?'ware':'biz';p.shop=1;if(/^(house|detached|bungalow|duplex|semidetached_house|terrace|residential|garage|garages|shed)$/.test(p.c))p.c='';if(!p.r||p.r==='unknown')p.r='flat';p.h=Math.max(4.4,p.h===5.2?4.8:p.h);f.c=null;f.rf=f.fr=undefined}}
 /* gives a map square its gas stations. Runs again when the list of places changes */
-function prep(d){const l=SC().pois(1);if(l!==LK){LK=l;LV++}if(d.gv===LV)return d.gas;d.gv=LV;const M=d.M;d.gas=[];d.build=d.build.filter(f=>!f.p.syn);for(const f of d.build)if(f.p.gas){f.p.gas=null}d.bg=d.b3=null;
+function prep(d){const l=SC().pois(1);if(l!==LK){LK=l;LV++}if(d.gv===LV)return d.gas;d.gv=LV;const M=d.M;d.gas=[];d.build=d.build.filter(f=>!f.p.syn);for(const f of d.build)if(f.p.gas){f.p.gas=null}d.bg=d.b3=null;try{trade(d,l)}catch(e){}
   for(const q of l){if(q.k!=='fuel'||!q.raw)continue;const x=(q.X-d.x)*M,y=(q.Y-d.y)*M;if(x<0||y<0||x>=M||y>=M)continue;let f=null,b=45;
     for(const g of d.build){if(g.p.c!=='roof'||g.p.gas)continue;const B=g.B,D=Math.hypot(Math.max(B[0]-x,0,x-B[2]),Math.max(B[1]-y,0,y-B[3])),o=SC().box(g,M);if(o.ar<55||Math.min(o.w,o.h)<2.6)continue;const e=D+(o.ar<90?8:0);if(e<b){b=e;f=g}}
     if(!f)f=made(d,x,y);if(!f)continue;const o=SC().box(f,M),st={q:q.raw,n:q.n,f,hue:HUE[Math.floor(SC().hash(Math.round(q.raw.lat*1e4),Math.round(q.raw.lng*1e4))*6)],pumps:[]};f.p.gas=st;f.p.h=cl(f.p.h,4.8,6.5);f.rf=null;
