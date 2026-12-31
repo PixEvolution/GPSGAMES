@@ -118,7 +118,7 @@ mercedes.*(vito|viano|v-class|metris)|1996-2026|cabk|500 191 190 310|mb|vert
 mercedes.*sprinter|1995-2026|van|591 199 262 366|mb|vert
 mercedes.*citan|2012-2026|ludov|432 183 181 270|mb|vert
 smart|1998-2026|micro|270 156 154 187|round|vert
-audi.*(tt)|1999-2026|coupe|418 184 135 247|audi|slim
+audi.*( tt| tts| ttrs)( |$)|1999-2026|coupe|418 184 135 247|audi|slim
 audi.*r8|2007-2023|mid|443 193 125 265|audi|slim
 audi.*(a5|a7|s5|s7|rs5|rs7)|2008-2026|fast|480 190 140 283|audi|slim
 audi.*(a1|a3|s3|rs3)|1996-2026|golf|429 178 143 263|audi|slim
@@ -366,7 +366,13 @@ function of(s,kind){if(s.bike||s.trl||!s.make)return'';const n=nameOf(s),LN=wind
     else if(ge&&window.CFGENS.TRUCK.test(d)){if(rw)d+=/Regular/.test(rw.cab)?'':/Crew|Mega|Double|Unlimited|^$/.test(rw.cab)?'c':'x';else if(d==='mod'){if(cab==='')L=[L[0]-25,L[1],L[2]-3,L[3]-20];d+=cab||''}else if(cab||L[0]>=550){/* the big ones of the late nineties are written down with the longer cab */d+=cab||'';const l=L[0],e=cab==='c'?l>=550?14:l>=500?65:45:cab?l>=550?0:45:-42;L=[L[0]+e,L[1],L[2]+2,L[3]+e]}}
     /* the measured body has the last word on what kind of car it is: an SUV of a sedan maker is no sedan, and a car with a trunk is no hatchback */
     {const SD=/^(sedan|large|smooth2?|cabf2?|aero|coupe)$/.test(d),HB=/^(golf|hatch)$/.test(d),b=rw?rw.b:'',z=rw?LN.sizeOf(rw):[],H=z[2]||L[2],M=' '+n+' ',five=/hatch|5-? ?d(oo)?r| 5 |type r| (st|rs|gt|im|speed ?3|speed3|sport) |mazdaspeed/.test(M);
-     if(!conv&&(SD||HB)&&(b==='u'||!b&&/^(suv|cross)$/.test(kind)))d=/ (x2|x4|x6|fx\d*|qx70) |gl[ce].*coupe/.test(M)?'suvc':H>=183||kind==='suv'&&H>=177?'suv':H<=160?'cross2':'cross';
+     const cl=s.cls||'',wag=/Wagon/.test(cl)&&/ (avant|sportcombi|sportwagen|alltrack|cruiser|skyhawk|allroad) /.test(M);
+     if(/ (suburban|tahoe|yukon|expedition|navigator|escalade|sequoia|armada) /.test(M)&&/^(pickup|truck|modc?|cross2?|sedan|large)$/.test(d))d='suv';
+     else if(wag&&/^(coupe|convert|notch|golf|sedan|cabf|cabf2|fast)$/.test(d))d='wagon';
+     else if(d==='coupe'&&/^audi (a4|s4|rs4|a6|s6|rs6|a8|s8|a3|s3) /.test(n+' ')&&!/coupe|2 ?dr/.test(M))d='sedan';
+     else if(d==='coupe'&&/ (quattroporte|ghibli|cls\d*) /.test(M))d='sedan';else if(/^cadillac xts/.test(n))d='large';else if(/ (cla|a) ?\d{2,3}/.test(M)&&/^mercedes/.test(n)&&HB)d='sedan';
+     else if(/^mazda b?\d{4} /.test(n+' ')&&HB)d='rnd';else if(/x1\/?9/.test(M))d='sports';
+     else if(!conv&&(SD||HB)&&(b==='u'||!b&&/^(suv|cross)$/.test(kind)))d=/ (x2|x4|x6|fx\d*|qx70) |gl[ce].*coupe/.test(M)?'suvc':H>=183||kind==='suv'&&H>=177?'suv':H<=160?'cross2':'cross';
      else if((SD||HB)&&(b==='n'||b==='m'||kind==='minivan'))d='minivan';
      else if(SD&&d!=='coupe'&&b==='h'&&z[0]<=456&&!/ (s80|rs ?7|a7) /.test(M))d='golf';
      else if(HB&&(b==='s'||b==='c')&&z[6]>=25){if(five||kind==='hatch'&&!/^(bmw|audi|mercedes|saab|honda)/.test(n)&&(s.pk||0)%2===0){z[0]=Math.max(400,z[0]-10);z[6]=0;rs=z.join('-')}else d=/2 ?dr|2-door| 1[23]\d ?i? /.test(M)||b==='c'&&!/ cla/.test(M)?'coupe':'sedan'}
