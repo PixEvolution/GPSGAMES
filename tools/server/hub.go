@@ -28,7 +28,12 @@ type Client struct {
 	has  bool
 	seq  int
 	t0   time.Time
-	v    int // what this game understands. 2: people who are away
+	v    int // what this game understands. 2: people who are away, 3: riding along
+
+	seats, npc int // the vehicle you drive: how many seats, and which ones your own passengers are in
+	car, seat  int // whose vehicle you sit in, and where
+	ask, askS  int // the seat you asked for
+	askT       time.Time
 }
 
 func (c *Client) end(why string) { c.once.Do(func() { c.why = why; close(c.gone) }) }
@@ -124,6 +129,11 @@ func (h *Hub) tick(k int) {
 		return
 	}
 	now := t.UnixMilli()
+	for _, c := range h.c {
+		if d := h.c[c.car]; c.car != 0 && d != nil && d.has {
+			c.at, c.has, c.seq = d.at, true, k
+		}
+	}
 	for _, g := range h.ghosts {
 		if (k+g.n)%10 == 0 && g.turn(now) {
 			b, _ := json.Marshal(g.card())
@@ -134,7 +144,7 @@ func (h *Hub) tick(k int) {
 	for _, c := range h.c {
 		p := [][]any{}
 		for _, o := range h.c {
-			if o == c || !o.has {
+			if o == c || !o.has || o.car != 0 { // whoever rides along is where the car is
 				continue
 			}
 			if (k+o.n)%20 == 0 || c.has && o.seq > k-3 && meters(c, o) < 2500 {
@@ -177,6 +187,9 @@ func (c *Client) card() map[string]any {
 	if c.me != nil {
 		m["me"] = c.me
 	}
+	if c.car != 0 {
+		m["d"], m["s"] = c.car, c.seat
+	}
 	return m
 }
 
@@ -188,7 +201,9 @@ func (h *Hub) list() []map[string]any {
 		w := "just came in"
 		if c.has {
 			w = map[float64]string{1: "on foot", 2: "driving"}[c.at[4]]
-			if w == "driving" && c.at[3] != 0 {
+			if c.car != 0 {
+				w = "riding along"
+			} else if w == "driving" && c.at[3] != 0 {
 				w = "driving " + strconv.Itoa(int(math.Abs(c.at[3])*2.237+.5)) + " mph"
 			}
 		}
@@ -299,6 +314,7 @@ func (h *Hub) serve(ctx context.Context, ws *websocket.Conn, acc *Account, v int
 		}
 	}
 	h.mu.Lock()
+	h.empty(c, false)
 	delete(h.c, c.n)
 	b, _ = json.Marshal(map[string]any{"t": "out", "id": c.n})
 	h.all(b, nil)
@@ -315,6 +331,10 @@ func (h *Hub) read(c *Client, b []byte) {
 		T  string
 		P  []float64
 		Me json.RawMessage
+		To int
+		S  int
+		Ok bool
+		A  json.RawMessage
 	}
 	if json.Unmarshal(b, &m) != nil {
 		return
@@ -341,7 +361,13 @@ func (h *Hub) read(c *Client, b []byte) {
 		}
 		p[4] = math.Round(p[4])
 		h.mu.Lock()
-		c.at, c.has, c.seq = p, true, h.now
+		if c.car == 0 { // riding along you are where the car is, whatever your game says
+			was := c.driving()
+			c.at, c.has, c.seq = p, true, h.now
+			if was && !c.driving() {
+				h.empty(c, false)
+			}
+		}
 		h.mu.Unlock()
 	case "me":
 		var z bytes.Buffer
@@ -350,8 +376,12 @@ func (h *Hub) read(c *Client, b []byte) {
 		}
 		h.mu.Lock()
 		c.me = z.Bytes()
+		c.seats, c.npc = seatsOf(c.me)
+		h.empty(c, true)
 		q, _ := json.Marshal(map[string]any{"t": "me", "id": c.n, "me": c.me})
 		h.all(q, c)
 		h.mu.Unlock()
+	case "ask", "let", "mv", "hop", "act":
+		h.ride(c, &rideMsg{T: m.T, To: m.To, S: m.S, Ok: m.Ok, A: m.A})
 	}
 }

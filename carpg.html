@@ -198,7 +198,7 @@ setTimeout(function(){if(!done){var s=document.getElementById('fronts');if(s)s.i
 <script src="cf-bikes.js" onerror="void 0"></script>
 <script src="cf-race.js" onerror="void 0"></script><script src="cf-street.js" onerror="void 0"></script><script src="cf-cops.js" onerror="void 0"></script><script src="cf-intro.js" onerror="void 0"></script><script src="cf-front.js" onerror="void 0"></script>
 <script src="cf-traffic.js" onerror="void 0"></script><script src="cf-flow.js" onerror="void 0"></script><script src="cf-train.js" onerror="void 0"></script>
-<script src="cf-fix.js" onerror="void 0"></script><script src="cf-online.js" onerror="void 0"></script><script src="cf-mark.js" onerror="void 0"></script><script src="cf-touch.js" onerror="void 0"></script><script src="cf-cloud.js" onerror="void 0"></script>
+<script src="cf-fix.js" onerror="void 0"></script><script src="cf-online.js" onerror="void 0"></script><script src="cf-ride.js" onerror="void 0"></script><script src="cf-mark.js" onerror="void 0"></script><script src="cf-touch.js" onerror="void 0"></script><script src="cf-cloud.js" onerror="void 0"></script>
 
 <script>
 /* CARPG — Redline Digital. Engine file. Car table lives in cf-cars.js. */
@@ -1199,8 +1199,8 @@ function makeOffer(sh,car,t){const pos=car.loc,type=sh.type;let pk,dr,what='',ci
   else if(type==='mail'){pay=3.5+1.0*dMi}
   else if(type==='long'){pay=80+1.9*dMi}
   else{pay=25+1.6*dMi;if(Math.random()<.2)tip=R(10,30)}
-  const co=coKey(sh,{pick:pk}),up=coBonus(co);pay*=(1+up)*INF();tip*=INF();
-  return{co,up,city,pick:pk,drop:dr,what,toMi:+toMi.toFixed(1),dMi:+dMi.toFixed(1),pay:Math.round(pay*payF()*100)/100,tip:Math.round(tip*payF()*100)/100,sg,mi:0}}
+  /* they have to fit into the seats that are free. Five and more pay for a big car */const np=type==='ride'&&window.CFRIDE?CFRIDE.party(CFRIDE.room(car)):1;if(np>4)pay*=1.45;const co=coKey(sh,{pick:pk}),up=coBonus(co);pay*=(1+up)*INF();tip*=INF();
+  return{co,up,city,pick:pk,drop:dr,what,toMi:+toMi.toFixed(1),dMi:+dMi.toFixed(1),pay:Math.round(pay*payF()*100)/100,tip:Math.round(tip*payF()*100)/100,sg,mi:0,...(np>1?{np}:{})}}
 const perMile=o=>o.pay/Math.max(0.5,o.toMi+o.dMi);
 function startShift(){if(S.shift||S.trip||S.race)return;const car=carById(+$('wcar').value),wv=String($('wtype').value).split(':'),type=wv[0],hrs=clamp(Math.round(+$('whrs').value)||4,1,12),auto=Math.max(0,+$('wauto').value||0);
   if(!car||!canDrive(car)){toast('You need a running car that is with you.');return}
@@ -1313,10 +1313,10 @@ function jobLegDone(tr,car,end,done){const sh=S.shift;if(sh.job)sh.job.mi+=done;
 function quitShift(){const sh=S.shift;if(!sh)return;const car=carById(sh.carId);G.close();if(S.trip&&S.trip.job)stopTrip();if(S.shift){if(car&&sh.job){coMark(coKey(sh,sh.job),'bad');const g=jobGas(sh,car);if(g>=1)money(-g,'Gas while working')}endShift('You went offline.')}ui.tab='map';render()}
 const cargoJob=ty=>ty==='haul'||ty==='long'||ty==='parts'||ty==='mail';
 function shiftText(sh){const j=sh.job,ty=sh.type;if(sh.stage==='toFuel')return'heading to '+sh.fuelAt.label+' for gas';if(sh.stage==='offer')return'an offer is waiting';if(sh.stage==='toPick')return'heading to '+j.pick.label;
-  if(sh.stage==='toDrop')return(ty==='ride'?'driving the rider to ':cargoJob(ty)?(ty==='parts'||ty==='mail'?'taking ':'hauling ')+j.what+' to ':'delivering to ')+j.drop.label;
-  if(sh.stage==='load')return(ty==='ride'?'waiting for the rider at ':cargoJob(ty)?'loading '+j.what+' at ':'waiting on the order at ')+j.pick.label;return sh.emp?'on the clock for '+sh.emp.n+', waiting for a run':'online, waiting for an offer'}
+  if(sh.stage==='toDrop')return(ty==='ride'?j.np>1?'driving '+j.np+' riders to ':'driving the rider to ':cargoJob(ty)?(ty==='parts'||ty==='mail'?'taking ':'hauling ')+j.what+' to ':'delivering to ')+j.drop.label;
+  if(sh.stage==='load')return(ty==='ride'?j.np>1?'waiting for '+j.np+' riders at ':'waiting for the rider at ':cargoJob(ty)?'loading '+j.what+' at ':'waiting on the order at ')+j.pick.label;return sh.emp?'on the clock for '+sh.emp.n+', waiting for a run':'online, waiting for an offer'}
 function offerHtml(sh){const o=sh.offer;if(!o||sh.stage!=='offer')return'';const ty=sh.type;
-  return'<div class="say"><div class="row"><span class="t">'+({ride:'Ride request',haul:'Hauling job',long:'Long-distance load',parts:'Parts run',mail:'Courier run'}[ty]||'Delivery offer')+'</span><span class="price">'+fmt(o.pay)+'</span></div><div>'+(cargoJob(ty)?'Move '+esc(o.what)+'<br>':'')+'Pickup: <b>'+esc(o.pick.label)+'</b>, '+o.toMi+' mi away<br>Drop-off: <b>'+esc(o.drop.label)+'</b>, '+o.dMi+' mi more</div><div class="dim">'+(o.toMi+o.dMi).toFixed(1)+' mi total · '+fmt(perMile(o))+' a mile'+(o.sg>1?' · busy time, pay is up '+Math.round((o.sg-1)*100)+'%':'')+(ty==='food'?' · includes the tip the customer added':'')+(o.up?' · they know you, pay is up '+Math.round(o.up*100)+'%':'')+'</div>'+(o.co&&!APPS.includes(o.co)?'<div class="dim">'+esc(o.co)+': '+esc(coText(o.co))+'</div>':'')+'<div class="dim">Be late and the pay is docked 20%. Crash with the load and you are not paid.</div><button class="b" onclick="G.offerYes()">Accept</button><button class="b g" onclick="G.offerNo()">Decline</button><div class="dim">It goes to another driver in about 35 seconds.</div></div>'}
+  return'<div class="say"><div class="row"><span class="t">'+({ride:o.np>1?'Ride request, '+o.np+' people':'Ride request',haul:'Hauling job',long:'Long-distance load',parts:'Parts run',mail:'Courier run'}[ty]||'Delivery offer')+'</span><span class="price">'+fmt(o.pay)+'</span></div><div>'+(cargoJob(ty)?'Move '+esc(o.what)+'<br>':'')+'Pickup: <b>'+esc(o.pick.label)+'</b>, '+o.toMi+' mi away<br>Drop-off: <b>'+esc(o.drop.label)+'</b>, '+o.dMi+' mi more</div><div class="dim">'+(o.toMi+o.dMi).toFixed(1)+' mi total · '+fmt(perMile(o))+' a mile'+(ty==='ride'&&window.CFRIDE?' · '+(o.np||1)+' of your '+(CFRIDE.count(carById(sh.carId).spec)-1)+' passenger seats':'')+(o.sg>1?' · busy time, pay is up '+Math.round((o.sg-1)*100)+'%':'')+(ty==='food'?' · includes the tip the customer added':'')+(o.up?' · they know you, pay is up '+Math.round(o.up*100)+'%':'')+'</div>'+(o.co&&!APPS.includes(o.co)?'<div class="dim">'+esc(o.co)+': '+esc(coText(o.co))+'</div>':'')+'<div class="dim">Be late and the pay is docked 20%. Crash with the load and you are not paid.</div><button class="b" onclick="G.offerYes()">Accept</button><button class="b g" onclick="G.offerNo()">Decline</button><div class="dim">It goes to another driver in about 35 seconds.</div></div>'}
 
 /* ---------- parts stores ----------
    Parts for work you do yourself come from a real parts store. You pay when you order. Then you either go pick them up

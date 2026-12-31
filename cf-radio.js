@@ -11,14 +11,14 @@ const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}},esc=
 const HOME={},RIDE={ride:1};const hsh=t=>{let h=7;for(const c of String(t))h=Math.imul(h^c.charCodeAt(0),16777619);h^=h>>>13;h=Math.imul(h,1540483477);return(h^h>>>15)>>>0};
 const up=()=>{const e=document.getElementById('front');return!!(e&&e.isConnected&&getComputedStyle(e).display!=='none')};
 function sit(){if(!S||!S.garage)return null;const P=window.CFPLAY,ct=S.ctl;let c=null;try{
-  if(ct){if(ct.k!=='drive'||!P||!P.on())return null;c=ct.td!=null&&ct.td!==0?listingById(ct.td):carById(ct.c);const p=P.pos();if(p&&p.gb&&!p.gb.run&&c&&c.dead)return null}
+  if(ct){if(ct.k==='ride'&&window.CFON){const o=CFON.peek().O[ct.d],q=o&&o.car;return q&&q.r?{ride:1,k:'p'+ct.d,rs:q.r}:null}if(ct.k!=='drive'||!P||!P.on())return null;c=ct.td!=null&&ct.td!==0?listingById(ct.td):carById(ct.c);const p=P.pos();if(p&&p.gb&&!p.gb.run&&c&&c.dead)return null}
   else if(S.race)c=carById(S.race.carId);
   else if(S.trip&&S.trip.mode!=='walk'){const tr=S.trip,n=tripNow(NOW());if(!n||n.done||tr.legs[n.leg].pickup)return null;if(tr.mode==='ride'||tr.mode==='tow'){RIDE.k=tr.legs[0].t0;return RIDE}c=tripCar(tr);if(c&&c.dead)return c}
   else return null}catch(e){return null}
   if(!c||c.dead&&!S.trip||c.spec&&(c.spec.bike||c.spec.trl))return null;return c}
 function car(){if(typeof S==='undefined'||!S||!S.garage||up())return HOME;const c=sit();if(c)return c;return ui.tab!=='map'||open()?HOME:null}
 /* the station of that radio, or 'off'. A car you never touched the radio of still has the station of whoever had it before you */
-function idOf(c){if(!c)return'off';if(c===HOME)return o.on?o.s:'off';if(!M)return'off';if(c.ride)return M.st[hsh('r'+c.k)%M.st.length].id;return c.rs&&(c.rs==='off'||M.st.some(s=>s.id===c.rs))?c.rs:M.st[hsh('c'+c.id+(c.spec&&c.spec.model||''))%M.st.length].id}
+function idOf(c){if(!c)return'off';if(c===HOME)return o.on?o.s:'off';if(!M)return'off';if(c.ride)return c.rs&&(c.rs==='off'||M.st.some(s=>s.id===c.rs))?c.rs:M.st[hsh('r'+c.k)%M.st.length].id;return c.rs&&(c.rs==='off'||M.st.some(s=>s.id===c.rs))?c.rs:M.st[hsh('c'+c.id+(c.spec&&c.spec.model||''))%M.st.length].id}
 const id0=()=>idOf(car()),keyOf=c=>!c?'':c===HOME?'home':c.ride?'r'+c.k:'c'+c.id;
 /* cars from before every car had its own station keep the one you listened to */
 function old(){if(typeof S==='undefined'||!S||!S.garage||S.rad1)return;S.rad1=1;for(const c of S.cars||[])if(!c.rs)c.rs=o.on?o.s:'off'}
@@ -88,5 +88,5 @@ const css=document.createElement('style');css.textContent='#cfrad{position:absol
 document.addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test((e.target||{}).tagName))return;const m=document.getElementById('modal');if(m&&m.style.display==='flex')return;if(e.key.toLowerCase()==='b'){e.preventDefault();next(e.shiftKey?-1:1)}else if(e.key==='-'||e.key==='='||e.key==='+'){e.preventDefault();step(e.key==='-'?-1:1)}});
 /* the list is small, and the buttons need it even while the radio is off */setTimeout(load,1200);
 setInterval(()=>{try{tick();btn();volBtn()}catch(e){window.CFRADERR=e}},250);
-window.CFRADIO={/* you bought it: the radio is still on the seller's station */carry:(l,c)=>{const i=idOf(l);if(M||l.rs)c.rs=i},where:()=>keyOf(car()),id:id0,sitting:()=>!!sit(),up,next,set,vol,step,volume:()=>Math.round(o[vk()]*100),page,car,air:()=>{const s=st();return s&&[s.id,...air(s),file(s.l[air(s)[0]])]},peek:()=>({on:!!(cur&&cur.src),id:cur&&cur.id,o,ac:ac&&ac.state,g:G&&G.gain.value,n:bufs.size}),now:()=>{const s=st();return isOn()&&s?{dial:dial(s),fm:s.fm,n:s.n,line:line(),c:s.c}:null},label};
+window.CFRADIO={idOf,/* you bought it: the radio is still on the seller's station */carry:(l,c)=>{const i=idOf(l);if(M||l.rs)c.rs=i},where:()=>keyOf(car()),id:id0,sitting:()=>!!sit(),up,next,set,vol,step,volume:()=>Math.round(o[vk()]*100),page,car,air:()=>{const s=st();return s&&[s.id,...air(s),file(s.l[air(s)[0]])]},peek:()=>({on:!!(cur&&cur.src),id:cur&&cur.id,o,ac:ac&&ac.state,g:G&&G.gain.value,n:bufs.size}),now:()=>{const s=st();return isOn()&&s?{dial:dial(s),fm:s.fm,n:s.n,line:line(),c:s.c}:null},label};
 })();
