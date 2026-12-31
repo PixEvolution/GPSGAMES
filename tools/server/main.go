@@ -14,12 +14,13 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 )
 
-const version = "1.3.0"
+const version = "1.4.0"
 
 //go:embed ui.html
 var uiPage string
@@ -234,7 +235,7 @@ func (a *App) state() map[string]any {
 		up = int(time.Since(since).Seconds())
 	}
 	return map[string]any{"on": on, "up": up, "name": c.Name, "max": c.Max, "tun": st, "msg": msg, "host": host, "game": a.gameURL, "owner": owner, "ownMsg": ownMsg,
-		"players": a.hub.list(), "accounts": a.store.accounts(), "log": log, "dir": a.dir, "fixed": c.Host, "key": c.Key != "", "ver": version}
+		"players": a.hub.list(), "accounts": a.store.accounts(), "log": log, "dir": a.dir, "fixed": c.Host, "key": c.Key != "", "auto": autoOn(), "canAuto": canAuto, "ver": version}
 }
 
 // the window. Only this computer can open it, and only the page itself can press its buttons
@@ -320,6 +321,8 @@ func (a *App) uiHandler() http.Handler {
 			if err = a.store.block(q.ID, b); err == nil && b {
 				a.hub.kick(q.ID, "The host blocked you on this server.")
 			}
+		case "auto":
+			err = setAuto(q.V == "1")
 		case "folder":
 			openPath(a.dir)
 		case "quit":
@@ -371,6 +374,13 @@ func main() {
 	}
 	srv := &http.Server{Handler: a.uiHandler(), ReadHeaderTimeout: 10 * time.Second}
 	go srv.Serve(l)
+	fixAuto()
+	if slices.Contains(os.Args[1:], "-auto") { // Windows started it at login
+		a.say("Started with Windows")
+		if err := a.turnOn(); err != nil {
+			a.say("Could not switch on: %v", err)
+		}
+	}
 	if env("CARPG_NOBROWSER", "") == "" {
 		openWindow(page)
 	}

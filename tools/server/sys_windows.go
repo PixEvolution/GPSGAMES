@@ -1,15 +1,18 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"syscall"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 )
 
 func hide(c *exec.Cmd) {
@@ -76,4 +79,85 @@ func fail(m string) {
 	t, _ := windows.UTF16PtrFromString(m)
 	h, _ := windows.UTF16PtrFromString("CARPG Server")
 	windows.MessageBox(0, t, h, windows.MB_ICONERROR)
+}
+
+// Windows' own list of programs that start at login. Task Manager shows the same list and can switch an entry off in a second place
+const (
+	canAuto  = true
+	runKey   = `Software\Microsoft\Windows\CurrentVersion\Run`
+	runOff   = `Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run`
+	autoName = "CARPG Server"
+)
+
+func autoLine() (string, error) {
+	e, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	long := func(p string) string {
+		if q, err := filepath.EvalSymlinks(p); err == nil {
+			p = q
+		}
+		return strings.ToLower(p)
+	}
+	// opened inside the zip, it runs from a place Windows cleans up
+	if strings.HasPrefix(long(e), long(os.TempDir())+`\`) {
+		return "", errors.New("the program is still inside the zip. Quit, right click the zip, pick Extract All, and start it from the new folder")
+	}
+	l := `"` + e + `" -auto`
+	if len(l) > 260 {
+		return "", errors.New("the folder name is too long for Windows. Move the program to a shorter place")
+	}
+	return l, nil
+}
+
+func autoOn() bool {
+	k, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE)
+	if err != nil {
+		return false
+	}
+	defer k.Close()
+	if _, _, err = k.GetStringValue(autoName); err != nil {
+		return false
+	}
+	o, err := registry.OpenKey(registry.CURRENT_USER, runOff, registry.QUERY_VALUE)
+	if err != nil {
+		return true
+	}
+	defer o.Close()
+	b, _, err := o.GetBinaryValue(autoName)
+	return err != nil || len(b) == 0 || b[0]&1 == 0
+}
+
+func setAuto(on bool) error {
+	k, _, err := registry.CreateKey(registry.CURRENT_USER, runKey, registry.SET_VALUE)
+	if err != nil {
+		return err
+	}
+	defer k.Close()
+	if !on {
+		if err = k.DeleteValue(autoName); err == registry.ErrNotExist {
+			err = nil
+		}
+		return err
+	}
+	l, err := autoLine()
+	if err != nil {
+		return err
+	}
+	if o, e := registry.OpenKey(registry.CURRENT_USER, runOff, registry.SET_VALUE); e == nil {
+		o.DeleteValue(autoName)
+		o.Close()
+	}
+	return k.SetStringValue(autoName, l)
+}
+
+// the program was moved, or this is a newer one: the next login starts this one
+func fixAuto() {
+	if l, err := autoLine(); err == nil && autoOn() {
+		if k, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.SET_VALUE); err == nil {
+			k.SetStringValue(autoName, l)
+			k.Close()
+		}
+	}
 }
