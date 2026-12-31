@@ -154,7 +154,10 @@ void bend(inout vec3 p,float pt){int f=int(aD.w+.5);bool seat=(f&128)!=0;float t
 bool bit(float v){return ((int(aK.z+.5)>>int(v+.5))&1)!=0;}
 bool gone(){int f=int(aD.w+.5),g=int(aK.y+.5);if(g==0)return false;if(g==8)return !bit(aE.w);if(g==9)return !bit(aF.z);bool he=(f&4)!=0;if((f&32)!=0)return true;float hat=floor(aE.z/8.+.01),gl=mod(aE.z,8.);
   return g==5?false:g==6?!he:he?true:g==1?hat>.5||!bit(aF.x):g==2?!bit(aF.x):g==3?!bit(aF.y):g==4?hat<.5||!bit(hat):gl<.5||!bit(gl);}
-`+s.vertexShader.replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
+`+s.vertexShader.replace('#include <shadowmap_vertex>',`#ifdef USE_SHADOWMAP
+{/* close under a roof the shadow would begin below the top of your head */int f=int(aD.w+.5);if((f&128)!=0)worldPosition.y-=.32;}
+#endif
+#include <shadowmap_vertex>`).replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
 /* packed, because a phone allows only 16 of these */unp();aS=vec4(mod(aSk.x,8.),sign(aSk.y),aSk.zw);aK=vec3(mod(floor(aSk.x/8.),32.),floor(aSk.x/256.),abs(aSk.y)-1.);if(aS.x>.5&&aS.x<1.5&&position.y>1.3){float q=smoothstep(1.3,1.42,position.y)*smoothstep(.215,.165,abs(position.x));objectNormal=normalize(mix(objectNormal,vec3(aS.y*.25,smoothstep(1.36,1.44,position.y),position.z*14.),q*.8));}bend(objectNormal,0.);{int k=int(aK.x+.5),f=int(aD.w+.5),tp=int(aE.w+.5),bt=int(aF.z+.5);float x=position.x,y=position.y;bool arm=aS.x>.5&&aS.x<1.5,lng=tp==1||tp==2||tp==3||tp==5,bare=bt==1||bt==5;vec3 sk=up(aC.x),tc=up(aC.y),pc=up(aC.z),hc=up(aC.w);
 vec3 a=k==0?sk:k==1?(tp==4&&arm?sk:tp==3?(arm?tc*.93:up(aG.w)):tc):k==5?(lng?tc:sk):k==6?(bare?sk:pc):k==2?(bt==5&&aS.x>1.5&&aS.x<2.5?sk:pc):k==3?hc:k==4?up(aG.x):k==7?vec3(.74):k==8?vec3(.012,.014,.018):k==9?vec3(.6,.63,.66):k==10?sk*mix(vec3(.72,.4,.38),vec3(.75,.3,.3),mod(aE.x,2.)):k==11?up(aG.y):k==12?tc*.93:k==13?mix(hc,sk,.45):k==14?up(aG.z):k==15?(mod(aF.w,2.)>.5?vec3(.03,.025,.02):vec3(.7)):k==16?vec3(.55):vec3(.012,.015,.02);
 vF=vec4(mod(aE.x,2.),aF.x,aF.y,aS.w);vec2 qa=two(aH.y),qb=two(aH.z),qc=two(aH.w);vG=vec4(qb.y,qc.x,qc.y,k==3||k==13?aS.z:0.);
@@ -199,7 +202,7 @@ if(K==20.||K==0.||K==5.||K==6.){
 /* light goes a little way into skin and comes back out red, and skin is never quite dry */outgoingLight+=diffuseColor.rgb*vec3(.11,.026,.012)*Lc*smoothstep(-.4,.05,nl)*(1.-smoothstep(.05,.5,nl));outgoingLight+=Lc*(.016*pow(hs2,14.)+.012*pow(hs2,50.));}
 else if(K==4.||K==15.||K==8.)outgoingLight+=Lc*.03*pow(hs2,26.);else if(K!=3.&&K!=13.)outgoingLight+=diffuseColor.rgb*(.3*pow(1.-nv2,3.))*(.4+Lc*.12);}
 #endif
-#include <opaque_fragment>`)};m.customProgramCacheKey=()=>'cfppl9';
+#include <opaque_fragment>`)};m.customProgramCacheKey=()=>'cfppl10';
   /* the shadow on the ground bends at the same joints */const dm=m.userData.dm=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide});dm.onBeforeCompile=s=>{const q={vertexShader:'@@#include <begin_vertex>',fragmentShader:'',uniforms:{}};m.onBeforeCompile(q);const[a,b]=q.vertexShader.split('@@');s.vertexShader=a+s.vertexShader.replace('#include <begin_vertex>',b.replace('#include <begin_vertex>','#include <begin_vertex>\nunp();aS=vec4(mod(aSk.x,8.),sign(aSk.y),aSk.zw);aK=vec3(mod(floor(aSk.x/8.),32.),floor(aSk.x/256.),abs(aSk.y)-1.);'))};dm.customProgramCacheKey=()=>'cfppld3';return m}
 /* ---------- colors and clothes ---------- */
 const lin=h=>[1,3,5].map(i=>{const v=parseInt(h.slice(i,i+2),16)/255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)}),pk={},pack=h=>pk[h]||(pk[h]=lin(h).reduce((a,v)=>a*256+Math.round(Math.sqrt(v)*255),0));
