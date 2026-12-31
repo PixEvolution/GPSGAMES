@@ -49,7 +49,7 @@ function start(car,e,v0,x3){const how=e.key;const deer=e.type==='deer',sev=e.wre
   if(car.acc&&car.acc.cam)k.did.cam=1;if(key==='cop')k.did.cops=1;/* they are already there, and their ticket is part of the arrest */
   if(x3){k.here=1;k.at=x3.at}k.dmg=Math.round(dol(e.loss*(sev?270:260)*size*R(.85,1.2)||1500)/10)*10;if(e.wreck)k.dmg=Math.max(k.dmg,Math.round(k.acv*R(1.05,1.6)),dol(9000*size));
   if(!k.one){const o=[[1500,4500],[4000,11000],[9000,22000]][sev];k.oth={nm:x3&&x3.nm||'',car:x3&&x3.car||carName(randomSpec()),ins:Math.random()>=NOINS?1:0,dmg:Math.round(dol(R(o[0],o[1]))/10)*10,bi:0};if(k.fault&&key!=='park'&&Math.random()<[.1,.3,.55][sev])k.oth.bi=Math.round(dol(28000*R(.3,1.7)*(sev?1:.3))/100)*100;k.wit=Math.random()<.5?1:0}
-  const HX=car.spec.bike&&window.CFBIKE?window.CFBIKE.hurt(sev):HURT[sev];if((!deer||car.spec.bike)&&Math.random()<HX[0]){const x=HX;k.hurt=x[1];k.med=dol(x[3]*R(.7,1.4),10);k.medT=k.t+12*D;if(sev)k.did.med=1;
+  const HX=car.spec.bike&&window.CFBIKE?window.CFBIKE.hurt(sev):sev===2&&Math.random()<.45?[.75,'a broken leg',45,14500]:HURT[sev];if((!deer||car.spec.bike)&&Math.random()<HX[0]){const x=HX;k.hurt=x[1];if(window.CFBRK)CFBRK.report(x[1]);k.med=dol(x[3]*R(.7,1.4),10);k.medT=k.t+12*D;if(sev)k.did.med=1;
     if(me){const d=new Date(k.t);d.setHours(0,0,0,0);me.cal.push({id:S.nextId++,k:'off',t:d.getTime(),n:x[2]+1});me.mood=Math.max(5,me.mood-[8,20,30][sev])}}
   if(deer){k.st='open'}else{list();if(sev&&!x3)cops(k)}
   list().unshift(k);if(list().length>12)L().cr=list().filter((x,i)=>i<12||x.st!=='done');
