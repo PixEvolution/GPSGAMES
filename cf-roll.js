@@ -130,7 +130,7 @@ let _m=null,_b=null;function bodyOf(k,x,y,z,r,look,t,q,seed){const Z=K[k],s=look
 let fpv=0;function body(look,t){fpv=X().view()===0&&!X().two();const r=cur(),me=P()&&P().pos();if(!r)return SEA()?SEA().body(look,t):null;if(!me||!M)return null;return bodyOf(r.k,me.x,(X().meY()!=null?X().meY():X().H(me.x,me.z))+M.h,me.z,me.r,look,t,M,1)}
 function bodyO(id,k,x,y,z,r,look,t){fpv=0;const q=OT.get(id);return q&&K[k]?bodyOf(k,x,y,z,r,look,t,q,id%97+3):null}
 const hop=()=>{const r=cur();return r?K[r.k].eye+(M?M.h:0):SEA()?SEA().sink():0},far=()=>{const r=cur();return r&&K[r.k].w?cl(K[r.k].L/2.7,1.1,2.5):1};
-const eye=()=>{const r=cur(),me=P()&&P().pos();if(!r||!M||!me||!ready()||r.k==='skate')return null;const k=K[r.k],b=body(Y().me(),0);if(!b)return null;const t=(b.pose.T||0),v=new T.Vector3(0,.92+(k.eye<-.3?.7:.62)*Math.cos(t),.7*Math.sin(t)+(k.eye<-.3?.0:.0)).applyMatrix4(b.m);return{v,p:k.eye<-.3?.26:.37,ln:M.ln*.6}};
+const eye=()=>{const r=cur(),me=P()&&P().pos();if(!r||!M||!me||!ready()||r.k==='skate')return null;const k=K[r.k],b=body(Y().me(),0);if(!b)return null;const t=(b.pose.T||0),v=new T.Vector3(0,.92+(k.eye<-.3?.7:.62)*Math.cos(t),.7*Math.sin(t)+(k.eye<-.3?.0:.0)).applyMatrix4(b.m);return{v,p:k.eye<-.3?.26:.37,ln:M.ln*.35}};
 /* ---------- work: food by bike, and lawns ---------- */
 let mw=null,gm=null;const spot=(o,l,a)=>({lat:+o.lat.toFixed(5),lng:+o.lng.toFixed(5),label:l,a});
 const lawnT=()=>{const m=new Date(NOW()).getMonth(),n=!S.garage||S.garage.lat>=0?m:(m+6)%12;return n>=3&&n<=9&&!snowy()};
