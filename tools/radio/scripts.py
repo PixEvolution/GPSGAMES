@@ -133,7 +133,8 @@ inn=lambda s,t:s+'-in-'+''.join(c for c in t.lower() if c.isalnum())
 INTRO={'nite':{'Midnight Overpass':"Kaz on Nite Run, ninety four one. Brand new on the station. Get up on the highway, roll the windows down, and let the lights slide by. This is Midnight Overpass.",
  'Redline Runner':"It's Kaz. This next one should come with a seat belt. Shift late, brake later, and do not try this with your mother's car. Nite Run. This is Redline Runner.",
  'Wet Asphalt':"Kaz here, slowing it down a little. Wipers on, heater on, nowhere to be. Leave some room in front of you, and listen to this one. Nite Run. This is Wet Asphalt.",
- 'Neon Exit':"Kaz on Nite Run. This one is for everybody who drove right past their own exit, just to hear the end of the song. We've all done it. This is Neon Exit."}}
+ 'Neon Exit':"Kaz on Nite Run. This one is for everybody who drove right past their own exit, just to hear the end of the song. We've all done it. This is Neon Exit.",
+ 'Warehouse District':"Kaz here. Lights off, doors locked. This one is mean. If something falls off your car in the next few minutes, that was the bass. Nite Run. This is Warehouse District."}}
 KZ,RE,WR,AX=DJ['nite']['v'],DJ['low']['v'],DJ['torq']['v'],DJ['rock']['v']
 CALL={'nite':[
 [(*KZ,"You're on Nite Run. Who's this?"),('pm9',1.0,"It's Deuce. My car is stock."),(*KZ,"Deuce, I can hear the blow off valve right now."),('pm9',1.0,"That's the wind.")],
