@@ -4,12 +4,12 @@
 const PAINT=[['White','#e4e6e8',24],['Black','#2b2e33',19],['Gray','#7d838b',16],['Silver','#b9bfc6',15],['Blue','#2f5f9e',10],['Red','#b3312c',9],['Green','#3c6b4b',3],['Beige','#c2b08d',2],['Brown','#6e4d38',2]];
 const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0)/4294967296};
 /* a car keeps its color from the ad to your garage, because both carry the same eoff number */
-function paint(o){if(o.pc!=null&&PAINT[o.pc])return PAINT[o.pc];const s=o.spec||o;let x=hash((o.eoff!=null?String(o.eoff):'')+'|'+s.y+s.make+s.model)*100;for(const p of PAINT){x-=p[2];if(x<0)return p}return PAINT[0]}
+function paint(o){if(o.spec&&o.spec.big)return['',o.color||'#e9ebed'];if(o.pc!=null&&PAINT[o.pc])return PAINT[o.pc];const s=o.spec||o;let x=hash((o.eoff!=null?String(o.eoff):'')+'|'+s.y+s.make+s.model)*100;for(const p of PAINT){x-=p[2];if(x<0)return p}return PAINT[0]}
 /* ---------- which body a car has ----------
    The official class says a lot, and the model name settles the rest. */
 const has=(m,re)=>re.test(m);
 /* the general kind, or a certain car when cf-looks.js knows it */
-const designOf=s=>{const k=bodyOf(s);let d=LOOK&&k!=='bike'&&k!=='trailer'?LOOK.of(s,k)||k:k;/* the steering wheel stays where the car was built for */if(s.wh&&LOOK&&k!=='bike'&&k!=='trailer'){const v=(d.charAt(1)===':'?d:'d:'+d).split('/');while(v.length<4)v.push('');v[4]=s.wh;d=v.join('/')}
+const designOf=s=>{if(s.big)return'rig-'+s.big+(s.lv!=null?':'+s.lv:'');const k=bodyOf(s);let d=LOOK&&k!=='bike'&&k!=='trailer'?LOOK.of(s,k)||k:k;/* the steering wheel stays where the car was built for */if(s.wh&&LOOK&&k!=='bike'&&k!=='trailer'){const v=(d.charAt(1)===':'?d:'d:'+d).split('/');while(v.length<4)v.push('');v[4]=s.wh;d=v.join('/')}
   /* parts put on later, and parts taken off (cf-body.js) */if((s.bf||s.bx)&&k!=='bike'&&k!=='trailer'){const v=(d.charAt(1)===':'?d:'d:'+d).split('/');while(v.length<6)v.push('');const off=(s.bx||'').split('.'),on=(s.bf||'').split('.').filter(Boolean),wh=on.some(q=>/^w\d$/.test(q));v[5]=v[5].split('.').filter(q=>q&&!off.includes(q)&&!on.includes(q)&&!(wh&&/^w\d$/.test(q))).concat(on).join('.');d=v.join('/').replace(/\/+$/,m=>m.length>3?m:m)}return d};
 function bodyOf(s){if(s.bike)return'bike';if(s.trl)return'trailer';const c=s.cls,m=' '+(s.make+' '+s.model).toLowerCase()+' ';
   if(c.includes('Pickup'))return c.includes('Small')||s.y<1999||has(m,/regular|2wd reg|s10|ranger|colorado|canyon|frontier/)?'truck':'pickup';
