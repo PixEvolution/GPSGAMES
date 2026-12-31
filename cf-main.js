@@ -12,7 +12,7 @@ function next(){const T=performance.now();if(T-dueT>4000){dueT=T;try{due=LF()&&L
 function hurt(){try{const l=JSON.parse(get('cf_cut')||'[]').pop();return!!l&&Date.now()-l.t<6e5&&l.m<4&&/^3D/.test(l.w||'')}catch(e){return false}}
 async function boot(){done=1;if(!on||!V())return;if(hurt()){toast('The 3D view closed on this phone a moment ago, so this time you start on the map. The 3D button takes you back.');return}
   if(ui.tab!=='map')return;await V().open(1);if(!V().on())return;const n=next();if(n&&n.leave-NOW()<10*M){P().say('Next: '+n.label+'. Your character goes there alone, or take control yourself.',7000);return}want=1}
-function tick(){if(typeof S==='undefined'||!S||!S.garage||!P())return;if(!done){if(window.CFFRONT&&CFFRONT.up()||modalOn()||document.getElementById('who')||S.log&&LF()&&LF().catching())return;if(!idleT){idleT=performance.now();return}if(performance.now()-idleT>500)boot();return}
+function tick(){if(typeof S==='undefined'||!S||!S.garage||!P())return;if(S.free)return;/* cf-free.js looks after that */if(!done){if(window.CFFRONT&&CFFRONT.up()||modalOn()||document.getElementById('who')||S.log&&LF()&&LF().catching())return;if(!idleT){idleT=performance.now();return}if(performance.now()-idleT>500)boot();return}
   if(!on)return;const v=V();if(!v)return;
   /* a spot was picked for you to look at on the map */
   if(v.on()&&ui.tab==='map'&&!modalOn()&&(ui.picking||ui.pt&&ui.pt!==lastPt)){lastPt=ui.pt;v.atlas(1);map.setView([(ui.picking||ui.pt).lat,(ui.picking||ui.pt).lng],16,{animate:false})}

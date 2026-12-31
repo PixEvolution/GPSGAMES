@@ -203,7 +203,7 @@ setTimeout(function(){if(!done){var s=document.getElementById('fronts');if(s)s.i
 <script src="cf-bikes.js" onerror="void 0"></script>
 <script src="cf-race.js" onerror="void 0"></script><script src="cf-street.js" onerror="void 0"></script><script src="cf-cops.js" onerror="void 0"></script><script src="cf-intro.js" onerror="void 0"></script><script src="cf-front.js" onerror="void 0"></script>
 <script src="cf-traffic.js" onerror="void 0"></script><script src="cf-flow.js" onerror="void 0"></script><script src="cf-train.js" onerror="void 0"></script>
-<script src="cf-fix.js" onerror="void 0"></script><script src="cf-online.js" onerror="void 0"></script><script src="cf-ride.js" onerror="void 0"></script><script src="cf-mark.js" onerror="void 0"></script><script src="cf-touch.js" onerror="void 0"></script><script src="cf-cloud.js" onerror="void 0"></script>
+<script src="cf-free.js" onerror="void 0"></script><script src="cf-fix.js" onerror="void 0"></script><script src="cf-online.js" onerror="void 0"></script><script src="cf-ride.js" onerror="void 0"></script><script src="cf-mark.js" onerror="void 0"></script><script src="cf-touch.js" onerror="void 0"></script><script src="cf-cloud.js" onerror="void 0"></script>
 
 <script>
 /* CARPG — Redline Digital. Engine file. Car table lives in cf-cars.js. */
@@ -242,7 +242,7 @@ const snd=k=>{if(SND&&!skipping){SND.play(k);if(window.CFPAD)CFPAD.buzz(k)}};let
 const carArt=(o,w,opt)=>ART?ART.side(o,w,opt):carIcon(o.spec||o);
 /* rust and dents are drawn from what you can tell, never from what the game knows. Your own cars and cars you walked around
    show the same shape the words describe. A car you only saw in an ad is drawn in its color, with no wear. */
-const lowOf=o=>!!(o.m&&o.m.h),lotLook=it=>({v:[10,30,50,70,90][bandOf(it.hp)],low:lowOf(it)}),eyeLv=o=>EYE?o?EYE.lvFor(o):EYE.lv():S.skill,ownLook=c=>{const ex=EYE&&!c.trailer?EYE.ex(c):null;if(ex){ex.dirt=(c.dirt||0)/100;ex.salt=c.salt||0}return{v:ex?ex.v:seenHp(knownHp(c)),ex,low:lowOf(c)}};
+const lowOf=o=>!!(o.m&&o.m.h),lotLook=it=>({v:[10,30,50,70,90][bandOf(it.hp)],low:lowOf(it)}),eyeLv=o=>EYE?o?EYE.lvFor(o):EYE.lv():S.skill,ownLook=c=>{if(FREE)return CFFREE.look(c);const ex=EYE&&!c.trailer?EYE.ex(c):null;if(ex){ex.dirt=(c.dirt||0)/100;ex.salt=c.salt||0}return{v:ex?ex.v:seenHp(knownHp(c)),ex,low:lowOf(c)}};
 /* an ad has photos, so rust, dents and tired paint show before you go. A newspaper ad has none */
 const adPic=l=>!!(l.did&&l.did.look)||netEra(),adLook=l=>{const see=adPic(l),ex=see&&EYE&&!l.spec.trl?EYE.ex(l):null;return{v:ex?ex.v:l.did&&l.did.look?seenHp(hpEstimate(l,checksDone(l))):see?l.hp:undefined,ex,low:lowOf(l)&&!!(l.know&&l.know.mods||l.did&&l.did.look)}};
 /* the light and weather at a spot, for the drawings */
@@ -266,11 +266,13 @@ const slotKey=n=>n===1?'cf_save_v1':'cf_save_v1_s'+n;
 const SLOTS=5;
 /* the online world (cf-online.js) is a place of its own. You are only in it right after coming in through its door, so what you have is always the newest */
 const ONW=(()=>{try{const j=JSON.parse(sessionStorage.getItem('cf_world'));sessionStorage.removeItem('cf_world');return j&&window.CFON&&Math.abs(Date['now']()-j.t)<6e4?j:null}catch(e){return null}})();
-const SLOT=ONW?9:clamp(parseInt(localStorage.getItem('cf_slot')||'1',10)||1,1,SLOTS);
+/* freeroam (cf-free.js): every vehicle, no money, nothing of it touches a save */
+const FREE=(()=>{try{const j=JSON.parse(sessionStorage.getItem('cf_free'));sessionStorage.removeItem('cf_free');return j&&!ONW&&window.CFFREE&&Math.abs(Date['now']()-j.t)<6e4?j:null}catch(e){return null}})();
+const SLOT=ONW?9:FREE?10:clamp(parseInt(localStorage.getItem('cf_slot')||'1',10)||1,1,SLOTS);
 const SAVE_KEY=slotKey(SLOT);
 
 /* ---------- car table ---------- */
-function specAt(i){const p=CF_CARS[i].split('|');const o={y:1984+ +p[0],make:CF_MAKES[+p[1]],model:p[2],cyl:+p[3],L:+p[4],trans:p[5][0],drive:p[5][1],fuel:p[5][2],flags:p[5].slice(3),cls:CF_CLASSES[+p[6]],mpg:+p[7],...(p[8]?{w:[+p[8],+p[9],+p[11]||0]}:0),...(p[10]?{iv:+p[10]}:0),...(p[12]?{nh:[+p[12],+p[11]]}:0)};return window.CFWH?CFWH.fix(o):o}/* w: a car sold outside the US, with its power and what it cost new (cf-abroad.js) */
+function specAt(i){return specRow(CF_CARS[i])}function specRow(r,mk){const p=r.split('|');const o={y:1984+ +p[0],make:mk||CF_MAKES[+p[1]],model:p[2],cyl:+p[3],L:+p[4],trans:p[5][0],drive:p[5][1],fuel:p[5][2],flags:p[5].slice(3),cls:CF_CLASSES[+p[6]],mpg:+p[7],...(p[8]?{w:[+p[8],+p[9],+p[11]||0]}:0),...(p[10]?{iv:+p[10]}:0),...(p[12]?{nh:[+p[12],+p[11]]}:0)};return window.CFWH?CFWH.fix(o):o}/* w: a car sold outside the US, with its power and what it cost new (cf-abroad.js) */
 /* the cars people buy where you live */
 function syncLand(){if(!window.CFABR||!LAND)return;try{if(CFABR.use(S.garage?LAND.home():'')){makeIdx=_rows=null;_rn={y:0,n:0};dealMemo={k:'',v:null}}}catch(e){console.warn(e)}}
 const COMMON=['Ford','Chevrolet','Toyota','Honda','Nissan','Dodge','GMC','Jeep','Hyundai','Kia','Subaru','Mazda','Volkswagen','Buick','Chrysler','Pontiac','Saturn','Mercury','Ram','Mitsubishi','Oldsmobile','Plymouth'];
@@ -501,7 +503,7 @@ function migrate(s){if(s.skills){s.skill=Math.min(8,Math.max(0,...Object.values(
   s.cars.forEach(c=>{fix(c);if(SERV&&!c.trailer&&!c.sv)c.svK=1;if(c.chk==null)c.chk=3;if(c.spent==null)c.spent=c.basis||0;if(!c.rustT)c.rustT=NOW();if(c.job===undefined)c.job=null;if(c.sale&&c.sale.claim==null){c.sale.claim=bandOf(c.hp);delete c.sale.tell}});
   return s}
 let saveOff=false,saveBad=false;
-function save(){if(saveOff||LIFE&&LIFE.catching())return;syncRigs();try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));saveBad=false}catch(e){if(!saveBad){saveBad=true;toast('⚠️ This device could not save your game. Download your save under Me, Saves and game.')}}}
+function save(){if(FREE){if(S&&S.garage)CFFREE.keep();return}if(saveOff||LIFE&&LIFE.catching())return;syncRigs();try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));saveBad=false}catch(e){if(!saveBad){saveBad=true;toast('⚠️ This device could not save your game. Download your save under Me, Saves and game.')}}}
 /* a save as a file: easy to move to another phone or computer */
 const packSave=s=>JSON.stringify({game:'CARPG',version:CF_VERSION,saved:new Date(Date['now']()).toISOString(),save:s});
 /* read a save file, or the older copied text. A file can come from anyone, so nothing in it may carry page code. */
@@ -510,12 +512,12 @@ function readSave(txt){txt=String(txt||'').trim();let j;try{j=JSON.parse(txt)}ca
   const clean=(x,k,d)=>{if(d>40)throw new Error('not a save');if(typeof x==='string')return /^(id|.*Id|carId|cell)$/.test(k)?x.replace(/[^\w.|:-]/g,''):x.replace(/[<"`]|>(?!\d)/g,'');if(Array.isArray(x))return x.map(y=>clean(y,k,d+1));if(x&&typeof x==='object'){const o={};for(const n of Object.keys(x)){if(n==='__proto__'||/[<>"'`]/.test(n)&&!/^[^<>"`]*$/.test(n))continue;o[n]=clean(x[n],n,d+1)}return o}return x};
   return clean(j,'',0)}
 /* a save that cannot be read is put aside, never written over. There is also the copy from the last time it opened fine */
-let saveFrom='';function load(){let raw=null;try{raw=localStorage.getItem(SAVE_KEY)}catch(e){}if(!raw)return null;const go=t=>{const j=JSON.parse(t);return j&&j.v===1?migrate(j):null};
+let saveFrom='';function load(){if(FREE)return CFFREE.state();let raw=null;try{raw=localStorage.getItem(SAVE_KEY)}catch(e){}if(!raw)return null;const go=t=>{const j=JSON.parse(t);return j&&j.v===1?migrate(j):null};
   try{const j=go(raw);if(j){try{localStorage.setItem('cf_ok'+SLOT,raw)}catch(e){try{localStorage.removeItem('cf_ok'+SLOT)}catch(q){}}return j}}catch(e){(window.CFERRS||[]).push('Save: '+(e&&e.message))}
   try{localStorage.setItem('cf_save_bad'+SLOT,raw)}catch(e){}try{const j=go(localStorage.getItem('cf_ok'+SLOT));if(j){saveFrom='ok';return j}}catch(e){}saveFrom='bad';return null}
 function log(msg){S.log.unshift({t:NOW(),m:msg});if(S.log.length>120)S.log.length=120;toast(msg)}
-function money(amt,why){S.cash+=amt;if(amt>0)snd('cash');S.ledger.unshift({t:NOW(),a:Math.round(amt),w:why,b:Math.round(S.cash)});if(S.ledger.length>200)S.ledger.length=200}
-function pay(amt,why){amt=Math.round(amt);if(S.cash<amt){toast('Not enough money. You need '+fmt(amt)+'.');return false}money(-amt,why);return true}
+function money(amt,why){if(FREE)return;S.cash+=amt;if(amt>0)snd('cash');S.ledger.unshift({t:NOW(),a:Math.round(amt),w:why,b:Math.round(S.cash)});if(S.ledger.length>200)S.ledger.length=200}
+function pay(amt,why){if(FREE)return true;amt=Math.round(amt);if(S.cash<amt){toast('Not enough money. You need '+fmt(amt)+'.');return false}money(-amt,why);return true}
 const MAX_SKILL=8;
 function addXp(n){if(S.skill>=MAX_SKILL)return;S.xp+=n;while(S.skill<MAX_SKILL&&S.xp>=30*Math.pow(S.skill+1,2)){S.skill++;log('Skill up: your mechanic skill is now level '+S.skill+'.')}}
 /* the other two skills, jobs and racing, level up the same way the mechanic skill does */
@@ -1038,7 +1040,7 @@ async function quoteDrive(carId,kind,id){kind=kind||'garage';if(busy||S.trip||!h
   $('qok').onclick=()=>{if(S.trip)return;const tr=beginDrive(car,b,kind,id);holdFor(kind,id,tr.legs[0].t1);log('Driving the '+carName(car.spec)+' to '+destName(kind,id)+'.');G.close();G.tab('map');followOn();save()}}
 const tripMiles=(tr,f)=>tr.v2?tr.mi*f:tr.mi*tr.endF*f;
 /* miles wear every part on its own. x: how much harder than normal */
-function wearCar(car,mi,x){if(car.spec.big){if(window.CFBRK)CFBRK.drove(car,mi,x);car.hp=Math.max(12,+(car.hp-mi*(x||1)*.02).toFixed(2));return}x=x||1;if(DASH&&!car.trailer)DASH.drove(car,mi);if(OWN)OWN.drove(car,mi);const wx=wearX(car),own=PART&&PART.own(car);if(own){car.cap=Math.max(5,car.cap-mi*x*wx/CEILING_MILES);droveSv(car,mi*x);PART.drove(car,mi,x)}else{car.hp=+wearDown(car.hp,mi*x*wx).toFixed(1);car.cap=Math.max(car.hp,car.cap-mi*x*wx/CEILING_MILES);droveSv(car,mi*x)}}
+function wearCar(car,mi,x){if(FREE)return;if(car.spec.big){if(window.CFBRK)CFBRK.drove(car,mi,x);car.hp=Math.max(12,+(car.hp-mi*(x||1)*.02).toFixed(2));return}x=x||1;if(DASH&&!car.trailer)DASH.drove(car,mi);if(OWN)OWN.drove(car,mi);const wx=wearX(car),own=PART&&PART.own(car);if(own){car.cap=Math.max(5,car.cap-mi*x*wx/CEILING_MILES);droveSv(car,mi*x);PART.drove(car,mi,x)}else{car.hp=+wearDown(car.hp,mi*x*wx).toFixed(1);car.cap=Math.max(car.hp,car.cap-mi*x*wx/CEILING_MILES);droveSv(car,mi*x)}}
 function finishDrive(tr,f){const car=carById(tr.carId),done=tripMiles(tr,f);car.miles+=Math.round(done);wearCar(car,done,FLOW?FLOW.wear():1);if(DRIVE)DRIVE.drove(car,done);if(BIKE)BIKE.drove(car,done);if(ROAD)ROAD.drove(car,done,f);if(tr.gpm!=null&&!tr.noFuel)car.fuel=+tripFuel(tr,f).toFixed(2);if(car.hitch){const t=carById(car.hitch);if(t){t.hp=+wearDown(t.hp,done).toFixed(1);t.cap=Math.max(t.hp,t.cap-done/CEILING_MILES)}}if(!tr.job&&!tr.life)addXp(Math.min(20,2+done/50));noticed(car);return car}
 function runEvents(tr,now){if(!tr.ev)return;const car=carById(tr.carId);
   if(!tr.v2){while(tr.evi<tr.ev.length&&tr.ev[tr.evi].at<=now)applyEvent(car,tr.ev[tr.evi++]);return}
@@ -1105,7 +1107,7 @@ const healthMpg=hp=>0.6+0.4*clamp(hp,0,100)/100;
 const speedMpg=v=>v<30?0.85:v<=55?1+(v-30)/25*0.08:Math.max(0.45,1.08-(v-55)*0.011);
 const mpgAt=(car,mph)=>Math.max(3,car.spec.mpg*mpgMult(car)*healthMpg(pwrOf(car))*speedMpg(mph)*rigMods(car).mpg*(window.CFSPOT?CFSPOT.mpg(car):1)*coldMpg()*(SERV?SERV.mpg(car):1)*(window.CFWH?CFWH.mpg(car):1));
 function tripGpm(car,L,over,f0){f0=f0||0;const flat=L.runs&&L.runs.length?L.runs:[[1,50]],hl=HILLS&&L.hill,runs=hl?HILLS.merge(flat,L.hill):flat,pull=hl?pullOf(car):null;let f=f0,gal=0;for(const r of runs){if(r[0]<=f)continue;const base=1/mpgAt(car,r[1]+over);gal+=(r[0]-f)*L.mi*(hl?HILLS.segGpm(base,pull,r[3]/healthMpg(pwrOf(car))):base);f=r[0]}const tot=(1-f0)*L.mi;return(tot>0.001?gal/tot:1/mpgAt(car,50))/(FLOW?FLOW.mpg():1)}
-function fuelOf(c){if(c.trailer)return 0;if(c.fuel==null)c.fuel=+clamp((c.fuelMi||60)/Math.max(8,c.spec.mpg),0.5,tankOf(c.spec)).toFixed(2);return c.fuel}
+function fuelOf(c){if(c.trailer)return 0;if(FREE)return tankOf(c.spec);if(c.fuel==null)c.fuel=+clamp((c.fuelMi||60)/Math.max(8,c.spec.mpg),0.5,tankOf(c.spec)).toFixed(2);return c.fuel}
 const tripFuel=(tr,f)=>Math.max(0,tr.fuel0-tr.gpm*tr.mi*(f-(tr.fuelF||0)));
 const fuelName=s=>s.fuel==='D'?'diesel':s.fuel==='P'?'premium':'regular';
 function stationPrice(p,s){const av=gasAvg(p,s.fuel);
@@ -1449,7 +1451,8 @@ function realWx(t){if(!WORLD||!S||!S.garage)return null;const n=t||NOW();if(!t&&
   if(!t)_rw={t:n,v};return v}
 /* real sunset and sunrise for the spot. Without it, dark is 6 PM to 6 AM. */
 const darkAt=(t,p,hr)=>WORLD&&p?WORLD.sun(t,p.lat,p.lng)<-2:hr>=18||hr<6;
-function weather(t,lat){const rw=lat==null?realWx(t):null;if(rw)return rw.k;t=t||NOW();lat=lat==null?(S&&S.garage?S.garage.lat:42):lat;const d=new Date(t),m=(d.getMonth()+(lat<0?6:0))%12,k=d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate()+'-'+Math.floor(d.getHours()/6)+'|'+Math.round(lat);if(_wx.k===k)return _wx.v;
+const wxReset=()=>{_rw.t=-1e9;_wx.k=''};
+function weather(t,lat){if(FREE&&CFFREE.wx())return CFFREE.wx();const rw=lat==null?realWx(t):null;if(rw)return rw.k;t=t||NOW();lat=lat==null?(S&&S.garage?S.garage.lat:42):lat;const d=new Date(t),m=(d.getMonth()+(lat<0?6:0))%12,k=d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate()+'-'+Math.floor(d.getHours()/6)+'|'+Math.round(lat);if(_wx.k===k)return _wx.v;
   const r=srand('wx'+k)(),north=clamp((Math.abs(lat)-30)/15,0,1),winter=[1,1,.6,.15,0,0,0,0,0,.1,.5,1][m]*north,pSnow=.22*winter,pRain=.16+.06*(1-winter);
   _wx={k,v:r<pSnow*.2?'ice':r<pSnow?'snow':r<pSnow+pRain?'rain':'clear'};return _wx.v}
 /* sp: how much of normal speed people drive. cr: crash odds. g: cornering grip. a: how hard you can pull away. */
@@ -1512,13 +1515,13 @@ const baseRate=()=>HARD()?(RATE_T[YEAR()]||7.5):7.5;
 function life(){if(!S.life){const now=NOW();S.life={billT:now,debt:0,debtT:0,credit:640,loans:[],pts:[],sus:0,comm:0,lic:0,sold:{},tax:{y:gameDate().y,inc:0},taxDue:null};for(const c of S.cars){if(!c.reg)c.reg=now+30*DAY;if(!c.ins)c.ins='none'}}return S.life}
 const calY=()=>new Date(NOW()).getFullYear();
 /* an automatic bill: paid if you have it, otherwise the unpaid part becomes debt */
-function due(amt,why,t){amt=Math.round(amt);if(amt<=0)return true;const L=life();if(S.cash<amt&&L.sav>0){const mv=Math.min(L.sav,amt-Math.max(0,S.cash));L.sav-=mv;money(Math.round(mv),'Taken out of savings to cover bills')}if(S.cash>=amt){money(-amt,why);return true}const have=Math.max(0,Math.floor(S.cash));if(have>0)money(-have,why+' (part)');L.debt+=amt-have;if(!L.debtT)L.debtT=t||NOW();return false}
+function due(amt,why,t){if(FREE)return true;amt=Math.round(amt);if(amt<=0)return true;const L=life();if(S.cash<amt&&L.sav>0){const mv=Math.min(L.sav,amt-Math.max(0,S.cash));L.sav-=mv;money(Math.round(mv),'Taken out of savings to cover bills')}if(S.cash>=amt){money(-amt,why);return true}const have=Math.max(0,Math.floor(S.cash));if(have>0)money(-have,why+' (part)');L.debt+=amt-have;if(!L.debtT)L.debtT=t||NOW();return false}
 const creditWord=c=>c>=740?'very good':c>=670?'good':c>=600?'fair':c>=540?'poor':'bad';
 const bumpCredit=d=>{const L=life();L.credit=clamp(Math.round(L.credit+d),300,850)};
 /* driving record */
 function points(){const L=life(),now=NOW();L.pts=L.pts.filter(x=>now-x.t<3*365*DAY);return L.pts.filter(x=>now-x.t<2*365*DAY).reduce((a,x)=>a+x.p,0)}
-function addPts(p,why){const L=life();L.pts.push({t:NOW(),p});if(points()>=12&&!(L.sus>NOW())){L.sus=NOW()+90*DAY;log('Your license is suspended for 90 days. Too many points on your record'+(why?', the last for '+why:'')+'.')}}
-const suspended=()=>life().sus>NOW();
+function addPts(p,why){if(FREE)return;const L=life();L.pts.push({t:NOW(),p});if(points()>=12&&!(L.sus>NOW())){L.sus=NOW()+90*DAY;log('Your license is suspended for 90 days. Too many points on your record'+(why?', the last for '+why:'')+'.')}}
+const suspended=()=>!FREE&&life().sus>NOW();
 /* dealer license */
 const licOK=()=>life().lic>NOW();
 const licFee=()=>dol(1050,5);
@@ -1989,7 +1992,7 @@ let _mph=0;function tickSound(now){if(!SND)return;const un=unreadCount(),kn=S.ca
   if(!(DASH&&DASH.idling()))SND.engine(e)}
 
 /* ---------- main tick ---------- */
-function tick(full){if(!S||!S.garage)return;if(LIFE)LIFE.run();if(full&&LAND&&LAND.clock)LAND.clock();const now=NOW();tickTrip(now);if(OWN)OWN.tick(now);if(IMP)IMP.tick(now);tickRace(now);tickImpound(now);tickParts(now);tickLife(now);tickAway(now);tickBiz(now);tickDeal(now);tickTruck(now);tickRacing(now);tickShift(now);tickMsgs(now);if(full){tickTows(now);tickProps(now);if(S.loc&&!S.trip)ensurePois(S.loc);tickMarket(now);tickCars(now);if(!S.towns)fetchTowns();findState();fetchFarTowns();tickWx();save()}if(DASH)DASH.tick(now);gdTick();drawMoving(now);drawStatus(now);drawSky(now);if(!skipping)tickSound(now)}
+function tick(full){if(!S||!S.garage)return;if(FREE){const now=NOW();if(full){if(S.loc)ensurePois(S.loc);tickWx()}drawMoving(now);drawStatus(now);drawSky(now);if(!skipping)tickSound(now);return}if(LIFE)LIFE.run();if(full&&LAND&&LAND.clock)LAND.clock();const now=NOW();tickTrip(now);if(OWN)OWN.tick(now);if(IMP)IMP.tick(now);tickRace(now);tickImpound(now);tickParts(now);tickLife(now);tickAway(now);tickBiz(now);tickDeal(now);tickTruck(now);tickRacing(now);tickShift(now);tickMsgs(now);if(full){tickTows(now);tickProps(now);if(S.loc&&!S.trip)ensurePois(S.loc);tickMarket(now);tickCars(now);if(!S.towns)fetchTowns();findState();fetchFarTowns();tickWx();save()}if(DASH)DASH.tick(now);gdTick();drawMoving(now);drawStatus(now);drawSky(now);if(!skipping)tickSound(now)}
 
 /* ---------- your own company and the people who work for it ----------
    A company costs a filing fee to start and a small fee every year. Staff work at one of your business properties,
@@ -2338,8 +2341,9 @@ const scnOn=()=>!!SCENE&&(S.scn==null?SCENE.light():!!S.scn);
 const clockOf=t=>new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
 function drawBtns(){if(V3){$('b3d').style.display='';for(const i of['bsat','bgrid','bfol'])$(i).style.visibility=V3.on()?'hidden':'';V3.btn()}$('bsat').style.display=satEra()?'':'none';$('bsat').classList.toggle('on',!!S.sat&&satEra());$('bgrid').classList.toggle('on',!S.nogrid);$('bfol').classList.toggle('on',!!ui.follow);const b=$('bsnd');b.style.display=SND?'':'none';if(SND){b.classList.toggle('off',!SND.on());b.querySelector('.on').setAttribute('d',SND.on()?'M15.500 9q2 3 0 6M18 6.500q4 5.500 0 11':'M15.500 9.500l5 5M20.500 9.500l-5 5')}}
 function followOn(){if(!S.garage||!S.loc)return;ui.follow=true;drawBtns();const p=playerPos(NOW()),q=p.veh||p.me;map.setView([q.lat,q.lng],Math.max(map.getZoom(),FLOW&&S.trip&&S.trip.mode!=='walk'&&NOW()-S.trip.legs[0].t0<4000?limitAt(S.trip.legs[0],.4)>=50?18:19:S.trip&&S.trip.mode==='walk'&&NOW()-S.trip.legs[0].t0<4000?20:15))}
-function drawStatus(now){{const q=$('ffb'),v=canFF()&&S.garage?'':'none';if(q&&q.style.display!==v)q.style.display=v}$('cash').textContent=fmt(S.cash);{const rw=realWx(),w=weather(),x=S.garage?(S.hard?new Date(now).toLocaleDateString([], {month:'short',day:'numeric',year:'numeric'})+' · ':new Date(now).toLocaleDateString([], {weekday:'short'})+' ')+clockOf(now)+(rw||w!=='clear'?' · '+(w==='clear'&&darkAt(now,herePos(),new Date(now).getHours())?'🌙':WX[w].ic)+(rw?' '+rw.temp+'°':''):''):'';if($('sky').textContent!==x)$('sky').textContent=x}const ml=$('mkLbl');if(ml)ml.textContent=netEra()?'SwapLot':'Classifieds';let t='';
-  if(!S.garage)t='Moving out';
+function drawStatus(now){{const q=$('ffb'),v=canFF()&&S.garage?'':'none';if(q&&q.style.display!==v)q.style.display=v}$('cash').textContent=FREE?'Freeroam':fmt(S.cash);{const rw=realWx(),w=weather(),x=S.garage?(S.hard?new Date(now).toLocaleDateString([], {month:'short',day:'numeric',year:'numeric'})+' · ':new Date(now).toLocaleDateString([], {weekday:'short'})+' ')+clockOf(now)+(rw||w!=='clear'?' · '+(w==='clear'&&darkAt(now,herePos(),new Date(now).getHours())?'🌙':WX[w].ic)+(rw?' '+rw.temp+'°':''):''):'';if($('sky').textContent!==x)$('sky').textContent=x}const ml=$('mkLbl');if(ml)ml.textContent=netEra()?'SwapLot':'Classifieds';let t='';
+  if(FREE)t=CFFREE.status();
+  else if(!S.garage)t='Moving out';
   else if(!S.trip&&!S.shift&&!S.race&&!S.away&&LIFE&&LIFE.doing())t=LIFE.doing();
   else if(S.trip){const st=tripNow(now),tr=S.trip;if(st&&!st.done){const L0=tr.legs[st.leg];
     if(tr.mode==='ride')t=L0.pickup?''+RN()+' driver arrives in '+durTxt(st.left):'Riding to '+destName(tr.destKind,tr.destId)+' · '+durTxt(st.left)+' left';
@@ -2488,7 +2492,7 @@ function drawMap(){if(!map||!S.garage)return;layer.clearLayers();tripLayer.clear
 const intro=()=>{ui.intro=1;modal((ART?'<div class="intro">'+introArt()+'</div>':'')+'<div class="logo">CARPG</div><div class="dim">A car life simulation on the real map</div><p>You are 18, you have some money saved, and you are moving out. Rent a place, find a car you can afford, get a job, and take it from there.</p><p>Cars break the way real ones do. You learn to check them, fix them and keep them running, and what you learn here works on a real car too.</p>'+(WHO&&!S.who?'<button class="b" onclick="G.close();G.who(\'new\')">Make your character</button>':'<button class="b" onclick="G.close()">Pick where to live</button>')+'<button class="b g" onclick="G.help()">How it works</button>')};
 let introA='';const introArt=()=>introA||(introA=ART.hero({id:7,spec:{y:1994,make:'Honda',model:'Civic',cls:'Subcompact Cars',flags:'',fuel:'R',cyl:4,L:1.6,mpg:33,trans:'M',drive:'F'},hp:60},{v:62},{alt:4,wx:'clear'}).replace('height="132"','height="132"').replace('0 0 330 132','0 28 330 104'));
 function renderFloat(){const f=$('float');renderFloat0();if(PLAY&&S&&S.garage&&S.loc&&ui.tab==='map'&&!S.trip&&!S.race&&!S.shift&&!ui.pt&&V3){const b=PLAY.btn();if(b){if(f.style.display==='none'){f.style.display='block';f.innerHTML='<div class="pcw">'+b+'</div>'}else if(f.firstElementChild)f.firstElementChild.insertAdjacentHTML('beforeend',b)}}}
-function renderFloat0(){const f=$('float');if(ui.tab!=='map'){f.style.display='none';return}
+function renderFloat0(){const f=$('float');if(ui.tab!=='map'){f.style.display='none';return}if(FREE){const h=CFFREE.card();f.style.display=h?'block':'none';if(f._fr!==h||!f.firstChild)f.innerHTML=f._fr=h;return}
   if(!S.garage){if(!ui.intro)intro();f.style.display='block';if(ONW){f.innerHTML='<div class="card"><div class="t">You are 18 and moving out</div><div class="dim">You saved '+fmt(S.cash)+'. First you need a place to rent, then a car. Tap the map where you want to live, anywhere in the world, and see what is for rent there. The acre you pick needs a house or an apartment on it.</div><div class="dim" style="margin-top:6px">This is the online world. Everybody can see where your character is, so do not pick your real address.</div>'+(ui.rents?'<button class="b" onclick="G.rentBack()">🔑 Back to the list</button>':'')+(ui.picking?'<button class="b'+(ui.rents?' g':'')+'" onclick="G.rents()">🔑 See homes near here</button><button class="b g" onclick="G.rentHere()">🏠 Live on this acre</button>':'')+(START?'<button class="b'+(ui.picking||ui.rents?' g':'')+'" onclick="G.randomStart()">🎲 Pick a place for me</button>':'')+'</div>';return}f.innerHTML='<div class="card"><div class="t">You are 18 and moving out</div><div class="dim">You saved '+fmt(S.cash)+'. First you need a place to rent, then a car. Tap the map where you want to live, anywhere in the world, and see what is for rent there. It can be your real home: zoom in and tap it. The acre you pick needs a house or an apartment on it.</div><div class="dim" style="margin-top:6px">Pick how time works in this save. It cannot be changed later.</div><div style="margin:6px 0"><button class="chip'+(ui.easy||ui.hard?'':' on')+'" onclick="G.pickMode(0)">Normal: real time</button><button class="chip'+(ui.easy?' on':'')+'" onclick="G.pickMode(1)">Easy: can fast-forward</button><button class="chip'+(ui.hard?' on':'')+'" onclick="G.pickMode(2)">Hard: start in 1984</button></div>'+(ui.hard?'':'<div class="dim">'+(ui.easy?'The same simulation on its own clock. It starts today, and you can skip ahead whenever you do not want to wait.':'The game clock is the real clock. A 40 minute drive takes 40 minutes, and it keeps going while the game is closed.')+'</div>')+(ui.hard?'<div class="dim">It is January 1984 and you have $6,000. Only that year\'s cars exist, money is worth what it was then, and you can fast-forward through the years.</div>':'')+(ui.rents?'<button class="b" onclick="G.rentBack()">🔑 Back to the list</button>':'')+(ui.picking?'<button class="b'+(ui.rents?' g':'')+'" onclick="G.rents()">🔑 See homes near here</button><button class="b g" onclick="G.rentHere()">🏠 Live on this acre</button>':'')+(START?'<button class="b'+(ui.picking||ui.rents?' g':'')+'" onclick="G.randomStart()">🎲 Pick a place for me</button>':'')+'<button class="b g" onclick="G.locate()">Find my location</button></div>';return}
   if(S.race){const rc=S.race;f.style.display='block';f.innerHTML='<div class="card"><div class="t">🏁 Racing '+esc(rc.opp.name)+'\'s '+esc(rc.opp.car)+'</div><div class="dim">From '+esc(rc.from)+' to '+esc(rc.fin.label)+' · '+rc.mi.toFixed(1)+' mi · '+fmt(rc.bet)+' on it</div><div id="raceT">'+esc(raceLine(rc,NOW()))+'</div>'+(canFF()?'<button class="b" onclick="G.skipRace()">⏩ Skip to the finish</button>':'')+'<div class="dim">It runs on its own. You can close the game and come back for the result.</div></div>';return}
   if(S.trip){const tr=S.trip;f.style.display='block';const dv=DASH&&(tr.mode==='drive'||tr.mode==='test'),lbl=tr.mode==='drive'?'Pull over here':tr.mode==='test'?'Turn around now':tr.mode==='walk'?'Stop here':'Get out here';

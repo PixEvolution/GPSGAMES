@@ -417,7 +417,7 @@ const lotHtml=l=>l.spec.bike&&!small(l.spec)&&!mc().e?'<div class="say">You cann
 const youHtml=()=>S.cars.some(c=>c.spec.bike)||S.mc&&(S.mc.e||S.mc.b||S.mc.t1||S.mc.t2)?'<div class="row"><span class="t">Motorcycle</span><span>'+word()+'</span></div><div class="bar"><i style="width:'+Math.round(skill()*100)+'%"></i></div><div class="dim" style="margin:6px 0 10px">'+num(Math.round(mc().b))+' miles ridden. Right now you are about '+risk().toFixed(1)+' times as likely to crash as in a car, for every mile.</div>'+course():'';
 /* a line in the plan for a ride */
 const wxLine=()=>{const w=realWx(),x=WX[weather()],a=[];if(x.g<1)a.push('The road is wet or slick. Braking takes much longer on two wheels.');if(w&&w.temp<45)a.push('It is '+Math.round(w.temp)+'°F. At 60 mph it will feel far colder.');if(!has('mhelm'))a.push('You have no helmet.');else if(gearN()<4)a.push('You do not have full riding gear.');return a.length?'<div class="say">🏍️ '+a.join(' ')+'</div>':''};
-const block=c=>!c.spec.bike?'':!can(c.spec)?'You need a motorcycle endorsement first. The rider course is on the bike\'s card in the Garage tab.':slick()?'There is snow or ice on the road. Nobody makes it far on two wheels in that.':'';
+const block=c=>!c.spec.bike||window.CFFREE&&CFFREE.on()?'':!can(c.spec)?'You need a motorcycle endorsement first. The rider course is on the bike\'s card in the Garage tab.':slick()?'There is snow or ice on the road. Nobody makes it far on two wheels in that.':'';
 const cmd=(a,k)=>{if(a==='book')book();else if(a==='gear')buy(k)};
 window.CFBIKE={random,mk,LIST,line,TYPE,z60,grip,tank,top,red,risk,can,small,sane,block,wxLine,hurt,HOW,id,MAP,outside,eye,carHtml,lotHtml,youHtml,drove,tick,cmd,skill,word,has,GEAR,F,isB:c=>!!(c&&c.spec&&c.spec.bike)};
 })();

@@ -5,7 +5,7 @@
    S.tw = {hp: [made, tried, best row], pr: practice 0 to 100, fs: fishing practice, big: {fish: pounds}, fc: caught, lic: license good until, seen: {name: 1}, rs: [day, mood got by resting]} */
 (function(){
 const Q=Math.PI/180,cl=(x,a,b)=>Math.max(a,Math.min(b,x)),dA=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a)),SC=()=>window.CFSCENE,X=()=>window.CF3D&&CF3D.port,W=()=>window.CFOWN,TW=()=>window.CFTOWN,rnd=(a,b)=>a+Math.random()*(b-a),snd=k=>window.CFS&&CFS.play&&CFS.play(k),now=()=>performance.now();
-const st=()=>S.tw||(S.tw={hp:[0,0,0],pr:0,fs:0,big:{},fc:0,lic:0,seen:{},rs:[0,0]}),me=()=>S.me&&S.me.on?S.me:null,mood=n=>{const m=me();if(m)m.mood=cl(m.mood+n,0,100)},has=k=>!!(W()&&W().O().box[k]),cost=n=>typeof INF==='function'?(n<20?Math.max(1,Math.round(n*INF()*4)/4):dol(n)):n,$$=n=>n%1?'$'+n.toFixed(2):fmt(n);
+const st=()=>S.tw||(S.tw={hp:[0,0,0],pr:0,fs:0,big:{},fc:0,lic:0,seen:{},rs:[0,0]}),me=()=>S.me&&S.me.on?S.me:null,mood=n=>{const m=me();if(m)m.mood=cl(m.mood+n,0,100)},has=k=>window.CFFREE&&CFFREE.on()||!!(W()&&W().O().box[k]),cost=n=>typeof INF==='function'?(n<20?Math.max(1,Math.round(n*INF()*4)/4):dol(n)):n,$$=n=>n%1?'$'+n.toFixed(2):fmt(n);
 /* ---------- where you stand, in the meters of the map square ---------- */
 function loc(x,z){const O=X().O(),X0=O.x+x/O.M,Y0=O.y+z/O.M,q=SC().get(Math.floor(X0),Math.floor(Y0)),d=q&&q.d;if(!d)return null;const s=O.M/d.M,ox=(d.x-O.x)*O.M,oz=(d.y-O.y)*O.M;return{d,s,ox,oz,a:(x-ox)/s,b:(z-oz)/s,w:(a,b)=>[ox+a*s,oz+b*s]}}
 /* water, but not a swimming pool. A creek is only a line on the map: you can wade through it */
@@ -30,7 +30,7 @@ function sit(){const p=CFPLAY.pos();if(seat){seat=null;return}if(!p)return;const
 /* sitting down does you good, but a bench does not replace a bed */
 function restUp(dt){const m=me(),t=st();if(!m)return;const day=Math.floor(NOW()/864e5);if(t.rs[0]!==day)t.rs=[day,0];if(t.rs[1]<6){const g=dt/60*.8;t.rs[1]+=g;m.mood=Math.min(100,m.mood+g);m.en=Math.min(100,m.en+g*.6)}}
 /* ---------- small things ---------- */
-function pay(n,t){const c=cost(n);if(S.cash<c){say('You need '+$$(c)+'.');return false}money(-c,t);return true}
+function pay(n,t){if(window.CFFREE&&CFFREE.on())return true;const c=cost(n);if(S.cash<c){say('You need '+$$(c)+'.');return false}money(-c,t);return true}
 function small(k){const p=CFPLAY.pos(),n=p&&around(p);if(!n)return;const q=(n.l.find(e=>e.q.k===(k==='soda'||k==='snack'?'vend':k))||{}).q;if(!q)return;const m=me();if(k==='soda'){if(!pay(2.25,'Soda from a machine'))return;snd('vend');if(m)m.en=Math.min(100,m.en+3);mood(1);say('A cold one. It wakes you up a little.')}else if(k==='snack'){if(!pay(2,'Snack from a machine'))return;snd('vend');if(m)m.en=Math.min(100,m.en+2);mood(1);say('Lunch it is not, but it helps.')}else if(k==='tap'){const t=now();snd('pour');if(t-(small.t||-1e9)>3e5){small.t=t;if(m)m.en=Math.min(100,m.en+1.5)}say('Cold water, and free.')}else if(k==='view'){if(!pay(.5,'Coin telescope'))return;mood(1.5);say('You can see the whole place from here.')}
   else if(k==='art'){const t=st(),N=Object.keys(t.seen).length,nw=!t.seen[q.n];if(nw){t.seen[q.n]=1;mood(3)}modal('<h2>'+esc(q.n)+'</h2><p>'+({1:'A statue',2:'A bust','-1':'A mural'}[q.v]||'A piece of public art')+(q.o?' by '+esc(q.o):'')+'.</p><p class="dim">'+(nw?'New one. ':'You have seen this one before. ')+'Sights you have seen: '+(N+(nw?1:0))+'.</p><button class="b" onclick="G.close()">OK</button>')}save()}
 /* ---------- what is on the screen while you play ---------- */
