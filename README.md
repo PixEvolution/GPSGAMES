@@ -1,6 +1,6 @@
 # CARPG development pictures
 
-952 pictures from building CARPG, by Redline Digital, in the order they were made. They show tests, first tries and things that were still broken, next to the ones that worked.
+Pictures from building CARPG, by Redline Digital, in the order they were made. They show tests, first tries and things that were still broken, next to the ones that worked.
 
 - `carpg/`: one folder per chapter.
 - `pictures.json`: the chapters, what each one is about, and the size of every picture.
