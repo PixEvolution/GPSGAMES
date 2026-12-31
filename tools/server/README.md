@@ -1,24 +1,33 @@
 # CARPG Server
 
-One program for the computer that hosts the game for you and your friends: a window with an ON/OFF switch, cloud saves, and the players you see on the road.
+The program for the computer that hosts the online world of CARPG: one world for everybody. A window with an ON/OFF switch, everybody's life, the book of who owns which acre, and the players you see on the road.
 
 ## Use it
 
 1. Start `CARPG-Server.exe`. A window opens.
-2. Press the big button. The first time it downloads `cloudflared`, a free program from Cloudflare (40 to 60 MB). It is checked against the SHA-256 fingerprint GitHub has for that file.
-3. When the light is green, scan the QR code or send the invite link.
-4. Press the button again to switch it off.
-
-The invite link is new each time the server is switched on. Players keep their player code and their saves: they open the new link and are back in.
+2. Sign in once with the Redline Studio account **V**.
+3. Press the big button. The first time it downloads `cloudflared`, a free program from Cloudflare (40 to 60 MB). It is checked against the SHA-256 fingerprint GitHub has for that file.
+4. When the light is green, players press "Online world" in the game and are in. There is no link and no code.
+5. Press the button again to switch it off. The game then says that the world is closed.
 
 ## How it works
 
-- A web page on https may only talk to an https address. Cloudflare's free "quick tunnel" gives this computer one. No port on the router is opened, and players do not see the address of the house. Quick tunnels are meant for testing, without any promise that they stay up. A server that runs all the time should get a fixed address.
+- **How the game finds the server.** The address is a new one each time. The server writes it into the public record of the account V at Redline Studio (`users/u_Vg`, field `carpg`). Everybody can read that, and only V can change it. The game looks nowhere else, so nobody can put up a false server. The password of V is used once and not stored. The pass that Google gives for it is kept in `config.json`: do not give that file to anybody. "Sign out" deletes it.
+- **Players** sign in with their Redline Studio account. Name and password go from the game to Google. The server only gets a note signed by Google that says who it is, and checks the signature.
+- **One life for each account**, always in real time. A save with a skipped or changed clock is refused. A player can start over three times a day at the most.
+- **Property.** Each acre has one owner. Sales, rent and moving out between players are done here, also while they are away, and written as numbered lines. The game reads the lines when the player is back.
+- **Money is still counted on the player's device.** The server checks trades between players and writes big jumps into the log, but it does not check every dollar.
+- A web page on https may only talk to an https address. Cloudflare's free "quick tunnel" gives this computer one. No port on the router is opened, and players do not see the address of the house. Quick tunnels are meant for testing, without any promise that they stay up.
 - The game server listens on `127.0.0.1:8771`, the window on `127.0.0.1:8770`. Neither can be reached from the network directly.
 - Everything is kept in `%AppData%\CARPG Server` (Linux: `~/.config/CARPG Server`). Copy that folder to back it up or to move to another computer.
-- Saves: every version is a file of its own. The last 5 are kept, then one a day for two weeks. A device that has an older version than the server cannot write over it, the player is asked.
-- Player codes are only stored as a hash. "New code" in the window makes a new one for somebody who lost theirs.
-- The host can open the saves that players keep here.
+- Saves: every version is a file of its own. The last 5 are kept, then one a day for two weeks. The host can open them.
+
+## An address that stays
+
+For a server that runs all day. It needs a free Cloudflare account that looks after the DNS of redlinestudio.dev.
+
+1. In Cloudflare, make a tunnel with the public address `world.redlinestudio.dev` and the service `http://localhost:8771`.
+2. In the window, open "Advanced: an address that stays", type the address, paste the key of the tunnel, and save.
 
 ## Build
 
@@ -27,4 +36,4 @@ go test ./...
 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui" -o CARPG-Server.exe .
 ```
 
-For tests: `CARPG_DATA` (folder), `CARPG_PORT`, `CARPG_UI_PORT`, `CARPG_TUNNEL` (a program to use in place of cloudflared), `CARPG_CHECK`, `CARPG_GAME` (address of the game), `CARPG_NOBROWSER=1`.
+For tests: `CARPG_DATA` (folder), `CARPG_PORT`, `CARPG_UI_PORT`, `CARPG_TUNNEL` (a program to use in place of cloudflared), `CARPG_CHECK`, `CARPG_GAME` (address of the game), `CARPG_NOBROWSER=1`, and stand-ins for Google: `CARPG_KEYS`, `CARPG_LOGIN`, `CARPG_TOKEN`, `CARPG_DOC`, `CARPG_OWNER`.

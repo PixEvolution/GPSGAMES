@@ -13,14 +13,13 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
-
-	qrcode "github.com/skip2/go-qrcode"
 )
 
-const version = "1.0.0"
+const version = "1.1.0"
 
 //go:embed ui.html
 var uiPage string
@@ -36,10 +35,12 @@ func env(k, d string) string {
 }
 
 type Config struct {
-	SID  string `json:"sid"`
-	Name string `json:"name"`
-	Join string `json:"join"`
-	Max  int    `json:"max"`
+	SID   string `json:"sid"`
+	Name  string `json:"name"`
+	Max   int    `json:"max"`
+	Host  string `json:"host,omitempty"` // an address that stays, and the key for it from Cloudflare
+	Key   string `json:"key,omitempty"`
+	Owner string `json:"owner,omitempty"` // the pass for the account that says where this server is
 }
 
 type App struct {
@@ -48,6 +49,10 @@ type App struct {
 	cfg      Config
 	store    *Store
 	hub      *Hub
+	world    *World
+	red      *Redline
+	own      *Owner
+	ownStop  chan struct{}
 	tun      *Tunnel
 	srv      *http.Server
 	on       bool
@@ -61,6 +66,11 @@ type App struct {
 	quit     chan struct{}
 	once     sync.Once
 }
+
+var (
+	hostOK = regexp.MustCompile(`^[a-z0-9-]+\.redlinestudio\.dev$`) // the game goes nowhere else
+	keyOK  = regexp.MustCompile(`^[A-Za-z0-9+/=_-]{40,1000}$`)
+)
 
 // letters and digits nobody mixes up when reading them out loud
 const abc = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -138,13 +148,10 @@ func newApp(dir string) (*App, error) {
 			c.SID = randCode(12)
 		}
 		if c.Name == "" {
-			c.Name = "CARPG test server"
+			c.Name = "CARPG World"
 		}
-		if c.Join == "" {
-			c.Join = randCode(10)
-		}
-		if c.Max < 1 || c.Max > 64 {
-			c.Max = 16
+		if c.Max < 1 || c.Max > 200 || c.Owner == "" && c.Max == 16 { // 16 was the start value before the world was for everybody
+			c.Max = 100
 		}
 	}); err != nil {
 		return nil, err
@@ -152,6 +159,10 @@ func newApp(dir string) (*App, error) {
 	if a.store, err = openStore(filepath.Join(dir)); err != nil {
 		return nil, err
 	}
+	if a.world, err = openWorld(a, dir); err != nil {
+		return nil, err
+	}
+	a.red, a.own = newRedline(), newOwner(a)
 	a.hub = newHub(a)
 	a.tun = newTunnel(a)
 	return a, nil
@@ -172,10 +183,14 @@ func (a *App) turnOn() error {
 	a.srv = &http.Server{Handler: a.gameHandler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 90 * time.Second, MaxHeaderBytes: 16 << 10}
 	srv := a.srv
 	a.on, a.since = true, time.Now()
+	a.ownStop = make(chan struct{})
+	stop := a.ownStop
 	a.mu.Unlock()
 	go srv.Serve(l)
 	a.hub.start()
+	a.world.start()
 	a.tun.start()
+	go a.own.run(stop)
 	stayAwake(true)
 	a.say("Server is on")
 	return nil
@@ -190,23 +205,20 @@ func (a *App) turnOff() {
 	a.on = false
 	srv := a.srv
 	a.srv = nil
+	close(a.ownStop)
 	a.mu.Unlock()
+	a.own.write("")
 	a.hub.stop()
 	a.tun.stop()
 	srv.Close()
+	a.world.stop()
 	stayAwake(false)
 	a.say("Server is off")
 }
 
-func (a *App) invite() string {
-	if h := a.tun.host(); h != "" {
-		return a.gameURL + "#join=" + h + "/" + a.config().Join
-	}
-	return ""
-}
-
 func (a *App) state() map[string]any {
 	st, msg, host := a.tun.status()
+	ownMsg, owner := a.own.state()
 	c := a.config()
 	a.mu.Lock()
 	on, since, log := a.on, a.since, append([]string{}, a.log...)
@@ -215,8 +227,8 @@ func (a *App) state() map[string]any {
 	if on {
 		up = int(time.Since(since).Seconds())
 	}
-	return map[string]any{"on": on, "up": up, "name": c.Name, "max": c.Max, "tun": st, "msg": msg, "host": host, "link": a.invite(),
-		"local": a.gameURL + "#join=127.0.0.1:" + a.gamePort + "/" + c.Join, "players": a.hub.list(), "accounts": a.store.accounts(), "log": log, "dir": a.dir, "ver": version}
+	return map[string]any{"on": on, "up": up, "name": c.Name, "max": c.Max, "tun": st, "msg": msg, "host": host, "game": a.gameURL, "owner": owner, "ownMsg": ownMsg,
+		"players": a.hub.list(), "accounts": a.store.accounts(), "log": log, "dir": a.dir, "fixed": c.Host, "key": c.Key != "", "ver": version}
 }
 
 // the window. Only this computer can open it, and only the page itself can press its buttons
@@ -260,24 +272,47 @@ func (a *App) uiHandler() http.Handler {
 		case "max":
 			n := 0
 			fmt.Sscan(q.V, &n)
-			if n >= 1 && n <= 64 {
+			if n >= 1 && n <= 200 {
 				err = a.setConfig(func(c *Config) { c.Max = n })
 			}
-		case "newlink":
-			err = a.setConfig(func(c *Config) { c.Join = randCode(10) })
-			a.say("New invite link. The old one no longer lets new people in")
+		case "address":
+			h, k := strings.ToLower(strings.TrimSpace(q.V)), strings.TrimSpace(q.ID)
+			h = strings.TrimSuffix(strings.TrimPrefix(h, "https://"), "/")
+			// people copy the whole line Cloudflare shows. The key is the last word of it
+			if f := strings.Fields(k); len(f) > 0 {
+				k = f[len(f)-1]
+			}
+			if h != "" && !hostOK.MatchString(h) {
+				err = fmt.Errorf("that is not an address like world.redlinestudio.dev")
+			} else if h != "" && k == "" && a.config().Key == "" {
+				err = fmt.Errorf("the key from Cloudflare is missing")
+			} else if k != "" && !keyOK.MatchString(k) {
+				err = fmt.Errorf("that does not look like a key from Cloudflare")
+			} else if err = a.setConfig(func(c *Config) {
+				if c.Host = h; h == "" {
+					c.Key = ""
+				} else if k != "" {
+					c.Key = k
+				}
+			}); err == nil {
+				a.say("Address changed")
+				a.mu.Lock()
+				on := a.on
+				a.mu.Unlock()
+				if on {
+					a.tun.start()
+				}
+			}
+		case "owner":
+			err = a.own.login(q.V, q.ID)
+		case "ownerout":
+			err = a.own.logout()
 		case "kick":
 			a.hub.kick(q.ID, "The host took you off the server.")
 		case "block", "unblock":
 			b := r.PathValue("do") == "block"
 			if err = a.store.block(q.ID, b); err == nil && b {
 				a.hub.kick(q.ID, "The host blocked you on this server.")
-			}
-		case "code":
-			var c string
-			if c, err = a.store.newCode(q.ID); err == nil {
-				a.hub.kick(q.ID, "The host made a new player code for you. Ask for it, and sign in again.")
-				out["code"] = c
 			}
 		case "folder":
 			openPath(a.dir)
@@ -292,21 +327,6 @@ func (a *App) uiHandler() http.Handler {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(out)
-	})
-	m.HandleFunc("GET /qr.png", func(w http.ResponseWriter, r *http.Request) {
-		l := a.invite()
-		if l == "" {
-			http.NotFound(w, r)
-			return
-		}
-		b, err := qrcode.Encode(l, qrcode.Medium, 360)
-		if err != nil {
-			http.Error(w, "qr", 500)
-			return
-		}
-		w.Header().Set("Content-Type", "image/png")
-		w.Header().Set("Cache-Control", "no-store")
-		w.Write(b)
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !hosts[r.Host] { // a web page somewhere else that pretends to be this one

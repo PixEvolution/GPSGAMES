@@ -28,6 +28,8 @@ type Account struct {
 	Made  time.Time `json:"made"`
 	Seen  time.Time `json:"seen"`
 	Block bool      `json:"block,omitempty"`
+	UID   string    `json:"uid,omitempty"`  // the Redline Studio account
+	Keys  []string  `json:"keys,omitempty"` // one for each device that signed in with it, as a hash
 }
 
 type SaveInfo struct {
@@ -48,12 +50,13 @@ type Store struct {
 	mu  sync.Mutex
 	dir string
 	acc map[string]*Account
+	wr  time.Time // when the list was last written
 }
 
 const (
-	maxAccounts = 500
+	maxAccounts = 50000
 	maxSave     = 24 << 20 // unpacked
-	maxSlots    = 9
+	worldSlot   = 0
 )
 
 var (
@@ -92,6 +95,7 @@ func (s *Store) flush() error {
 		l = append(l, a)
 	}
 	sort.Slice(l, func(i, j int) bool { return l[i].Made.Before(l[j].Made) })
+	s.wr = time.Now()
 	b, _ := json.MarshalIndent(l, "", " ")
 	return writeFile(filepath.Join(s.dir, "players.json"), b)
 }
@@ -127,31 +131,6 @@ func hash(c string) string {
 
 func makeCode() string { c := randCode(16); return c[:4] + "-" + c[4:8] + "-" + c[8:12] + "-" + c[12:] }
 
-func (s *Store) create(name string) (*Account, string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if len(s.acc) >= maxAccounts {
-		return nil, "", errors.New("this server has no room for more players")
-	}
-	if name = cleanName(name, 20); name == "" {
-		name = "Player"
-	}
-	id := randCode(8)
-	for s.acc[id] != nil {
-		id = randCode(8)
-	}
-	c := makeCode()
-	a := &Account{ID: id, Name: name, Hash: hash(c), Made: time.Now(), Seen: time.Now()}
-	s.acc[id] = a
-	if err := s.flush(); err != nil {
-		delete(s.acc, id)
-		return nil, "", err
-	}
-	q := *a
-	return &q, id + "-" + c, nil
-}
-
-// find the player who has this code: the first 8 characters say who, the rest is the secret
 func (s *Store) auth(code string) (*Account, error) {
 	c := normCode(code)
 	s.mu.Lock()
@@ -160,24 +139,22 @@ func (s *Store) auth(code string) (*Account, error) {
 		return nil, errNone
 	}
 	a := s.acc[c[:8]]
-	if a == nil || subtle.ConstantTimeCompare([]byte(a.Hash), []byte(hash(c[8:]))) != 1 {
+	if a == nil {
 		return nil, errNone
 	}
-	if time.Since(a.Seen) > time.Minute {
-		a.Seen = time.Now()
+	h, ok := []byte(hash(c[8:])), false
+	for _, k := range append([]string{a.Hash}, a.Keys...) {
+		ok = subtle.ConstantTimeCompare([]byte(k), h) == 1 || ok
+	}
+	if !ok {
+		return nil, errNone
+	}
+	a.Seen = time.Now()
+	if time.Since(s.wr) > time.Minute {
 		s.flush()
 	}
 	q := *a
 	return &q, nil
-}
-
-func (s *Store) rename(id, n string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if a := s.acc[id]; a != nil && n != "" && a.Name != n {
-		a.Name = n
-		s.flush()
-	}
 }
 
 func (s *Store) block(id string, b bool) error {
@@ -190,17 +167,6 @@ func (s *Store) block(id string, b bool) error {
 	return s.flush()
 }
 
-func (s *Store) newCode(id string) (string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.acc[id] == nil {
-		return "", errNone
-	}
-	c := makeCode()
-	s.acc[id].Hash = hash(c)
-	return id + "-" + c, s.flush()
-}
-
 func (s *Store) accounts() []map[string]any {
 	s.mu.Lock()
 	l := []Account{}
@@ -211,19 +177,13 @@ func (s *Store) accounts() []map[string]any {
 	sort.Slice(l, func(i, j int) bool { return l[i].Seen.After(l[j].Seen) })
 	o := []map[string]any{}
 	for _, a := range l {
-		n := 0
-		var t time.Time
-		for _, q := range s.list(a.ID) {
-			n++
-			if q.Time.After(t) {
-				t = q.Time
-			}
+		m := map[string]any{"id": a.ID, "name": a.Name, "seen": a.Seen, "block": a.Block, "redline": a.UID != ""}
+		if i, err := s.info(a.ID, worldSlot); err == nil && i != nil {
+			m["saved"], m["note"] = i.Time, i.Note
 		}
-		m := map[string]any{"id": a.ID, "name": a.Name, "seen": a.Seen, "block": a.Block, "saves": n}
-		if n > 0 {
-			m["saved"] = t
+		if o = append(o, m); len(o) >= 200 {
+			break
 		}
-		o = append(o, m)
 	}
 	return o
 }
@@ -247,14 +207,63 @@ func (s *Store) info(id string, slot int) (*SaveInfo, error) {
 	return i, nil
 }
 
-func (s *Store) list(id string) []*SaveInfo {
-	o := []*SaveInfo{}
-	for n := 1; n <= maxSlots; n++ {
-		if i, err := s.info(id, n); err == nil && i != nil {
-			o = append(o, i)
+func (s *Store) nameOf(id string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if a := s.acc[id]; a != nil {
+		return a.Name
+	}
+	return "somebody"
+}
+
+func (s *Store) seen(id string) time.Time {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if a := s.acc[id]; a != nil {
+		return a.Seen
+	}
+	return time.Time{}
+}
+
+// the one player that belongs to this Redline Studio account. was: the player this device had here before, from an invite link
+func (s *Store) redline(uid, name, was string) (*Account, string, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var a *Account
+	for _, x := range s.acc {
+		if x.UID == uid {
+			a = x
 		}
 	}
-	return o
+	fresh := false
+	if o := s.acc[was]; a == nil && o != nil && o.UID == "" {
+		a = o
+		a.UID = uid
+	}
+	if a == nil {
+		if len(s.acc) >= maxAccounts {
+			return nil, "", false, errors.New("this server has no room for more players")
+		}
+		id := randCode(8)
+		for s.acc[id] != nil {
+			id = randCode(8)
+		}
+		a = &Account{ID: id, UID: uid, Made: time.Now()}
+		s.acc[id], fresh = a, true
+	}
+	if name = cleanName(name, 20); name != "" {
+		a.Name = name
+	} else if a.Name == "" {
+		a.Name = "Player"
+	}
+	c := makeCode()
+	a.Keys = append(a.Keys, hash(c))
+	if len(a.Keys) > 5 { // the device that signed in the longest time ago has to do it again
+		a.Keys = a.Keys[len(a.Keys)-5:]
+	}
+	a.Seen = time.Now()
+	q := *a
+	return &q, a.ID + "-" + c, fresh, s.flush()
 }
 
 func unpack(b []byte) ([]byte, error) {

@@ -159,6 +159,16 @@ func (h *Hub) list() []map[string]any {
 	return o
 }
 
+func (h *Hub) tell(id string, b []byte) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, c := range h.c {
+		if c.acc.ID == id {
+			c.send(b)
+		}
+	}
+}
+
 func (h *Hub) kick(id, why string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()

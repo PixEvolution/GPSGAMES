@@ -115,6 +115,11 @@ func (t *Tunnel) once(run int) error {
 		return err
 	}
 	c := exec.Command(exe, "tunnel", "--config", conf, "--no-autoupdate", "--url", "http://127.0.0.1:"+t.a.gamePort)
+	cfg := t.a.config()
+	if cfg.Host != "" { // an address of their own. The key goes in where other programs cannot read it
+		c = exec.Command(exe, "tunnel", "--config", conf, "--no-autoupdate", "run")
+		c.Env = append(os.Environ(), "TUNNEL_TOKEN="+cfg.Key)
+	}
 	hide(c)
 	out, err := c.StderrPipe()
 	if err != nil {
@@ -132,6 +137,10 @@ func (t *Tunnel) once(run int) error {
 	}
 	tie(c)
 	t.cmd = c
+	if cfg.Host != "" {
+		t.h, t.msg = cfg.Host, "Waiting until "+cfg.Host+" works"
+		go t.reach(run, cfg.Host)
+	}
 	t.mu.Unlock()
 	last := ""
 	s := bufio.NewScanner(out)
@@ -141,7 +150,7 @@ func (t *Tunnel) once(run int) error {
 		if strings.Contains(l, " ERR ") {
 			last = l
 		}
-		if m := cfHost.FindStringSubmatch(l); m != nil && m[1] != "api.trycloudflare.com" {
+		if m := cfHost.FindStringSubmatch(l); cfg.Host == "" && m != nil && m[1] != "api.trycloudflare.com" {
 			t.mu.Lock()
 			first := t.run == run && t.h == ""
 			if first {
