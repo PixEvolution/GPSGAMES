@@ -10,7 +10,7 @@ const LC=(x,y)=>window.CFLAND&&window.CFLAND.at?window.CFLAND.at(Math.atan(Math.
 const ask=(x,y)=>wk?new Promise((a,b)=>{const n=++wn;wait[n]=[a,b];wk.postMessage([n,x,y,LH(x,y),LC(x,y)])}):T.square(x,y,LH(x,y),LC(x,y));
 let bad=0,badAt=0;
 function get(x,y){const k=x+','+y,o=sq.get(k);if(o&&!(o.fail&&Date.now()-o.fail>45000)){o.t=performance.now();sq.delete(k);sq.set(k,o);return o}
-  const n={d:null,p:null,fail:0,t:performance.now()};n.p=(bad>3&&Date.now()-badAt<60000?Promise.reject(Error('resting')):ask(x,y)).then(d=>{bad=0;d.x=x;d.y=y;prep(d);n.d=d;settle();return d},()=>{n.fail=Date.now();bad++;badAt=n.fail;return null});sq.set(k,n);while(sq.size>MAXSQ)sq.delete(sq.keys().next().value);if(TCH&&sq.size>6)for(const[q,v]of sq){if(sq.size<=6||n.t-v.t<20000)break;sq.delete(q)}return n}
+  const n={d:null,p:null,fail:0,t:performance.now()};n.p=(bad>3&&Date.now()-badAt<60000?Promise.reject(Error('resting')):ask(x,y)).then(d=>{bad=0;d.x=x;d.y=y;prep(d);n.d=d;settle();return d},()=>{n.fail=Date.now();bad++;badAt=n.fail;return null});sq.set(k,n);/* one that is still in use stays, or it is thrown away and loaded again without end */while(sq.size>MAXSQ){const[q,v]=sq.entries().next().value;if(sq.size<=30&&n.t-v.t<4000)break;sq.delete(q)}if(TCH&&sq.size>6)for(const[q,v]of sq){if(sq.size<=6||n.t-v.t<20000)break;sq.delete(q)}return n}
 /* everything below is in meters inside the square */
 const path=(g,M,open)=>{const p=new Path2D();for(const l of g){for(let i=0;i<l.length;i+=2)i?p.lineTo(l[i]*M,l[i+1]*M):p.moveTo(l[0]*M,l[1]*M);if(!open)p.closePath()}return p};
 /* what streets and houses look like in this part of the world: cf-land.js. Without it, like the US */
