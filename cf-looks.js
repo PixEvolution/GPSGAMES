@@ -324,7 +324,7 @@ gmc.*hummer|2022-2026|gbox|551 220 206 344|slot|bar
 dodge.*(ram|1500)|1994-2026|pickup|582 202 192 357|dodge|vert
 ram.*(1500|2500)|2010-2026|pickup|582 202 192 357|dodge|vert
 dodge.*viper|1992-2017|vette|446 192 120 251|dodge|slim
-dodge.*challenger|2008-2026|muscle|502 192 145 295|low|bar
+dodge.*challenger|2008-2026|retro|502 192 145 295|chal|bar
 dodge.*charger|2006-2026|large|504 189 148 305|dodge|bar
 chrysler.*300|2005-2026|large|504 188 148 305|rolls|vert
 chrysler.*pt cruiser|2001-2010|box|429 170 160 262|round|dot
