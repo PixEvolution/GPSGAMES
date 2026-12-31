@@ -61,6 +61,8 @@ type Life struct {
 	Saved time.Time `json:"saved,omitzero"`
 	Home  string    `json:"home,omitempty"`
 	Kind  string    `json:"kind,omitempty"`
+	Bid   string    `json:"bid,omitempty"` // which building on the acre
+	Rn    int       `json:"rn,omitempty"`  // which room of the house, or which apartment
 	Lines []Line    `json:"lines,omitempty"`
 	Reset []int64   `json:"reset,omitempty"`
 }
@@ -72,8 +74,15 @@ type World struct {
 	dirty bool
 	quit  chan struct{}
 	turns map[string]*sync.Mutex
+	holds map[string]hold  // who is signing a lease right now
 	D     map[string]*Deed `json:"deeds"`
 	L     map[string]*Life `json:"lives"`
+}
+
+type hold struct {
+	cell, bid, kind string
+	rn              int
+	until           time.Time
 }
 
 const (
@@ -257,6 +266,8 @@ type saveHead struct {
 		Mp                        float64
 		Cell, Type, Town, Kind    string
 		Lat, Lng, Indoor, Outdoor float64
+		Rn                        float64
+		Bid                       any
 	}
 }
 
@@ -303,7 +314,7 @@ func (w *World) saved(id, name string, h *saveHead) {
 		}
 	}
 	l.Lines = k
-	l.Home, l.Kind = "", ""
+	l.Home, l.Kind, l.Bid, l.Rn = "", "", "", 0
 	mine := map[string]bool{}
 	for _, p := range h.Props {
 		if !cellOK.MatchString(p.Cell) {
@@ -311,6 +322,12 @@ func (w *World) saved(id, name string, h *saveHead) {
 		}
 		if p.Home != 0 {
 			l.Home, l.Kind = p.Cell, cleanName(p.Kind, 12)
+			if p.Bid != nil {
+				l.Bid = bidOf(fmt.Sprint(p.Bid))
+			}
+			if p.Rn > 0 && p.Rn < 1000 {
+				l.Rn = int(p.Rn)
+			}
 		}
 		if p.Rent > 0 {
 			continue
@@ -399,7 +416,7 @@ func (w *World) look(id, cell string) map[string]any {
 			n++
 		}
 	}
-	o := map[string]any{"cell": cell, "homes": n}
+	o := map[string]any{"cell": cell, "homes": n, "rooms": 1}
 	d := w.D[cell]
 	if d == nil {
 		return o
@@ -472,6 +489,85 @@ type deal struct {
 	Lat, Lng               float64
 	Price, Sale, Rent      int64
 	Indoor, Outdoor        int
+	Bid, Kind              string
+	Rn, N                  int
+}
+
+func bidOf(s string) string {
+	if len(s) > 60 {
+		s = s[:60]
+	}
+	return s
+}
+
+// one player for each room, and one for each whole house. A room is only for rent while nobody has the whole house.
+// It is yours for ten minutes, until your next save says that you live there
+func (w *World) room(id string, q deal) (int, error) {
+	kind, bid := cleanName(q.Kind, 12), bidOf(q.Bid)
+	flat := kind == "apt" || kind == "studio"
+	whole := func(k string) bool { return k != "room" && k != "apt" && k != "studio" }
+	taken, all := map[int]bool{}, false
+	add := func(b, k string, rn int) {
+		if b != bid && b != "" && bid != "" {
+			return
+		}
+		if whole(k) {
+			all = true
+			return
+		}
+		if rn < 1 && k == "room" { // moved in before rooms had numbers: that was always the second one
+			rn = 2
+		}
+		if rn > 0 {
+			taken[rn] = true
+		}
+	}
+	for k, l := range w.L {
+		if k != id && l.Home == q.Cell {
+			add(l.Bid, l.Kind, l.Rn)
+		}
+	}
+	now := time.Now()
+	for k, h := range w.holds {
+		if now.After(h.until) {
+			delete(w.holds, k)
+		} else if k != id && h.cell == q.Cell {
+			add(h.bid, h.kind, h.rn)
+		}
+	}
+	rn := 0
+	if whole(kind) {
+		if all || len(taken) > 0 {
+			return 0, say("Another player lives here already. Pick a different place.")
+		}
+	} else {
+		if all && !flat {
+			return 0, say("Another player rents this whole house. Pick a different place.")
+		}
+		lo, hi := 1, min(400, max(2, q.N))
+		if !flat {
+			lo, hi = 2, min(8, q.N)
+			if hi < lo {
+				return 0, say("This house has only one bedroom. You can only rent all of it.")
+			}
+		}
+		if q.Rn >= lo && q.Rn <= hi && !taken[q.Rn] {
+			rn = q.Rn
+		}
+		for i := lo; i <= hi && rn == 0; i++ {
+			if !taken[i] {
+				rn = i
+			}
+		}
+		if rn == 0 {
+			return 0, say("Other players have all the rooms here. Pick a different place.")
+		}
+	}
+	if w.holds == nil {
+		w.holds = map[string]hold{}
+	}
+	w.holds[id] = hold{q.Cell, bid, kind, rn, now.Add(10 * time.Minute)}
+	return rn, nil
 }
 
 func (w *World) do(id, name, what string, q deal) (map[string]any, error) {
@@ -487,6 +583,16 @@ func (w *World) do(id, name, what string, q deal) (map[string]any, error) {
 	d := w.D[q.Cell]
 	if what == "look" {
 		return w.look(id, q.Cell), nil
+	}
+	if what == "room" {
+		if d != nil && d.Owner != id {
+			return nil, say("Another player owns this place. Look under Online world, Property.")
+		}
+		rn, err := w.room(id, q)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"cell": q.Cell, "rn": rn}, nil
 	}
 	if what == "claim" {
 		if d != nil && d.Owner == id {

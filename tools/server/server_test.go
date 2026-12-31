@@ -777,3 +777,38 @@ func TestSwitch(t *testing.T) {
 		t.Fatal("the window shows the pass")
 	}
 }
+
+// two players never get the same room, and nobody gets a room in a house that somebody has to himself
+func TestRooms(t *testing.T) {
+	a, s := testApp(t)
+	bob, ann, cat, dan := player(t, a, s, "Bob", 9000), player(t, a, s, "Ann", 9000), player(t, a, s, "Cat", 9000), player(t, a, s, "Dan", 9000)
+	live := func(cell, bid, kind string, rn int) P {
+		h := home(cell)
+		h["bid"], h["kind"], h["rn"] = bid, kind, rn
+		return h
+	}
+	ask := func(bid, kind string, rn, n int) P {
+		return P{"cell": "1_1", "bid": bid, "kind": kind, "rn": rn, "n": n}
+	}
+	for _, p := range []*tester{bob, ann, cat, dan} {
+		p.put(200, home("9_9"))
+	}
+	bob.deed(422, "room", ask("h", "room", 2, 1)) // one bedroom: no room for rent
+	is(t, bob.deed(200, "room", ask("h", "room", 2, 3))["rn"], 2)
+	is(t, ann.deed(200, "room", ask("h", "room", 2, 3))["rn"], 3) // at the same moment, before Bob saved
+	is(t, bob.deed(200, "room", ask("h", "room", 2, 3))["rn"], 2) // asking again changes nothing
+	cat.deed(422, "room", ask("h", "room", 2, 3))                 // full
+	cat.deed(422, "room", ask("h", "house", 0, 0))
+	bob.put(200, live("1_1", "h", "room", 2))
+	ann.put(200, live("1_1", "h", "room", 3))
+	a.world.holds = nil
+	cat.deed(422, "room", ask("h", "room", 2, 3))
+	is(t, cat.deed(200, "room", ask("other", "house", 0, 0))["rn"], 0) // the house next door on the same acre
+	cat.put(200, live("1_1", "other", "house", 0))
+	a.world.holds = nil
+	dan.deed(422, "room", ask("other", "room", 2, 4))
+	ann.put(200, home("2_2")) // she moves out
+	is(t, dan.deed(200, "room", ask("h", "room", 2, 3))["rn"], 3)
+	is(t, dan.deed(200, "room", ask("flats", "apt", 2, 9))["rn"], 2)
+	is(t, ann.deed(200, "room", ask("flats", "studio", 2, 9))["rn"], 1)
+}
