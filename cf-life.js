@@ -88,6 +88,8 @@ function travel(to,T,ev){const m=me(),a=S.loc,k=rk(a,to);let r=m.rt[k];const wan
   if(r&&(r.real===false||r.gq))delete m.rt[k];if(r&&!live(T))r=Object.assign({},r,{lax:1});r=r||guess(a,to);m.go={k:ev?ev.k:'home',ev,to,car:c?c.id:0};changed=1;ui.pt=null;
   if(c){const o=S.over;S.over=0;try{beginDrive(c,r,kind,id).life=1}finally{S.over=o}return 1}
   const mi=miles(r.dist),leg={pts:r.pts,mi,t0:T,t1:T+r.dist/1.34*1000};if(r.roads)leg.roads=r.roads;const fare=dol(Math.max(9,3+1.15*mi+.22*r.dur/M));
+  /* a bicycle or a scooter gets you to work too, and saves the fare */
+  const wf=window.CFROLL&&CFROLL.fast?CFROLL.fast(r.dist):null;if(wf&&mi<(wf.v>7?12:wf.v>4.5?7:2.5)){leg.t1=T+r.dist/wf.v*1000;m.go.t1=leg.t1;S.trip={mode:'walk',wh:wf.id,destKind:kind,destId:id,legs:[leg],life:1};return 1}
   if(how==='walk'||S.cash<fare){m.go.t1=leg.t1;S.trip={mode:'walk',destKind:kind,destId:id,legs:[leg],life:1};return 1}
   money(-fare,RN()+' ride to '+to.label);leg.t0=T+7*M;leg.t1=leg.t0+r.dur;m.go.t1=leg.t1;S.trip={mode:'ride',destKind:kind,destId:id,fare,legs:[leg],life:1};return 1}
 function begin(ev,T){const m=me();if(ev.k==='work'&&!m.job)return;m.done[ev.key]=ev.t1;changed=1;m.hold=0;

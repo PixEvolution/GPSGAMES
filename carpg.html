@@ -979,9 +979,9 @@ async function quoteRide(kind,id){if(busy||S.trip||!handsOff())return;const to=d
 function holdFor(kind,id,arrive){if(kind==='listing'){const l=listingById(id);if(l)l.hold=Math.max(l.hold,arrive+60*MIN)}}
 const hilly=L=>!!(HILLS&&L.el&&(L.up||0)+(L.down||0)>=20);
 const climbRow=b=>hilly(b)?'<div class="row"><span>Hills</span><span>'+HILLS.ft(b.up)+' ft up · '+HILLS.ft(b.down)+' ft down</span></div>'+HILLS.draw(b.el):'';
-async function quoteWalk(kind,id){if(busy||S.trip||!handsOff())return;const to=destPoint(kind,id);if(!to)return;busy=true;modal('<p>Working out the walk…</p>');const b=await route({lat:S.loc.lat,lng:S.loc.lng},to);busy=false;const dur=b.dist/1.34*1000+(b.up||0)/600*HOUR;
-  modal('<h2>Walk to '+esc(destName(kind,id))+'</h2><div class="card"><div class="row"><span>Cost</span><span class="price">Free</span></div><div class="row"><span>Distance</span><span>'+miTxt(b.dist)+'</span></div><div class="row"><span>Time on foot</span><span>'+durTxt(dur)+'</span></div>'+climbRow(b)+'</div>'+(b.real?'':notReal)+'<button class="b" id="qok">Start walking</button><button class="b g" onclick="G.close()">Cancel</button>');
-  $('qok').onclick=()=>{if(S.trip)return;const t=NOW();S.trip={mode:'walk',destKind:kind,destId:id,legs:[Object.assign({pts:b.pts,t0:t,t1:t+dur,mi:miles(b.dist)},b.roads?{roads:b.roads}:{})]};ui.pt=null;holdFor(kind,id,t+dur);log('Walking to '+destName(kind,id)+'.');G.close();G.tab('map');followOn();save()}}
+async function quoteWalk(kind,id){if(busy||S.trip||!handsOff())return;const to=destPoint(kind,id);if(!to)return;busy=true;modal('<p>Working out the walk…</p>');const b=await route({lat:S.loc.lat,lng:S.loc.lng},to);busy=false;const wh=window.CFROLL&&CFROLL.fast?CFROLL.fast(b.dist):null,dur=wh?b.dist/wh.v*1000+(b.up||0)/900*HOUR:b.dist/1.34*1000+(b.up||0)/600*HOUR;
+  modal('<h2>'+(wh?'Ride':'Walk')+' to '+esc(destName(kind,id))+'</h2><div class="card"><div class="row"><span>Cost</span><span class="price">Free</span></div><div class="row"><span>Distance</span><span>'+miTxt(b.dist)+'</span></div><div class="row"><span>'+(wh?'Time on your '+wh.n:'Time on foot')+'</span><span>'+durTxt(dur)+'</span></div>'+climbRow(b)+'</div>'+(b.real?'':notReal)+'<button class="b" id="qok">'+(wh?'Start riding':'Start walking')+'</button><button class="b g" onclick="G.close()">Cancel</button>');
+  $('qok').onclick=()=>{if(S.trip)return;const t=NOW();S.trip={mode:'walk',...(wh?{wh:wh.id}:{}),destKind:kind,destId:id,legs:[Object.assign({pts:b.pts,t0:t,t1:t+dur,mi:miles(b.dist)},b.roads?{roads:b.roads}:{})]};ui.pt=null;holdFor(kind,id,t+dur);log((wh?'Riding your '+wh.n+' to ':'Walking to ')+destName(kind,id)+'.');G.close();G.tab('map');followOn();save()}}
 function copTime(tr,f){const L=tr.legs[0];let acc=0;for(const s of L.stops)if(s.f<f)acc+=s.ms;return L.t0+schedTime(L,f)+acc}
 function refreshTimes(tr){const L=tr.legs[0];L.stops.sort((a,b)=>a.f-b.f);for(let i=tr.evi;i<tr.ev.length;i++)tr.ev[i].at=copTime(tr,tr.ev[i].f);L.t1=copTime(tr,tr.endF)}
 /* where a planned drive meets a patrol car: about one for every 25 miles of road, new every two hours. On the screen it is one of the cars in traffic (cf-cops.js) */
@@ -2339,7 +2339,7 @@ function drawStatus(now){{const q=$('ffb'),v=canFF()&&S.garage?'':'none';if(q&&q
     else if(tr.mode==='tow')t=L0.pickup?'Tow truck arrives in '+durTxt(st.left):'Riding home in the tow truck · '+durTxt(st.left)+' left';
     else if(tr.mode==='drive')t=st.stop?(st.stop.say||'Stopped on the roadside')+' · '+durTxt(st.left)+' left':tr.job&&S.shift?'Working · '+shiftText(S.shift)+' · '+durTxt(etaOf(tr,now)-now)+' left':'Driving to '+destName(tr.destKind,tr.destId)+' · '+durTxt(etaOf(tr,now)-now)+' left';
     else if(tr.mode==='test')t=now<L0.t0?'Turning around':'Test drive, '+(st.leg?'heading back':'going out')+' · '+durTxt(st.left)+' left';
-    else t='Walking · '+durTxt(st.left)+' left'}}
+    else t=(window.CFROLL&&CFROLL.tripOn&&CFROLL.tripOn()?'Riding · ':'Walking · ')+durTxt(st.left)+' left'}}
   else if(S.race)t='Racing '+S.race.opp.name+' to '+S.race.fin.label;
   else if(S.shift)t='Working · '+shiftText(S.shift);
   else if(S.loc.place==='garage'){const pp=curProp();t=pp&&!pp.home?'At your '+propName(pp):'At home'}
