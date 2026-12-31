@@ -301,17 +301,36 @@ function junctions(out,m,M){const rd=out.road.filter(f=>DRV[f.p.k]),N=64,G={},V=
   for(const f of rd)if(f.p.k==='road')f.x=[];
   for(const j of all)if(j.r>2)for(const a of j.a)if(!a.mi&&a.f.x&&a.g===a.f.g[0])a.f.x.push(a.at+a.d*a.cs/2,a.cs/2);
   for(const j of all)out.node.push({x:j.x,y:j.y,n:j.n,r:j.r,a:j.a.map(a=>[a.u,a.v,a.w,a.len,a.p,a.mi])});return all}
+/* nobody drives into a crossing without a rule. The map knows only some of the signs, so the rest stands where a town would put it: the road that ends
+   stops, the smaller road stops, two equal small ones all stop, and two big ones in town get a light. Outside North America it is a give way sign.
+   In a roundabout, whoever is in it goes first */
+function rules(big,all,M,us){const R={living_street:1,residential:2,unclassified:2,tertiary:3,secondary:4,primary:5,trunk:6,motorway:7},rk=a=>a.mi||a.p.tn?0:a.p.s==='link'?.5:(R[a.p.c]||0),K=new Map();for(const j of all)K.set(key(j.x,j.y),j);
+  const ring=(j,a)=>{/* follow a one way street as straight as it goes. Back here within 300 meters: it is a circle */const J=key(j.x,j.y);let L=0,c={g:a.g,d:a.d,k:J};for(let n=0;n<40;n++){const g=c.g;let i=0;while(i<g.length&&key(g[i],g[i+1])!==c.k)i+=2;let k=null,u=0,v=0;for(i+=2*c.d;i>=0&&i<g.length;i+=2*c.d){u=g[i]-g[i-2*c.d];v=g[i+1]-g[i+1-2*c.d];const q=key(g[i],g[i+1]);L+=Math.hypot(u,v)*M;if(L>300)return 0;if(q===J)return 1;if(k=K.get(q))break}if(!k)return 0;const l=Math.hypot(u,v)||1;let b=.2,q=null;for(const o of k.a)if(o.one&&!o.in){const t=(o.u*u+o.v*v)/l;if(t>b){b=t;q=o}}if(!q)return 0;c={g:q.g,d:q.d,k:key(k.x,k.y)}}return 0};
+  for(const j of big){if(j.sig)continue;const X=(a,b)=>Math.abs(a.u*b.v-a.v*b.u),D=(a,b)=>a.u*b.u+a.v*b.v,A=j.a.filter(a=>rk(a));if(A.length<3)continue;
+    const out=A.find(a=>a.one&&!a.in),inn=A.find(a=>a.one&&a.in);if(out&&inn&&ring(j,out)){for(const a of A)if(a!==inn&&a.in){a.st=1;a.yl=1}else a.st=0;continue}
+    /* only streets that really cross. Two halves of one road that come together, and ramps that merge, just run on */
+    const S=A.filter(a=>!A.some(b=>b!==a&&D(a,b)>.8)&&(rk(a)>=1||A.some(b=>X(a,b)>.75)));if(!S.some(a=>S.some(b=>X(a,b)>.55)))continue;
+    const pr=[],used=new Set();for(const a of S)for(const b of S)if(a!==b&&!used.has(a)&&!used.has(b)&&D(a,b)<-.8){used.add(a);used.add(b);pr.push([a,b])}const stem=S.filter(a=>!used.has(a)),W=p=>Math.max(rk(p[0]),rk(p[1])),stop=a=>{if(!a.in||a.st)return;a.st=1;if(!us)a.yl=1};
+    if(S.some(a=>a.st)){/* the sign for the other half of the same street is often missing */for(const p of pr)if(p[0].st||p[1].st)p.forEach(stop);if(!pr.length||pr.some(p=>!p[0].st))stem.forEach(stop);continue}
+    if(!pr.length){S.forEach(stop);continue}
+    if(pr.length===1){stem.forEach(stop);if(us&&stem.some(a=>rk(a)>W(pr[0])+1))pr[0].forEach(stop);continue}
+    pr.sort((a,b)=>W(b)-W(a)||b[0].w-a[0].w||Math.abs(b[0].u)-Math.abs(a[0].u));const top=W(pr[0]),eq=pr.filter(p=>W(p)===top);
+    if(eq.length>1&&top>=4&&S.some(a=>a.p.zn)){j.sig=1;for(const a of j.a)a.st=0;continue}
+    for(const p of pr)if(p!==pr[0]||us&&eq.length>1)p.forEach(stop);stem.forEach(stop)}}
+/* is there something to turn into across the oncoming lanes, and a lane to wait in? Then this light gets an arrow */
+const lefts=(j,a,sd)=>(a.one?a.w>3.2:a.w>5.6)&&j.a.some(b=>b!==a&&!b.mi&&(!b.one||!b.in)&&(-a.v*b.u+a.u*b.v)*sd>.5&&(!a.one||b.sh));
 /* stop signs and signals are mapped in the lane or right on the crossing. Stand them on the corner of the road they are for,
    and paint the line where you stop */
 function signs(out,all,m,M,left,land){const big=all.filter(j=>j.r>2),sd=left?-1:1,near=(x,y,r)=>{let b=r*m,q=null;for(const j of big){const d=Math.hypot(j.x-x,j.y-y);if(d<b){b=d;q=j}}return q&&[q,b*M]},pole=(j,a)=>{const s=a.cs||a.s+1.6,w=a.w+1.3;return[j.x+(a.u*s+a.v*w*sd)*m,j.y+(a.v*s-a.u*w*sd)*m]};
   const arm=(j,x,y)=>{let b=.75,q=null;for(const a of j.a){const dx=x-j.x,dy=y-j.y,d=(dx*a.u+dy*a.v)/(Math.hypot(dx,dy)||1);if(d>b&&a.in){b=d;q=a}}return q};
   const sg=[],st=[];for(let i=0;i<out.sig.length;i+=2){const x=out.sig[i],y=out.sig[i+1],n=near(x,y,32);if(!n){sg.push(x+6*m,y+6*m);continue}n[0].sig=1}
   /* where a divided road crosses, the map has two or four points close together. It is one intersection, so all of them get the signal */
-  for(let r=0;r<3;r++)for(const j of big){if(!j.sig)continue;for(const a of j.a){if(!a.sh||a.mi)continue;const X=j.x+a.u*a.len*m,Y=j.y+a.v*a.len*m;for(const k of big)if(!k.sig&&Math.hypot(k.x-X,k.y-Y)<4*m&&(j.a.some(q=>q.one)||k.a.some(q=>q.one)))k.sig=1}}
+  const spread=()=>{for(let r=0;r<3;r++)for(const j of big){if(!j.sig)continue;for(const a of j.a){if(!a.sh||a.mi)continue;const X=j.x+a.u*a.len*m,Y=j.y+a.v*a.len*m;for(const k of big)if(!k.sig&&Math.hypot(k.x-X,k.y-Y)<4*m&&(j.a.some(q=>q.one)||k.a.some(q=>q.one)))k.sig=1}}};spread();
   for(let i=0;i<out.stop.length;i+=2){const x=out.stop[i],y=out.stop[i+1],n=near(x,y,40);if(!n)continue;if(n[1]<1.5){for(const a of n[0].a)if(a.in&&!a.mi)a.st=1;continue}const a=arm(n[0],x,y);if(a)a.st=1}
   /* most stop signs are not on the map. In North America there is one wherever a small street meets a bigger one that goes through, so it stands here too */
   if(!land||/^(US|CA|MX|PR)$/.test(land)){const R={living_street:1,residential:2,unclassified:2,tertiary:3,secondary:4,primary:5,trunk:6},rk=a=>a.mi||a.p.tn?0:(R[a.p.c]||0);for(const j of big){if(j.sig||j.a.some(a=>a.st))continue;for(const a of j.a){const r=rk(a);if(!r||!a.in||a.p.s==='link')continue;const X=j.a.filter(b=>rk(b)>r&&Math.abs(a.u*b.v-a.v*b.u)>.5);if(X.length>1)a.st=1}}}
-  for(const j of big)for(const a of j.a){if(!a.in||a.sh||!(j.sig&&!a.mi||a.st)||a.p.dirt)continue;(j.sig?sg:st).push(...pole(j,a));out.bar.push({x:j.x,y:j.y,u:a.u,v:a.v,s:a.cs||a.s+1.6,w:a.w,one:a.one,sd,far:a.s,k:j.sig&&!a.mi?'l':'s'})}
+  rules(big,all,M,!land||/^(US|CA|MX|PR)$/.test(land));spread();
+  for(const j of big)for(const a of j.a){if(!a.in||a.sh||!(j.sig&&!a.mi||a.st)||a.p.dirt)continue;if(j.sig&&!a.mi)sg.push(...pole(j,a));else if(!a.yl)st.push(...pole(j,a));out.bar.push({yl:a.yl?1:0,lf:j.sig&&!a.mi&&lefts(j,a,sd)?1:0,x:j.x,y:j.y,u:a.u,v:a.v,s:a.cs||a.s+1.6,w:a.w,one:a.one,sd,far:a.s,k:j.sig&&!a.mi?'l':'s'})}
   out.sig=sg;out.stop=st}
 /* step along a line */
 function walk(g,st,cb){let left=st/2;for(let i=2;i<g.length;i+=2){const dx=g[i]-g[i-2],dy=g[i+1]-g[i-1],l=Math.hypot(dx,dy);if(!l)continue;let d=left;while(d<l){cb(g[i-2]+dx*d/l,g[i-1]+dy*d/l,dx/l,dy/l);d+=st}left=d-l}}
