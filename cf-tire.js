@@ -9,44 +9,56 @@ const curve=a=>Math.sin(1.5*Math.atan(9.5*a));
 /* ---------- the car itself: where its weight is, how high and how soft it sits ---------- */
 function chassis(s,dk,q0){const c=String(s.cls||'')+' '+String(s.model||''),tr=/pickup|truck/i.test(c),van=/van/i.test(c),suv=/sport utility|suv|special purpose/i.test(c),sp=/two.?seater|subcompact|mini-?compact/i.test(c)&&(q0||9)<8||!tr&&!suv&&!van&&(q0||9)<5.6,old=s.y<1988?1:s.y<2000?.45:0,ev=s.fuel==='E';
   const fw=ev?.5:dk==='F'?.61:dk==='A'?.57:tr?.575:sp?.53:.54,h=(ev?.46:tr?.72:suv||van?.68:sp?.49:.55)+old*.02,soft=(tr?1.25:suv||van?1.3:sp?.72:1)*(1+.3*old)*(ev?.85:1);
-  return{fw,h,soft,fr:9.6/Math.sqrt(soft),dm:.5-.13*old-(tr?.05:0),ky:tr||van?1.2:ev?1:suv?1.12:1.04,abs:ev||s.y>=(tr?1996:1999)||s.y>=1992&&/luxury|large|midsize/i.test(c),fk:dk==='F'?.955:dk==='A'?.97:.985,rk:1.035+(tr?-.02:0)}}
+  return{fw,h,soft,fr:9.6/Math.sqrt(soft),dm:.5-.13*old-(tr?.05:0),ky:tr||van?1.2:ev?1:suv?1.12:1.04,abs:ev||s.y>=(tr?1996:1999)||s.y>=1992&&/luxury|large|midsize/i.test(c),fk:dk==='F'?.955:dk==='A'?.97:.985,rk:1.035+(tr?-.02:0),/* cars built to go fast come with a differential that ties the back wheels together */lsd:sp||(q0||9)<5.8?.5:.1}}
 /* the body on its springs: it follows the push late, goes a little too far, and settles */
 const spring=(p,v,to,w,d,h)=>{v+=((to-p)*w*w-2*d*w*v)*h;return[p+v*h,v]};
-/* a drift. Pull the handbrake in a turn (or give a strong rear-wheel-drive car a lot of gas) and stay on the gas: the car keeps its angle, and your hands choose how much.
-   Steer into the turn for more angle, the other way for less, far the other way and it swings over to the other side. Off the gas it straightens out.
-   A front-wheel-drive car has no push at the back, so there it only lasts a moment. me.df = how much it drifts, me.dd = which way it turns (1 right) */
-function drift(me,o,dt){const b=me.beta||0,e=Math.abs(b),sp=Math.hypot(me.v,me.vy||0),F=o.dk==='F',raw=o.raw||0;if(o.hb)me.dh=.9;else me.dh=Math.max(0,(me.dh||0)-dt);me.dg=o.gas>.2?.3:Math.max(0,(me.dg||0)-dt);
-  const run=me.df>0;if(!run){me.dt=0;if(sp<6||me.v<2||o.hb||o.off&&sp<8)return me.df=0;/* it begins where the slide already is */if(!(e>.13&&me.dg>0&&(me.dh>0||!F&&o.use>.95&&o.gas>.6&&e>.2&&raw*-b>0)))return me.df=0;me.dd=b<0?1:-1;me.df=.01}
-  if(e>.06)me.dd=b<0?1:-1;me.dt+=dt;const hold=me.dg>0&&sp>4.5&&me.v>1&&(e>.07||Math.abs(raw)>.3)&&!o.lock&&!(F&&me.dt>1.5);me.df=cl(me.df+(o.hb?0:hold?6:-5)*dt,0,1);return me.df}
-/* one small step for the whole car. me.v = forward, me.vy = sideways to the right, me.w = how fast it turns (rad/s) */
-function turn(me,o){let v=me.v,vy=me.vy||0,w=me.w||0,r=me.r,x=0,z=0;const C=o.ch||{fw:.55,h:.55,soft:1,fr:9.6,dm:.45,ky:1.04,abs:1,fk:.97,rk:1.03},a=o.wb*(1-C.fw),b=o.wb*C.fw,K=a*b*C.ky,n=Math.max(1,Math.ceil(o.dt/.004)),h=o.dt/n,st=o.st,A=o.A;
-  const D=drift(me,o,o.dt),into=(o.raw||0)*(me.dd||1);const use=cl(o.use,0,1.6),dF=o.dk==='F',dR=o.dk==='R'||!o.dk,go=o.gas>.05,hl=C.h/o.wb;let lt=me.lt||0,lv=me.lv||0,ro=me.rl||0,rv=me.rv||0,sf=me.saf||0,sr=me.sar||0,af=0,ar=0,lat=0;
-  /* brakes: they take most from the front. Locked wheels only slide, and cannot steer */const lk=!!o.lock,bk=1-.42*o.brk*o.brk;
-  let fk=C.fk*bk,rk=C.rk*(1-.3*o.brk*o.brk);if(go&&!o.hb){if(dF)fk*=use>1.02?.55:Math.sqrt(1-.5*Math.min(1,use*use));else if(dR)rk*=Math.abs(me.ar||0)>.2&&use>.5?Math.min(1,.7+.8*Math.max(0,Math.abs(me.beta||0)-.4)):use>1.02?Math.max(.42,.62-.18*(use-1)):Math.sqrt(1-.6*use*use);else{const q=Math.sqrt(1-.22*Math.min(1,use*use));fk*=q;rk*=q}}
-  const lost=1-.07*Math.min(1.2,Math.abs(ro))*C.soft-(o.jolt||0);
-  for(let i=0;i<n;i++){const sp=Math.hypot(v,vy),vx=Math.max(Math.abs(v),2),k=cl((sp-2)/2.6,0,1),vf=vy+w*a,vr=vy-w*b;
-    /* gas puts weight on the back, braking puts it on the front, and it takes the springs a moment */[lt,lv]=spring(lt,lv,cl(o.ac/G,-1.1,1.1),C.fr,C.dm+.12,h);const ff=cl(C.fw-hl*lt,.3,.8),fr=1-ff;
-    af=Math.atan((v*Math.tan(st)-vf)/vx);ar=Math.atan(-vr/vx);/* a tire has to roll a bit before it pulls sideways */const rx=1-Math.exp(-Math.max(sp,2)*h/.42);sf+=(af-sf)*rx;sr+=(ar-sr)*rx;
-    let Ff,Fr,Fx=0;if(lk&&sp>.2){const q=Math.max(.4,Math.hypot(v,vf));Ff=-A*ff*.72*vf/q}else{Ff=A*ff*fk*lost*curve(sf);Fx=-Math.abs(Ff*Math.sin(st))*Math.sign(v)}
-    /* locked back wheels only drag: the force points against the way they move, so nearly nothing is left to hold the back in line */
-    if((o.hb||lk)&&sp>.2){const q=Math.max(.4,Math.hypot(v,vr)),m=A*fr*(lk&&!o.hb?.74:.8);Fr=-m*vr/q;if(!lk)Fx-=m*v/q}else Fr=A*fr*rk*lost*curve(sr);
-    lat=(Ff*Math.cos(st)+Fr);[ro,rv]=spring(ro,rv,cl(lat/G,-1.3,1.3)*k,C.fr*.86,C.dm,h);
-    const v1=v+(vy*w+Fx)*h;v=(v>0)!==(v1>0)&&Math.abs(v)<.6?0:v1;vy+=(lat-v*w)*h*k;w+=(Ff*Math.cos(st)*a-Fr*b)/K*h*k;
-    /* a car does not like to spin faster and faster: the tires scrub it off */const e=Math.abs(Math.atan2(vy,Math.abs(v)+.01));const free=!o.hb&&!lk&&v>1;/* on the grip side of a slide the body settles quickly, so the car goes where you point it */w*=Math.exp(-h*(.45+(free&&!D?cl(sp/9,0,2.6)*cl(1-e/.22,0,1):0)+(e>.62?(e-.62)*6:0)));w=cl(w,-2.9,2.9);/* the drift: turn as fast as the way bends, and a bit more or less until the angle is the one you ask for */if(D&&!o.hb){const d=me.dd,g=o.dk==='F'?.7:1,bt=(into>0?.42+.32*into:.42*(1+into*1.9))*g,er=bt+Math.atan2(vy,Math.max(1,v))*d,wt=cl(lat/Math.max(4,sp)+d*cl(er*3.4,-1.5,1.5),-2.4,2.4);w+=(wt-w)*(1-Math.exp(-h/.11))*D;/* the back wheels keep pushing it around, so it does not lose all its speed */v+=Math.abs(Fr*Math.sin(Math.atan2(vy,Math.max(1,v))))*.62*cl(o.gas*1.2,0,1)*(o.dk==='F'?.3:1)*D*h}
-    /* town speed: a street corner answers your hands at once */if(free&&!D&&sp<13&&e<.3){const as=cl(1.3-sp/10,0,1)*cl(1-e/.3,0,1),mxw=A*.93*C.fk/Math.max(1,sp),w0=cl(v*Math.tan(st)/o.wb,-mxw,mxw);w+=(w0-w)*(1-Math.exp(-h/.13))*as}
+/* ---------- four wheels ----------
+   Every wheel has its own weight on it, its own speed and its own grip. The engine turns the driven ones, the brakes slow all four, the handbrake holds the back two,
+   and what the road gives back is what moves the car. Nothing in here knows what a drift is: it happens when the back wheels ask for more than they have.
+   A tire has one amount of grip for everything. What it spends on pushing or braking is gone for the turn. */
+const FC=1.4,FB=2.08,KP=.1,AP=.155,grip=q=>Math.sin(FC*Math.atan(FB*q));
+/* me.v = forward, me.vy = sideways to the right, me.w = how fast it turns (rad/s), me.u = how fast each tire's tread moves (front left, front right, back left, back right)
+   o: drv = what the engine asks of the driven wheels, brk = 0..1, res = air, rolling and the hill (all m/s2), cap = the most the driven wheels hold straight ahead, hp = the helpers: {tcs,esc,dft} */
+function turn(me,o){let v=me.v,vy=me.vy||0,w=me.w||0,r=me.r,x=0,z=0;const C=o.ch||{fw:.55,h:.55,soft:1,fr:9.6,dm:.45,ky:1.04,abs:1,fk:.97,rk:1.03,lsd:.1},hp=o.hp||{},a=o.wb*(1-C.fw),b=o.wb*C.fw,K=a*b*C.ky,tw=o.tw||1.55,hw=tw/2,n=Math.max(1,Math.ceil(o.dt/.0032)),h=o.dt/n,st=o.st,A=o.A;
+  const dF=o.dk==='F',dA=o.dk==='A',D=hp.dft?drift(me,o,o.dt):me.df=0,into=(o.raw||0)*(me.dd||1),hl=C.h/o.wb,fs=dF?1:dA?.42:0,loose=o.hb||me.dh>0||D>0;
+  const U=me.u&&me.u.length===4?me.u:[v,v,v,v],SY=me.sy||(me.sy=[0,0,0,0]),PB=me.pb4||(me.pb4=[1,1,1,1]);let lt=me.lt||0,lv=me.lv||0,ro=me.rl||0,rv=me.rv||0,tc=me.tc==null?1:me.tc,lat=0,lon=0,af=0,ar=0,qf=0,qr=0,absk=0;
+  /* tires that push hold as well as the car is known to pull away */const share=dA?1:dF?Math.max(.3,C.fw-hl*Math.min(1,o.cap/G)):Math.max(.3,1-C.fw+hl*Math.min(1,o.cap/G)),kx=cl((o.cap||A)*1.2/(A*share),.5,3.2),mD=.05,mN=.024,cs=Math.cos(st),sn=Math.sin(st),lost=1-(o.jolt||0),bias=C.abs?.64:.7;
+  const vs=v;for(let i=0;i<n;i++){const sp=Math.hypot(v,vy),k=cl((sp-1.6)/2.4,0,1),bt=Math.atan2(vy,Math.max(1,Math.abs(v)));
+    /* gas puts weight on the back, braking puts it on the front, a turn puts it on the outside, and it takes the springs a moment */
+    [lt,lv]=spring(lt,lv,cl(lon/G,-1.2,1.2),C.fr,C.dm+.12,h);[ro,rv]=spring(ro,rv,cl(lat/G,-1.3,1.3)*k,C.fr*.86,C.dm,h);const ff=cl(C.fw-hl*lt,.2,.88),fr=1-ff,tr=ro*C.h/tw,rf=dF?.56:.53;
+    /* stability control: it compares where you steer with how the car turns, and brakes one wheel to bring it back */let e4=[0,0,0,0],cut=1;
+    if(hp.esc&&!loose&&v>5){const lim=A*.96/sp,wr=cl(v*Math.tan(st)/(o.wb*(1+.0022*v*v)),-lim,lim),e=w-wr,os=Math.abs(bt)>.07&&(e*w>0&&Math.abs(e)>.1||Math.abs(bt)>.16);if(os){const q=cl((Math.abs(bt)-.05)*9+Math.abs(e)*2,0,1);e4[w>0?0:1]=q*A*.4;cut=1-q*.9}else if(Math.abs(wr)>Math.abs(w)+.16&&sp>8){const q=cl((Math.abs(wr)-Math.abs(w)-.12)*3,0,1);e4[w>0?3:2]=q*A*.1;cut=1-q*.75}me.escOn=cut<.8?1:0}
+    let T=(o.drv||0)*(1+mD*(dA?4:2))*((o.drv||0)*v>0?1.14:1);/* the engine turns the wheels themselves too */const uD=dF?(U[0]+U[1])/2:dA?(U[0]+U[1]+U[2]+U[3])/4:(U[2]+U[3])/2;/* traction control lets go of the gas when the driven wheels run away */if(hp.tcs&&!loose&&T*v>=0){const s0=(Math.abs(uD)-Math.abs(v))/Math.max(Math.abs(v),2.2);tc=cl(tc+(s0>.12?-(s0-.1)*20:(.12-s0)*28)*h,.06,1);if(T*uD>0)T*=tc*cut}else tc=Math.min(1,tc+6*h);
+    let X4=0,Y4=0,M4=0;af=ar=0;qf=qr=0;
+    for(let j=0;j<4;j++){const F=j<2,R=j&1,xf=F?a:-b,xr=R?hw:-hw,vx=v-w*xr,vz=vy+w*xf,c=F?cs:1,s=F?sn:0,vl=vx*c+vz*s,vt=-vx*s+vz*c,Dn=Math.max(Math.abs(vl),1.6),z0=(F?C.fw:1-C.fw)/2,N=Math.max(.015,(F?ff:fr)/2-(R?1:-1)*tr*(F?rf:1-rf)),mu=A*N*lost*(F?C.fk:C.rk)*cl(1-.13*(N/z0-1),.72,1.12),drvn=F?fs>0:fs<1;
+      /* a tire has to roll a bit before it pulls sideways */SY[j]+=(-vt/Dn-SY[j])*(1-Math.exp(-Math.max(sp,2)*h/.34));const sy=cl(SY[j],-4,4),sx=cl((U[j]-vl)/Dn,-6,6),gx=drvn&&sx*T>0?kx:1,qx=sx/KP,qy=sy/AP,q=Math.hypot(qx,qy)+1e-6,f=mu*grip(q)/q,Fx=f*qx*gx,Fy=f*qy;if(F){qf=Math.max(qf,Math.abs(qy),q*.55);af+=Math.atan(sy)/2}else{qr=Math.max(qr,q);ar+=Math.atan(sy)/2}
+      let m=drvn?mD:mN,t=drvn?T*(F?fs:1-fs)/2:0;if(drvn){/* the differential: an open one lets one wheel spin, a tight one ties the two together */const o2=U[j^1],lk=(C.lsd||.1)*Math.abs(T)*.5+(C.lsd>.2||D?.5:.1);t+=cl((o2-U[j])*5,-lk,lk);if(dA)t+=cl(((F?(U[2]+U[3]):(U[0]+U[1]))/2-U[j])*3,-1.2,1.2)}
+      let B=(o.brk||0)*(o.bm||9)*(F?bias:1-bias)/2;if(C.abs&&B>0&&sp>1.6){const lk=(Math.abs(vl)-Math.abs(U[j]))/Dn;PB[j]=cl(PB[j]+(lk>.14?-16:6)*h,.12,1);if(PB[j]<.8)absk=1;B*=PB[j]}else PB[j]=1;B+=e4[j];if(o.hb&&!F)B+=A*.75;if(o.hold)B+=9;
+      const me4=m+h*Math.abs(f*gx/(KP*Dn));let u=U[j]+h*(t-Fx)/me4;const db=h*B/me4;u=Math.abs(u)<=db?0:u-Math.sign(u)*db;U[j]=u;
+      const Lx=Fx*c-Fy*s,Ly=Fx*s+Fy*c;X4+=Lx;Y4+=Ly;M4+=xf*Ly-xr*Lx}
+    lon=X4;lat=Y4;let v1=v+(X4+vy*w*k+(o.push||0))*h;/* standing still: nothing moves until something is stronger than what holds it */const rs=(o.drag||0)*h;v1=Math.abs(v1)<=rs?0:v1-Math.sign(v1)*rs;if((o.brk>.05||o.hold||o.hb)&&Math.abs(v)<.35&&(v>0)!==(v1>0))v1=0;v=v1;
+    vy+=(Y4-v*w)*h*k;w+=M4/K*h*k;/* air and rubber slow every spin a little */w*=Math.exp(-h*(.25+(Math.abs(bt)>.9?(Math.abs(bt)-.9)*5:0)));w=cl(w,-3.2,3.2);
+    /* drift help: hands and feet that keep the angle you ask for. More wheel into the turn is more angle, less is less, the other way swings it over */
+    if(D&&!o.hb){const d=me.dd,g=dF?.7:1,want=(into>0?.42+.32*into:.42*(1+into*1.9))*g,er=want+Math.atan2(vy,Math.max(1,v))*d,wt=cl(lat/Math.max(4,sp)+d*cl(er*3.4,-1.5,1.5),-2.4,2.4);w+=(wt-w)*(1-Math.exp(-h/.13))*D;v+=Math.abs(lat*Math.sin(bt))*.45*cl(o.gas*1.2,0,1)*(dF?.3:1)*D*h}
     /* walking pace: the wheels simply roll where they point */if(k<1){const w0=v*Math.tan(st)/o.wb,q=(1-Math.exp(-h/.035))*(1-k);w+=(w0-w)*q;vy+=(w0*b-vy)*q}
     const rm=r+w*h/2;x+=(Math.sin(rm)*v+Math.cos(rm)*vy)*h;z+=(-Math.cos(rm)*v+Math.sin(rm)*vy)*h;r+=w*h}
-  me.v=v;me.vy=vy;me.w=w;me.lt=lt;me.lv=lv;me.rl=ro;me.rv=rv;me.saf=sf;me.sar=sr;me.lat=lat;/* what you see: nose and lean, in radians */me.pi=lt*.043*C.soft;me.ro=ro*.058*C.soft;
+  if(!(Math.abs(v)<200)||!(Math.abs(vy)<200)||!(Math.abs(w)<9)){v=cl(me.v||0,-60,90)||0;vy=w=0;x=z=0;r=me.r;U.fill(v);SY.fill(0)}
+  me.u=U;me.v=v;me.vy=vy;me.w=w;me.lt=lt;me.lv=lv;me.rl=ro;me.rv=rv;me.lat=lat;me.lon=lon;me.tc=tc;me.absk=absk;me.uw=dF?(U[0]+U[1])/2:dA?(U[0]+U[1]+U[2]+U[3])/4:(U[2]+U[3])/2;/* what you see: nose and lean, in radians */me.pi=lt*.043*C.soft;me.ro=ro*.058*C.soft;
   const sp=Math.hypot(v,vy);me.beta=sp>2.5?Math.atan2(vy,Math.abs(v)):0;/* where the front wheels would point if you let go of the steering wheel in a slide */me.free=sp>3&&v>0?Math.atan2(vy+w*a,v):0;me.ar=sp>2.5?ar:0;me.af=sp>2.5?af:0;
-  me.lock=(o.hb||lk)&&sp>.8?1:0;const s=sp>2.5?cl((Math.abs(ar)-.15)/.22,0,1):0,f=sp>5?cl((Math.abs(af)-.2)/.25,0,1):0;me.sld=Math.max(s,me.lock?cl(sp/5,.0,1)*.75:0,go&&!dF&&use>1.25&&o.wet>.85?cl((use-1.15)*.8,0,.8):0);me.sldF=Math.max(f,lk?cl(sp/6,0,1):0);
+  me.lock=sp>1&&(Math.abs(U[2])<sp*.3&&(o.hb||o.brk>.5))?1:0;me.sld=sp>1.2||Math.abs(me.uw)>3?Math.max(cl((qr-1.35)/2.2,0,1)*cl(Math.max(sp,Math.abs(me.uw))/6,0,1),me.lock?.75*cl(sp/5,0,1):0):0;me.sldF=sp>4?cl((qf-1.4)/1.8,0,1):0;me.lkF=sp>2&&Math.abs(U[0])<sp*.2&&Math.abs(U[1])<sp*.2?1:0;
   return{x,z,r:r-me.r}}
-/* how far the wheels turn for your hands. Small moves are fine at speed, and full lock asks for a bit more than the tires hold */
-function aim(raw,me,o){const sp=Math.hypot(me.v,me.vy||0),kin=Math.atan(o.wb*o.A/(sp*sp+.01)),fr=me.free||0,same=raw*fr>0;let m=Math.min(.6,kin*.97+.03+.075*cl(sp/12,0,1));const c=Math.min(.6,kin*.9+.014),sl=cl((Math.abs(me.ar||0)-.09)/.14,0,1)*(me.v>3?1:0);
-  /* in a drift the front wheels look where the car goes, and your hands add to that */if(me.df>0){const D=me.df,s0=fr+raw*.24;if(!o.wheel)return{st:cl(s0*D+(raw*c+fr*.3)*(1-D),-.66,.66),mx:Math.max(.02,m)}}
-  /* a real steering wheel: the same hand always gives the same turn, and in a slide you get all the lock you need to catch it yourself. The car only helps a little */
-  if(o.wheel){if(same)m+=Math.max(0,Math.min(.6,Math.abs(fr)*1.25+.08)-m)*sl;const k=sl*(.18+.2*o.skill);return{st:cl(raw*m*(1-k*.5)+fr*k,-.66,.66),mx:Math.max(.02,m)}}
-  const q=raw*c+raw*Math.abs(raw)*Math.max(0,m-c);
-  /* the wheel turns itself into a slide, like in a real car. A good driver catches it better */const k=sl*(.62+.26*o.skill)*(1-.45*Math.max(0,-Math.sign(fr)*raw));
+/* the drift helper. It wakes up when the back is already out (handbrake, or a strong car on the gas) and you stay on the gas. A front-wheel-drive car has no push at the back, so there it only lasts a moment.
+   me.df = how much it helps, me.dd = which way it turns (1 right) */
+function drift(me,o,dt){const b=me.beta||0,e=Math.abs(b),sp=Math.hypot(me.v,me.vy||0),F=o.dk==='F',raw=o.raw||0;if(o.hb)me.dh=.9;else me.dh=Math.max(0,(me.dh||0)-dt);me.dg=o.gas>.2?.3:Math.max(0,(me.dg||0)-dt);
+  if(!(me.df>0)){me.dt=0;if(sp<6||me.v<2||o.hb)return me.df=0;if(!(e>.13&&me.dg>0&&(me.dh>0||!F&&!(o.hp&&(o.hp.esc||o.hp.tcs))&&o.gas>.6&&e>.2&&raw*-b>0)))return me.df=0;me.dd=b<0?1:-1;me.df=.01}
+  if(e>.06)me.dd=b<0?1:-1;me.dt+=dt;const hold=me.dg>0&&sp>4.5&&me.v>1&&(e>.07||Math.abs(raw)>.3)&&!(o.brk>.3)&&!(F&&me.dt>1.5);me.df=cl(me.df+(o.hb?0:hold?6:-5)*dt,0,1);return me.df}
+/* how far the wheels turn for your hands. Small moves are fine at speed, and full lock asks for a bit more than the tires hold.
+   With steering help the car also catches a slide for you. Without it the wheel does what a real one does: it wants to point where the car goes when you let go, and the rest is yours */
+function aim(raw,me,o){const sp=Math.hypot(me.v,me.vy||0),kin=Math.atan(o.wb*o.A/(sp*sp+.01)),fr=me.free||0,same=raw*fr>0;let m=Math.min(.6,kin*.97+.03+.075*cl(sp/12,0,1));const c=Math.min(.6,kin*.9+.014),sl=cl((Math.abs(me.ar||0)-.09)/.14,0,1)*(me.v>3?1:0),help=o.help!==0;
+  if(me.df>0&&!o.wheel){const D=me.df,s0=fr+raw*.24;return{st:cl(s0*D+(raw*c+fr*.3)*(1-D),-.66,.66),mx:Math.max(.02,m)}}
+  /* a real steering wheel, or no help: the same hand always gives the same turn, and in a slide you get all the lock you need to catch it yourself */
+  if(o.wheel||!help){if(same)m+=Math.max(0,Math.min(.62,Math.abs(fr)*1.35+.12)-m)*sl;const k=sl*(help?.18+.2*o.skill:.7*Math.pow(1-Math.abs(raw),2)),q=o.wheel?raw*m:raw*c+raw*Math.abs(raw)*Math.max(0,m-c);return{st:cl(q*(1-k*.5)+fr*k,-.66,.66),mx:Math.max(.02,m)}}
+  const q=raw*c+raw*Math.abs(raw)*Math.max(0,m-c),k=sl*(.62+.26*o.skill)*(1-.45*Math.max(0,-Math.sign(fr)*raw));
   return{st:cl(q*(1+k*1.1)+fr*k,-.66,.66),mx:Math.max(.02,m)}}
 /* ---------- an automatic gearbox and the engine in front of it ----------
    The engine is strong in the middle of its range, so every gear pulls, fades and hands over to the next. Off the line the fluid coupling slips and multiplies the push.
