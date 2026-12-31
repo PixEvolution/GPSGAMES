@@ -19,10 +19,10 @@ function bodyOf(s){if(s.bike)return'bike';if(s.trl)return'trailer';const c=s.cls
   if(has(m,/ (xb|cube|soul|element|hhr) /))return'box';
   if(has(m,/ (wrangler|cj-?7|cj-?5|samurai|tracker|geo tracker|sidekick|bronco ii|defender|g500|g550|g55|g63|h2|h3) /))return'jeep';
   if(c.includes('Sport Utility')||c.includes('Special'))return c.includes('Small')||has(m,/ (rav4|cr-v|crv|escape|tucson|sportage|rogue|equinox|terrain|cx-3|cx-5|cx-7|forester|crosstrek|compass|patriot|juke|murano|x1|x3|q3|q5|edge|vue|santa fe|tribute|mariner|outlander|kona|hr-v|encore|trax|renegade) /)?'cross':'suv';
-  if(has(m,/convertible|cabrio|spyder|spider|roadster|miata|mx-5|speedster/)||has(m,/ (z3|z4|boxster|s2000|solstice|sky|slk|slc|sebring conv)/))return'convert';
+  if(has(m,/convertible|cabrio|spyder|spider|roadster|cascada|drophead|continental gtc| dawn |miata|mx-5|speedster/)||has(m,/ (z3|z4|boxster|s2000|solstice|sky|slk|slc|sebring conv)/))return'convert';
   if(has(m,/ (mustang|camaro|firebird|challenger|thunderbird|monte carlo|gto|trans am|cutlass supreme) /)&&!c.includes('Wagon'))return'muscle';
   if(c.includes('Wagon'))return'wagon';
-  if(has(m,/ (smart|fortwo|iq|500|500e|cooper|mini|john cooper|metro|sprint|justy|yugo|festiva|aspire|spark|i3|chevette) /))return'micro';
+  if(!/^mercedes/i.test(s.make)&&has(m,/ (smart|fortwo|iq|500|500e|cooper|mini|john cooper|metro|sprint|justy|yugo|festiva|aspire|spark|i3|chevette) /))return'micro';
   if(c.includes('Two Seaters'))return'sports';
   if(has(m,/hatch|liftback| (golf|gti|fit|yaris|prius|leaf|bolt|rabbit|r32|omni|horizon|charade|sonic|versa note|tercel ez|swift|colt|crx|focus 5|impreza 5|mazda2|fiesta|rio 5|i30|veloster|elantra gt|a3|accent|matrix|vibe|mazdaspeed3|insight|volt|ioniq|corsica) /))return has(m,/jetta|sedan/)?'sedan':'hatch';
   if(c.includes('Large'))return'large';
