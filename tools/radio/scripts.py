@@ -134,7 +134,12 @@ INTRO={'nite':{'Midnight Overpass':"Kaz on Nite Run, ninety four one. Brand new 
  'Redline Runner':"It's Kaz. This next one should come with a seat belt. Shift late, brake later, and do not try this with your mother's car. Nite Run. This is Redline Runner.",
  'Wet Asphalt':"Kaz here, slowing it down a little. Wipers on, heater on, nowhere to be. Leave some room in front of you, and listen to this one. Nite Run. This is Wet Asphalt.",
  'Neon Exit':"Kaz on Nite Run. This one is for everybody who drove right past their own exit, just to hear the end of the song. We've all done it. This is Neon Exit.",
- 'Warehouse District':"Kaz here. Lights off, doors locked. This one is mean. If something falls off your car in the next few minutes, that was the bass. Nite Run. This is Warehouse District."}}
+ 'Warehouse District':"Kaz here. Lights off, doors locked. This one is mean. If something falls off your car in the next few minutes, that was the bass. Nite Run. This is Warehouse District."},
+'low':{'Elbow Out':"It's your Uncle Rell on The Lowdown, one oh one point seven. Now this one has no words, because it does not need any. Seat back. Window down. You already know what to do with that arm. This is Elbow Out.",
+'Nine Miles an Hour':"Uncle Rell here. My doctor has heard this one. My nephew has heard this one. The man honking behind me has heard this one twice. The Lowdown. This is Nine Miles an Hour.",
+'Second Shift':"It's Uncle Rell. This one goes out to everybody clocking in while the rest of the world clocks out. Lunch pail on the seat, lot lights coming on. I see you. The Lowdown. This is Second Shift.",
+'Loose License Plate':"Uncle Rell on The Lowdown. If you hear a rattle in this one, do not call the station. That is your car. Two screws, nephew. Two. This is Loose License Plate.",
+'Last Car in the Lot':"Uncle Rell, turning it down low. Everybody went home. The lot lights are buzzing, and there is one car left, and it is yours. Sit a minute. Nobody is waiting. The Lowdown. This is Last Car in the Lot."}}
 KZ,RE,WR,AX=DJ['nite']['v'],DJ['low']['v'],DJ['torq']['v'],DJ['rock']['v']
 CALL={'nite':[
 [(*KZ,"You're on Nite Run. Who's this?"),('pm9',1.0,"It's Deuce. My car is stock."),(*KZ,"Deuce, I can hear the blow off valve right now."),('pm9',1.0,"That's the wind.")],
