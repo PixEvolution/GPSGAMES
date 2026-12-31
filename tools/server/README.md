@@ -5,22 +5,24 @@ The program for the computer that hosts the online world of CARPG: one world for
 ## Use it
 
 1. Start `CARPG-Server.exe`. A window opens.
-2. Sign in once with the Redline Studio account **V**.
+2. Log in once with the Redline Studio account **V**.
 3. Press the big button. The first time it downloads `cloudflared`, a free program from Cloudflare (40 to 60 MB). It is checked against the SHA-256 fingerprint GitHub has for that file.
 4. When the light is green, players press "Online world" in the game and are in. There is no link and no code.
-5. Press the button again to switch it off. The game then says that the world is closed.
+5. Press the button again to switch it off. The game then says that the server is off, and everybody plays on with the saves on their device.
 
 ## How it works
 
 - **How the game finds the server.** The address is a new one each time. The server writes it into the public record of the account V at Redline Studio (`users/u_Vg`, field `carpg`). Everybody can read that, and only V can change it. The game looks nowhere else, so nobody can put up a false server. The password of V is used once and not stored. The pass that Google gives for it is kept in `config.json`: do not give that file to anybody. "Sign out" deletes it.
 - **Players** sign in with their Redline Studio account. Name and password go from the game to Google. The server only gets a note signed by Google that says who it is, and checks the signature.
 - **One life for each account**, always in real time. A save with a skipped or changed clock is refused. A player can start over three times a day at the most.
+- **Cloud saves.** Each account has 3, next to its life in the online world. They are only there while the server is on. A game that was played while it was off comes up when it is back. The save that was played last is the newest one, all other devices get it, and what it replaced becomes a backup.
+- **Five backups** of each save: the newest, up to two that were replaced or deleted in the last two weeks, and the last ones from before today, this week, last week and this hour.
 - **Property.** Each acre has one owner. Sales, rent and moving out between players are done here, also while they are away, and written as numbered lines. The game reads the lines when the player is back.
 - **Money is still counted on the player's device.** The server checks trades between players and writes big jumps into the log, but it does not check every dollar.
 - A web page on https may only talk to an https address. Cloudflare's free "quick tunnel" gives this computer one. No port on the router is opened, and players do not see the address of the house. Quick tunnels are meant for testing, without any promise that they stay up.
 - The game server listens on `127.0.0.1:8771`, the window on `127.0.0.1:8770`. Neither can be reached from the network directly.
 - Everything is kept in `%AppData%\CARPG Server` (Linux: `~/.config/CARPG Server`). Copy that folder to back it up or to move to another computer.
-- Saves: every version is a file of its own. The last 5 are kept, then one a day for two weeks. The host can open them.
+- Every version of a save is a file of its own. The host can open them.
 
 ## An address that stays
 

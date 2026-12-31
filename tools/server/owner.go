@@ -98,7 +98,7 @@ func (o *Owner) login(user, pass string) error {
 			continue
 		}
 		if q.LocalID != ownerUID {
-			return errors.New("That is not the account the game looks at. Sign in as V")
+			return errors.New("That is not the account the game looks at. Log in as V")
 		}
 		if err = o.a.setConfig(func(c *Config) { c.Owner = q.RefreshToken }); err != nil {
 			return err
@@ -106,7 +106,7 @@ func (o *Owner) login(user, pass string) error {
 		o.mu.Lock()
 		o.msg, o.bad, o.put, o.wait = "", false, "?", time.Time{}
 		o.mu.Unlock()
-		o.a.say("Signed in as V")
+		o.a.say("Logged in as V")
 		o.poke()
 		return nil
 	}
@@ -151,7 +151,7 @@ func (o *Owner) write(host string) error {
 	}
 	if c != 200 || t.ID == "" {
 		bad := c >= 400 && c < 500 && c != 429
-		o.note("The sign-in is no longer good. Sign in again.", bad)
+		o.note("The sign-in is no longer good. Log in again.", bad)
 		return errors.New("sign in again")
 	}
 	if t.Next != "" && t.Next != pass {

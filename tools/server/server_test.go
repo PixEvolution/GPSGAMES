@@ -460,14 +460,102 @@ func TestBrokenPlayersFileIsNotReplaced(t *testing.T) {
 }
 
 func TestThin(t *testing.T) {
-	now := time.Now()
-	l := []OldSave{}
-	for i := 0; i < 400; i++ {
-		l = append(l, OldSave{Rev: 400 - i, Time: now.Add(-time.Duration(i) * time.Hour)})
+	// played two hours a day for a month, saved every minute. One was replaced on day 28
+	t0 := time.Date(2026, 1, 1, 18, 0, 0, 0, time.UTC)
+	l, now, rev := []OldSave{}, t0, 0
+	for d := 0; d < 30; d++ {
+		for m := 0; m < 120; m++ {
+			now, rev = t0.Add(time.Duration(d*24*60+m)*time.Minute), rev+1
+			l = append([]OldSave{{Rev: rev, Time: now, Keep: d == 28 && m == 60}}, l...)
+			var d []OldSave
+			if l, d = thin(l, now); len(l) > backups || len(l)+len(d) != min(rev, backups+1) {
+				t.Fatal(rev, len(l), len(d))
+			}
+		}
 	}
-	k, d := thin(l, now)
-	if len(k)+len(d) != 400 || len(k) < 16 || len(k) > 22 || k[0].Rev != 400 {
-		t.Fatal(len(k), len(d))
+	kept, ages := false, []string{}
+	for _, o := range l {
+		kept = kept || o.Keep
+		ages = append(ages, now.Sub(o.Time).String())
+	}
+	t.Log(ages)
+	day := 24 * time.Hour
+	if a := func(i int) time.Duration { return now.Sub(l[i].Time) }; !kept || len(l) != 5 || a(0) != 0 || a(1) < 20*time.Hour || a(1) > 2*day || a(4) < 7*day || a(4) > 15*day {
+		t.Fatal(ages)
+	}
+}
+
+func TestOwnSaves(t *testing.T) {
+	a, s := testApp(t)
+	x, y := join(t, a, s, "Vic"), join(t, a, s, "Bob")
+	put := func(want, slot int, q string, cash int) map[string]any {
+		t.Helper()
+		c, o := call(t, "PUT", fmt.Sprintf("%s/save/%d?%s", s.URL, slot, q), x, "", save("", cash, 0))
+		if c != want {
+			t.Fatal(c, o)
+		}
+		return o
+	}
+	cash := func(slot, rev int) int {
+		c, o := call(t, "GET", fmt.Sprintf("%s/save/%d?rev=%d", s.URL, slot, rev), x, "", nil)
+		if c != 200 {
+			return -c
+		}
+		return int(o["save"].(map[string]any)["cash"].(float64))
+	}
+	hour := time.Now().Add(-time.Hour).UnixMilli()
+	put(200, 1, fmt.Sprintf("base=0&played=%d", hour), 100)
+	put(200, 1, "base=1", 200)
+	put(200, 3, "base=0", 555)
+	o := put(409, 1, "base=1", 300) // another device was faster
+	if o["save"].(map[string]any)["rev"].(float64) != 2 {
+		t.Fatal(o)
+	}
+	put(200, 1, "base=2&side=1", 300) // so this one only becomes a backup
+	is(t, cash(1, 0), "200")
+	is(t, cash(1, 3), "300")
+	put(200, 1, "base=2&keep=1", 400)
+	is(t, cash(1, 0), "400")
+	put(400, 0, "base=0", 1) // the online life does not go in this way
+	put(400, 4, "base=0", 1)
+	if c, _ := call(t, "PUT", s.URL+"/save/1?base=4", x, "", []byte(`{"game":"CARPG","save":{"v":1}} x`)); c != 413 {
+		t.Fatal(c)
+	}
+	// deleted: gone, but the backups stay, and a new game can go there
+	if c, _ := call(t, "POST", s.URL+"/save/1/drop?base=2", x, "", nil); c != 409 {
+		t.Fatal(c)
+	}
+	if c, _ := call(t, "POST", s.URL+"/save/1/drop?base=4", x, "", nil); c != 200 {
+		t.Fatal(c)
+	}
+	is(t, cash(1, 0), "-404")
+	is(t, cash(1, 4), "400")
+	put(200, 1, "base=5", 600)
+	_, o = call(t, "GET", s.URL+"/saves", x, "", nil)
+	l := o["saves"].([]any)
+	one := l[0].(map[string]any)
+	if len(l) != 2 || one["rev"].(float64) != 6 || len(one["old"].([]any)) != 4 || one["gone"] != nil {
+		t.Fatal(o)
+	}
+	c, o := call(t, "GET", s.URL+"/backups", x, "", nil)
+	if c != 200 || o["game"] != "CARPG-SAVES" || len(o["saves"].([]any)) != 4 {
+		t.Fatal(c, o)
+	}
+	for i := 6; i < 20; i++ {
+		put(200, 1, fmt.Sprintf("base=%d", i), i)
+	}
+	if f, _ := filepath.Glob(filepath.Join(a.dir, "saves", x[:8], "1", "*.gz")); len(f) != 6 {
+		t.Fatal("files", f)
+	}
+	// nobody else sees any of it
+	if _, o = call(t, "GET", s.URL+"/saves", y, "", nil); len(o["saves"].([]any)) != 0 {
+		t.Fatal(o)
+	}
+	if c, _ = call(t, "GET", s.URL+"/save/1", y, "", nil); c != 404 {
+		t.Fatal(c)
+	}
+	if c, _ = call(t, "GET", s.URL+"/saves", "", "", nil); c != 401 {
+		t.Fatal(c)
 	}
 }
 

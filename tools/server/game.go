@@ -86,7 +86,7 @@ func (a *App) gameHandler() http.Handler {
 			if !lim.ok("bad"+from(r), 10, .1) {
 				time.Sleep(time.Second)
 			}
-			no(w, 401, "Sign in again.")
+			no(w, 401, "Log in again.")
 			return nil
 		}
 		if c.Block {
@@ -94,6 +94,24 @@ func (a *App) gameHandler() http.Handler {
 			return nil
 		}
 		return c
+	}
+	file := func(w http.ResponseWriter, r *http.Request, f func(io.Writer)) {
+		w.Header().Set("Content-Type", "application/json")
+		if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+			w.Header().Set("Content-Encoding", "gzip")
+			z := gzip.NewWriter(w)
+			f(z)
+			z.Close()
+			return
+		}
+		f(w)
+	}
+	body := func(w http.ResponseWriter, r *http.Request) ([]byte, error) {
+		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxSave))
+		if err == nil && r.Header.Get("X-Pack") == "gzip" {
+			b, err = unpack(b)
+		}
+		return b, err
 	}
 	m.HandleFunc("GET /hello", func(w http.ResponseWriter, r *http.Request) {
 		c := a.config()
@@ -157,15 +175,7 @@ func (a *App) gameHandler() http.Handler {
 			no(w, 404, "There is no life of yours in this world yet.")
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
-			w.Header().Set("Content-Encoding", "gzip")
-			z := gzip.NewWriter(w)
-			z.Write(b)
-			z.Close()
-			return
-		}
-		w.Write(b)
+		file(w, r, func(o io.Writer) { o.Write(b) })
 	})
 	m.HandleFunc("PUT /world/save", func(w http.ResponseWriter, r *http.Request) {
 		c := who(w, r)
@@ -181,10 +191,7 @@ func (a *App) gameHandler() http.Handler {
 			no(w, 429, "Saved too often. Wait a moment.")
 			return
 		}
-		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxSave))
-		if err == nil && r.Header.Get("X-Pack") == "gzip" {
-			b, err = unpack(b)
-		}
+		b, err := body(w, r)
 		var h struct{ Save saveHead }
 		if err != nil || json.Unmarshal(b, &h) != nil {
 			no(w, 413, "That save is too big or damaged.")
@@ -200,7 +207,7 @@ func (a *App) gameHandler() http.Handler {
 			}
 			return
 		}
-		i, err := a.store.put(c.ID, worldSlot, base, b)
+		i, err := a.store.put(c.ID, worldSlot, base, b, putAs{})
 		if errors.Is(err, errConflict) {
 			send(w, 409, map[string]any{"err": "You went on playing on another device.", "rev": i.Rev})
 			return
@@ -212,6 +219,127 @@ func (a *App) gameHandler() http.Handler {
 		}
 		a.world.saved(c.ID, c.Name, &h.Save)
 		send(w, 200, map[string]any{"rev": i.Rev})
+	})
+	// ---------- the player's three cloud saves. They are kept, handed out and nothing else: what happens in them is between the player and the game
+	slotOf := func(w http.ResponseWriter, r *http.Request, from int) (int, bool) {
+		n, err := strconv.Atoi(r.PathValue("slot"))
+		if err != nil || n < from || n > maxSlot {
+			no(w, 400, "There is no such save.")
+			return 0, false
+		}
+		return n, true
+	}
+	playedAt := func(r *http.Request) time.Time {
+		t, now := time.Now(), time.Now()
+		if v, err := strconv.ParseInt(r.URL.Query().Get("played"), 10, 64); err == nil && v > 0 && v < now.UnixMilli() {
+			t = time.UnixMilli(v)
+		}
+		return t
+	}
+	done := func(w http.ResponseWriter, c *Account, i *SaveInfo, err error) {
+		switch {
+		case errors.Is(err, errConflict):
+			send(w, 409, map[string]any{"err": "Another device saved this game in between.", "save": i})
+		case errors.Is(err, errNone):
+			no(w, 404, "That save is not on the server.")
+		case err != nil:
+			a.say("A save from %s was not stored: %v", c.Name, err)
+			no(w, 500, "The server could not store the save.")
+		default:
+			send(w, 200, map[string]any{"save": i, "now": time.Now().UnixMilli()})
+		}
+	}
+	m.HandleFunc("GET /saves", func(w http.ResponseWriter, r *http.Request) {
+		if c := who(w, r); c != nil {
+			send(w, 200, map[string]any{"saves": a.store.list(c.ID), "now": time.Now().UnixMilli()})
+		}
+	})
+	m.HandleFunc("GET /save/{slot}", func(w http.ResponseWriter, r *http.Request) {
+		c := who(w, r)
+		if c == nil {
+			return
+		}
+		n, ok := slotOf(w, r, 0)
+		if !ok {
+			return
+		}
+		rev, _ := strconv.Atoi(r.URL.Query().Get("rev"))
+		b, _, err := a.store.get(c.ID, n, rev)
+		if err != nil {
+			no(w, 404, "That save is not on the server.")
+			return
+		}
+		file(w, r, func(o io.Writer) { o.Write(b) })
+	})
+	m.HandleFunc("PUT /save/{slot}", func(w http.ResponseWriter, r *http.Request) {
+		c := who(w, r)
+		if c == nil {
+			return
+		}
+		n, ok := slotOf(w, r, 1)
+		if !ok {
+			return
+		}
+		q := r.URL.Query()
+		base, err := strconv.Atoi(q.Get("base"))
+		if err != nil {
+			no(w, 400, "bad request")
+			return
+		}
+		if !lim.ok("o"+c.ID, 30, .3) {
+			no(w, 429, "Saved too often. Wait a moment.")
+			return
+		}
+		b, err := body(w, r)
+		if err != nil || !json.Valid(b) {
+			no(w, 413, "That save is too big or damaged.")
+			return
+		}
+		i, err := a.store.put(c.ID, n, base, b, putAs{playedAt(r), q.Get("keep") == "1", q.Get("side") == "1"})
+		done(w, c, i, err)
+	})
+	m.HandleFunc("POST /save/{slot}/drop", func(w http.ResponseWriter, r *http.Request) {
+		c := who(w, r)
+		if c == nil {
+			return
+		}
+		n, ok := slotOf(w, r, 1)
+		if !ok {
+			return
+		}
+		base, _ := strconv.Atoi(r.URL.Query().Get("base"))
+		i, err := a.store.drop(c.ID, n, base, playedAt(r))
+		done(w, c, i, err)
+	})
+	// every backup in one file. The game can read a single one out of it
+	m.HandleFunc("GET /backups", func(w http.ResponseWriter, r *http.Request) {
+		c := who(w, r)
+		if c == nil {
+			return
+		}
+		if !lim.ok("b"+c.ID, 4, .05) {
+			no(w, 429, "Too often. Wait a minute.")
+			return
+		}
+		l := a.store.list(c.ID)
+		file(w, r, func(o io.Writer) {
+			io.WriteString(o, `{"game":"CARPG-SAVES","kind":"backups","saves":[`)
+			sep := ""
+			for _, i := range l {
+				for _, x := range i.Old {
+					b, _, err := a.store.get(c.ID, i.Slot, x.Rev)
+					if err != nil {
+						continue
+					}
+					h, _ := json.Marshal(map[string]any{"slot": i.Slot, "time": x.Time.UnixMilli(), "note": x.Note})
+					io.WriteString(o, sep+string(h[:len(h)-1])+`,"file":`)
+					o.Write(b)
+					io.WriteString(o, "}")
+					sep = ","
+				}
+			}
+			io.WriteString(o, "]}")
+		})
 	})
 	m.HandleFunc("GET /offers", func(w http.ResponseWriter, r *http.Request) {
 		if c := who(w, r); c != nil {
@@ -280,7 +408,7 @@ func (a *App) gameHandler() http.Handler {
 		c, err := a.store.auth(h.Code)
 		if err != nil || c.UID == "" {
 			time.Sleep(500 * time.Millisecond)
-			s.Close(4001, "Sign in again.")
+			s.Close(4001, "Log in again.")
 			return
 		}
 		if c.Block {

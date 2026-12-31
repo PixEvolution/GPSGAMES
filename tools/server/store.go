@@ -39,11 +39,25 @@ type SaveInfo struct {
 	Size int       `json:"size"`
 	Note string    `json:"note"`
 	Old  []OldSave `json:"old,omitempty"`
+	// the last time somebody really played it, by the clock of this server. The device played last is the one that counts
+	Played time.Time `json:"played"`
+	Game   string    `json:"game,omitempty"` // stays the same for as long as it is the same game
+	Gone   bool      `json:"gone,omitempty"` // deleted. Its backups stay
+	Seq    int       `json:"seq,omitempty"`  // the highest number used so far
 }
 type OldSave struct {
 	Rev  int       `json:"rev"`
 	Time time.Time `json:"time"`
 	Note string    `json:"note"`
+	Keep bool      `json:"keep,omitempty"` // it was replaced or deleted by a decision, not by playing on
+}
+
+const backups = 5 // of each save
+
+type putAs struct {
+	played time.Time
+	keep   bool // the version before this one is worth keeping longer
+	side   bool // only a backup, the save itself stays as it is
 }
 
 type Store struct {
@@ -56,7 +70,8 @@ type Store struct {
 const (
 	maxAccounts = 50000
 	maxSave     = 24 << 20 // unpacked
-	worldSlot   = 0
+	worldSlot   = 0        // the life in the online world. 1 to 3 are the player's cloud saves
+	maxSlot     = 3
 )
 
 var (
@@ -282,12 +297,13 @@ func unpack(b []byte) ([]byte, error) {
 }
 
 // base is the version this device started from. When another device saved in between, nobody's game is written over
-func (s *Store) put(id string, slot, base int, raw []byte) (*SaveInfo, error) {
+func (s *Store) put(id string, slot, base int, raw []byte, as putAs) (*SaveInfo, error) {
 	var h struct {
 		Game string `json:"game"`
 		Save struct {
 			V    int        `json:"v"`
 			Name string     `json:"name"`
+			Gid  string     `json:"gid"`
 			Cash float64    `json:"cash"`
 			Easy float64    `json:"easy"`
 			Hard float64    `json:"hard"`
@@ -315,51 +331,132 @@ func (s *Store) put(id string, slot, base int, raw []byte) (*SaveInfo, error) {
 	if i.Rev != base {
 		return i, errConflict
 	}
-	d := s.slotDir(id, slot)
-	if err = os.MkdirAll(d, 0o700); err != nil {
-		return nil, err
-	}
 	mode := "Normal"
 	if h.Save.Hard != 0 {
 		mode = "Hard"
 	} else if h.Save.Easy != 0 {
 		mode = "Easy"
 	}
-	n := *i
-	n.Old = append([]OldSave{}, i.Old...)
-	if i.Rev > 0 {
-		n.Old = append([]OldSave{{i.Rev, i.Time, i.Note}}, n.Old...)
-	}
-	n.Rev++
-	n.Time = time.Now()
-	n.Size = len(raw)
-	n.Note = fmt.Sprintf("%s · %s · $%d · %d cars", cleanName(h.Save.Name, 20), mode, int64(h.Save.Cash), len(h.Save.Cars))
-	if err = writeFile(filepath.Join(d, fmt.Sprintf("%d.json.gz", n.Rev)), z.Bytes()); err != nil {
+	n, now := *i, time.Now()
+	note := fmt.Sprintf("%s · %s · $%d · %d cars", cleanName(h.Save.Name, 20), mode, int64(h.Save.Cash), len(h.Save.Cars))
+	n.Seq = max(i.Seq, i.Rev) + 1
+	if err = os.MkdirAll(s.slotDir(id, slot), 0o700); err != nil {
 		return nil, err
 	}
+	if err = writeFile(s.file(id, slot, n.Seq), z.Bytes()); err != nil {
+		return nil, err
+	}
+	n.Old = append([]OldSave{}, i.Old...)
+	if as.side {
+		n.Old = append([]OldSave{{n.Seq, now, note, true}}, n.Old...)
+	} else {
+		if i.Rev > 0 && !i.Gone {
+			n.Old = append([]OldSave{{i.Rev, i.Time, i.Note, as.keep}}, n.Old...)
+		}
+		n.Rev, n.Time, n.Size, n.Note, n.Game, n.Gone = n.Seq, now, len(raw), note, cleanName(h.Save.Gid, 40), false
+		n.Played = as.played
+		if n.Played.IsZero() || n.Played.After(now) {
+			n.Played = now
+		}
+	}
+	return s.store(id, &n)
+}
+
+func (s *Store) file(id string, slot, rev int) string {
+	return filepath.Join(s.slotDir(id, slot), fmt.Sprintf("%d.json.gz", rev))
+}
+
+func (s *Store) store(id string, n *SaveInfo) (*SaveInfo, error) {
 	var drop []OldSave
-	n.Old, drop = thin(n.Old, n.Time)
+	n.Old, drop = thin(n.Old, time.Now())
 	b, _ := json.Marshal(n)
-	if err = writeFile(filepath.Join(d, "info.json"), b); err != nil {
+	if err := writeFile(filepath.Join(s.slotDir(id, n.Slot), "info.json"), b); err != nil {
 		return nil, err
 	}
 	for _, o := range drop {
-		os.Remove(filepath.Join(d, fmt.Sprintf("%d.json.gz", o.Rev)))
+		os.Remove(s.file(id, n.Slot, o.Rev))
 	}
-	return &n, nil
+	return n, nil
 }
 
-// the last 5, then one a day for two weeks
+// deleted by the player. What it was stays as a backup
+func (s *Store) drop(id string, slot, base int, played time.Time) (*SaveInfo, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i, err := s.info(id, slot)
+	if err != nil {
+		return nil, err
+	}
+	if i == nil {
+		return nil, errNone
+	}
+	if i.Rev != base {
+		return i, errConflict
+	}
+	if i.Gone {
+		return i, nil
+	}
+	n := *i
+	n.Old = append([]OldSave{{i.Rev, i.Time, i.Note, true}}, i.Old...)
+	n.Seq = max(i.Seq, i.Rev) + 1
+	n.Rev, n.Time, n.Played, n.Gone, n.Size, n.Note, n.Game = n.Seq, time.Now(), played, true, 0, "", ""
+	return s.store(id, &n)
+}
+
+func (s *Store) list(id string) []*SaveInfo {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	o := []*SaveInfo{}
+	for n := 0; n <= maxSlot; n++ {
+		if i, err := s.info(id, n); err == nil && i != nil {
+			o = append(o, i)
+		}
+	}
+	return o
+}
+
+// Five backups. A game is saved every minute while it is played, so the last five versions would all be from the last five minutes.
+// Kept are: the newest, up to two that were replaced or deleted in the last two weeks, and the last ones from before today, before this week, before last week and before this hour.
+// The game does the same with the saves that stay on a device, see cf-cloud.js
 func thin(l []OldSave, now time.Time) (keep, drop []OldSave) {
-	day := map[string]bool{}
+	l = append([]OldSave{}, l...)
+	sort.SliceStable(l, func(i, j int) bool { return l[i].Time.After(l[j].Time) })
+	pick := map[int]bool{}
+	add := func(k int) {
+		if k < len(l) && len(pick) < backups {
+			pick[k] = true
+		}
+	}
+	before := func(size, back int64) {
+		b := now.Unix()/size - back
+		for k, o := range l {
+			if o.Time.Unix()/size < b {
+				add(k)
+				return
+			}
+		}
+	}
+	add(0)
+	n := 0
 	for k, o := range l {
-		d := o.Time.Format("2006-01-02")
-		if k < 5 || !day[d] && now.Sub(o.Time) < 14*24*time.Hour {
+		if o.Keep && n < 2 && now.Sub(o.Time) < 14*24*time.Hour {
+			add(k)
+			n++
+		}
+	}
+	before(86400, 0)
+	before(7*86400, 0)
+	before(7*86400, 1)
+	before(3600, 0)
+	for k := range l {
+		add(k)
+	}
+	for k, o := range l {
+		if pick[k] {
 			keep = append(keep, o)
 		} else {
 			drop = append(drop, o)
 		}
-		day[d] = true
 	}
 	return
 }
@@ -377,14 +474,14 @@ func (s *Store) get(id string, slot, rev int) ([]byte, *SaveInfo, error) {
 	if rev == 0 {
 		rev = i.Rev
 	}
-	ok := rev == i.Rev
+	ok := rev == i.Rev && !i.Gone
 	for _, o := range i.Old {
 		ok = ok || o.Rev == rev
 	}
 	if !ok {
 		return nil, nil, errNone
 	}
-	b, err := os.ReadFile(filepath.Join(s.slotDir(id, slot), fmt.Sprintf("%d.json.gz", rev)))
+	b, err := os.ReadFile(s.file(id, slot, rev))
 	if err != nil {
 		return nil, nil, err
 	}
