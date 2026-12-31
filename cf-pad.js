@@ -23,7 +23,7 @@ function read(){const l=pads(),o={on:0,st:0,g:0,b:0,c:null,cd:0,hb:0,mx:0,my:0,l
   return o}
 /* buttons do one thing when you press them */
 function press(k){const P=PLAY();if(!P||window.CFHUD&&CFHUD.pad(k))return;const on=P.on();if(k==='ctl'){if(on)P.cmd(0);else{const b=document.querySelector('[onclick="G.play(1)"]');if(b)b.click();else P.cmd(1)}return}if(k==='cam'){if(window.CF3D)CF3D.next();return}if(!on)return;
-  if(k==='ok'){const b=[...document.querySelectorAll('#ply .bt button')].find(b=>!/'out'/.test(b.getAttribute('onclick')||''));if(b)b.click();else if(S.ctl&&S.ctl.k==='walk')P.cmd('jump')}else if(k==='out')P.cmd('out');else if(k==='up'||k==='dn')P.shift(k==='up'?1:-1);else if(k==='4u'||k==='4d')P.four(k==='4u'?1:-1);else if(k==='lane')P.cmd('lane');else if(k==='clu')P.cmd('clu');else if(k==='gm')P.cmd('gm');else if(k==='rad'&&window.CFRADIO)CFRADIO.next()}
+  if(k==='ok'){const b=[...document.querySelectorAll('#ply .bt button')].find(b=>!/'out'/.test(b.getAttribute('onclick')||''));if(b)b.click()}else if(k==='out')P.cmd('out');else if(k==='up'||k==='dn')P.shift(k==='up'?1:-1);else if(k==='4u'||k==='4d')P.four(k==='4u'?1:-1);else if(k==='lane')P.cmd('lane');else if(k==='clu')P.cmd('clu');else if(k==='gm')P.cmd('gm');else if(k==='rad'&&window.CFRADIO)CFRADIO.next()}
 const SB={0:'ok',1:'up',2:'dn',3:'cam',5:'up',8:'out',9:'ctl',10:'gm',11:'rad',12:'4u',13:'4d',14:'lane',15:'clu'};let was={};
 function edge(k,v){const a=was[k];was[k]=v;return v&&!a}
 /* no clutch in the car: that button is the horn */let hk=0;const autoCar=()=>{const c=typeof S!=='undefined'&&S.ctl||{};if(c.k!=='drive')return 0;const q=c.td?S.listings.find(x=>x.id===c.td):carById(c.c);return q&&q.spec&&!(window.CFDRIVE?CFDRIVE.stick(q):q.spec.trans==='M')?1:0};

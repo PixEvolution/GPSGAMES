@@ -6,7 +6,7 @@ const there=l=>l&&l.addr&&l.meet&&!l.deliv&&!l.done&&!(l.meetFrom&&NOW()<l.meetF
 const idOf=l=>Y().match(l.id*7+3,l.seller.name);
 /* who stands around there. t: seconds */
 function folk(t){const o=[];if(!V()||!Y())return o;const X=V().port,me=P()&&P().pos()||V().world().me;for(const c of X.parked()){if(!c.mineId||c.mineId[0]!=='l')continue;const l=listingById(+c.mineId.slice(1));if(!there(l))continue;const fx=Math.sin(c.r),fz=-Math.cos(c.r),rx=Math.cos(c.r),rz=Math.sin(c.r);/* by the front fender, on the side away from the street */const s=l.id%2?1:-1,x=c.x+rx*1.62*s+fx*.95,z=c.z+rz*1.62*s+fz*.95,D=me&&me.x!=null?Math.hypot(me.x-x,me.z-z):99;at[l.id]={x,z};
-    const want=D<14?Math.atan2(me.x-x,-(me.z-z)):c.r+Math.PI/2*s+Math.sin(t*.2+l.id)*.3,q=last[l.id]==null?want:last[l.id],k=((want-q+Math.PI*3)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;last[l.id]=q+k*.09;const id=idOf(l);o.push({x,z,r:last[l.id],id,l,D,pose:Y().stand(t,id)});
+    const want=D<14?Math.atan2(me.x-x,-(me.z-z)):c.r+Math.PI/2*s+Math.sin(t*.2+l.id)*.3,q=last[l.id]==null?want:last[l.id],k=((want-q+Math.PI*3)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;last[l.id]=q+k*.09;const id=idOf(l);o.push({x,z,r:last[l.id],id,l,D,pose:Y().stand(t,id,1)});
     /* they see you coming */if(D<6.5&&S.ctl&&S.ctl.k==='walk'&&!met[l.id]&&VO()){met[l.id]=1;setTimeout(()=>VO().sell(l,'hey',at[l.id]),200)}else if(D<25&&VO())VO().ready(VO().seller(l,at[l.id]))}return o}
 /* the one within reach */
 const near=me=>{let b=null,d=3.4;for(const i in at){const l=listingById(+i);if(!there(l))continue;const D=Math.hypot(at[i].x-me.x,at[i].z-me.z);if(D<d){d=D;b=l}}return b};

@@ -17,7 +17,7 @@ function build(m){const x=X(),L=lay(m);M={k:m.lat+','+m.open,m,O:x.O(),L,cars:[]
 let chk=0;function look(){const t=performance.now();if(t-chk>700||M&&M.O!==X().O()){chk=t;const m=rc()?null:here();if(!m){M=null;return null}if(!M||M.k!==m.lat+','+m.open||M.O!==X().O()||!M.L&&t-M.t>4000){const w=V().world(),p=X().W(m.lat,m.lng),y=w.view!=null&&X().pose();if(!y||w.G.left>2&&!(M&&M.L)||Math.hypot(p[0]-y.x,p[1]-y.z)>330)return M=null;build(m)}}return M}
 const parked=()=>{const m=look();return m?m.cars:[]};
 /* who stands around there. t: seconds */
-const crowd=t=>{const m=M;if(!m||!window.CFPPL)return[];return m.folk.map(f=>({x:f.x,y:X().H(f.x,f.z)+.012,z:f.z,r:f.r+Math.sin(t*.23+f.id)*.22,id:f.id,pose:CFPPL.stand(t,f.id)}))};
+const crowd=t=>{const m=M;if(!m||!window.CFPPL)return[];return m.folk.map(f=>({x:f.x,y:X().H(f.x,f.z)+.012,z:f.z,r:f.r+Math.sin(t*.23+f.id)*.22,id:f.id,pose:CFPPL.stand(t,f.id,1)}))};
 /* the button when you stand or stop next to one of the cars */
 function offer(me,car){const m=M;if(rc()||!m||!m.L)return'';let b=null,bd=5.2;for(const c of m.cars){const D=Math.hypot(c.x-me.x,c.z-me.z);if(D<bd){bd=D;b=c}}if(!b){const D=Math.hypot(m.L.x-me.x,m.L.z-me.z);return D<34&&D>5?'<div class="dim" style="color:#fff;text-shadow:0 1px 3px #000">The meet. Go up to a car to talk to the driver.</div>':''}
   return'<button class="b" onclick="G.st(\'talk\','+b.i+')">Talk to '+esc(b.op.name)+' · '+esc(carName(b.op.spec))+'</button>'}
