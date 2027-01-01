@@ -245,7 +245,7 @@ function paint(c,d,v,z,px,flat){if(SPOT())SPOT().prep(d);const M=d.M,x=c.getCont
   /* pavement */
   const as=E.snow?'#7d8389':'#595c60',cc=E.snow?'#cdd3d8':'#c2beb4';
   x.lineJoin='round';const R=d.road.filter(f=>hit(f.B,v,30));if(flat&&d.dkr)R.push(...d.dkr.filter(f=>hit(f.B,v,30)));for(const f of R)f.P=f.P||path(f.g,M,1);const st=(f,c,w,cap,dash)=>{x.strokeStyle=c;x.lineWidth=w;x.lineCap=cap||'round';x.setLineDash(dash||[]);x.stroke(f.P)};
-  const surf=p=>p.dirt||p.c==='track'?(E.snow?'#c9c4ba':'#a89370'):p.c==='motorway'||p.c==='trunk'?lit(as,.12):p.k==='alley'?lit(as,.14):p.k==='parking_aisle'?(E.snow?'#8d9298':'#66696c'):STT()&&!E.snow?lit(as,Math.round(STT().age(p)*50)/50):as,gv=p=>STT()&&!E.snow&&STT().shoulder(d,p);
+  const surf=p=>p.rt&&p.dirt&&!E.snow?'#80603d':p.dirt||p.c==='track'?(E.snow?'#c9c4ba':'#a89370'):p.c==='motorway'||p.c==='trunk'?lit(as,.12):p.k==='alley'?lit(as,.14):p.k==='parking_aisle'?(E.snow?'#8d9298':'#66696c'):STT()&&!E.snow?lit(as,Math.round(STT().age(p)*50)/50):as,gv=p=>STT()&&!E.snow&&STT().shoulder(d,p);
   const xw=p=>p.k!=='road'||p.c==='service'||p.c==='track'?Math.sqrt(ex):ex,LOT=E.snow?'#8d9298':'#66696c',curbed=p=>p.k==='road'&&!p.dirt&&p.c!=='track',NB=d.node.filter(j=>hit([j.X,j.Y,j.X,j.Y],v,34)),edge=(f,lv)=>{const g=!lv&&gv(f.p);st(f,lv?'#d7d3ca':g?'#8b8576':cc,(f.p.w*2+(f.p.br?1.6:g?2:.7))*xw(f.p),lv?'butt':'round')};
   /* curbs first, then lots, so no curb runs across a parking lot */
   for(const f of R)if(curbed(f.p)&&!f.p.br)edge(f,0);x.setLineDash([]);corners(x,NB,0,xw,1,p=>gv(p)?'#8b8576':cc);

@@ -15,7 +15,7 @@ function h(x,z){let m=window.CFCIRC&&CFCIRC.h?CFCIRC.h(x,z):0;if(!list().length)
 let s=null;const more=(x,z)=>RO()&&RO().more?RO().more(x,z):h(x,z);
 const fresh=(me,f,r)=>({x:me.x,z:me.z,f,r,vf:0,vr:0,gf:f,gr:r,on:0,air:0,calm:0,ex:0,ep:0});
 function step(me,wb,dt,ts,gas,brk,o){const P=X();if(!P||!P.O()||me.y==null){s=null;return}dt=Math.min(dt,.05);if(RO()&&RO().wild)RO().wild(me,o);const a=wb/2,sn=Math.sin(me.r),cs=Math.cos(me.r),fx=me.x+sn*a,fz=me.z-cs*a,rx=me.x-sn*a,rz=me.z+cs*a;
-  const gf=P.roadY(fx,fz,sn,-cs,me.y)+more(fx,fz),gr=P.roadY(rx,rz,sn,-cs,me.y)+more(rx,rz);if(!s||Math.hypot(me.x-s.x,me.z-s.z)>12||Math.abs(s.f-gf)>40){s=fresh(me,gf,gr);return}
+  const gf=P.roadY(fx,fz,sn,-cs,me.y)+more(fx,fz),gr=P.roadY(rx,rz,sn,-cs,me.y)+more(rx,rz);/* the ground itself moved (the map was still loading), not the car: that is no fall */const mv=s?Math.hypot(me.x-s.x,me.z-s.z):0,jp=.22+mv*1.6;if(!s||mv>12||Math.abs(s.f-gf)>40||Math.abs(gf-s.gf)>jp&&Math.abs(gr-s.gr)>jp||window.CFQR&&CFQR.held()){s=fresh(me,gf,gr);return}
   s.x=me.x;s.z=me.z;const n=Math.max(1,Math.ceil(dt/.006)),e=dt/n,uf=cl((gf-s.gf)/dt,-22,22),ur=cl((gr-s.gr)/dt,-22,22),was=s.air;let hit=0,cf=0,cr=0;
   for(let i=1;i<=n;i++){const qf=s.gf+(gf-s.gf)*i/n,qr=s.gr+(gr-s.gr)*i/n;
     for(const[y,v,q,u]of[['f','vf',qf,uf],['r','vr',qr,ur]]){const d=q-s[y];let ac=-G9;/* d > 0: the spring is pressed in. At rest it carries the car at zero */if(d>-.1){const k=105*(d+.0933)+8.5*(u-s[v]);ac+=Math.max(0,k)}s[v]+=ac*e;s[y]+=s[v]*e;const lo=q-.13;if(s[y]<lo){/* all the way in */const w=u-s[v];if(w>hit)hit=w;s[y]=lo;if(s[v]<u)s[v]=u+Math.min(1.1,w*.1)}}
