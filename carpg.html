@@ -1453,7 +1453,7 @@ const herePos=()=>!S||!S.garage?null:S.trip?(playerPos(NOW()).me||S.garage):S.lo
 /* the real weather record for this hour where you are, or null when it has not loaded */
 let _rw={t:-1e9,v:null},_lw=null;
 if(SERV)SERV.setup({now:()=>NOW(),temp:()=>{const w=S&&realWx();return w?w.temp:null}});
-/* freeroam with your own weather: the snow lies there, and it is as cold as it has to be */function realWx(t){const v=realWx0(t),k=FREE&&CFFREE.wx();if(!k)return v;const s=/snow/.test(k);return Object.assign({wind:6,gust:9,temp:60},v||{},{k,storm:0,snowIn:s?k==='snow'?5:11:0},s?{temp:Math.min(v?v.temp:24,26)}:{temp:Math.max(v?v.temp:60,40)})}
+/* freeroam with your own weather: the snow lies there, and it is as cold as it has to be */function realWx(t){const v=realWx0(t),k=FREE&&CFFREE.wx();if(!k)return v;const s=/snow/.test(k),c=k==='ice';return Object.assign({wind:6,gust:9,temp:60},v||{},{k,storm:0,snowIn:s?k==='snow'?5:11:0},s||c?{temp:Math.min(v?v.temp:24,c?28:26)}:{temp:Math.max(v?v.temp:60,40)})}
 function realWx0(t){if(!WORLD||!S||!S.garage)return null;const n=t||NOW();if(!t&&Math.abs(n-_rw.t)<5000)return _rw.v;const p=herePos();let v=p?WORLD.at(n,p.lat,p.lng):null;
   /* just crossed into a new area that is still loading: keep the last weather for a little while */
   if(v&&!t)_lw={t:n,p,v};else if(!v&&p&&_lw&&Math.abs(n-_lw.t)<2*HOUR&&hav(_lw.p,p)<80000)v=_lw.v;
