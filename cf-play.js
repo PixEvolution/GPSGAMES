@@ -26,7 +26,7 @@ function around(x,z,r){const O=X.O();if(near.O===O&&Math.hypot(x-near.x,z-near.z
 const at=(l,u)=>{u=cl(u,0,l.len);let i=1;while(i<l.q.length-1&&l.q[i]<u)i++;const a=l.P[i-1],b=l.P[i],k=l.q[i]-l.q[i-1]||1,t=(u-l.q[i-1])/k,e=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,(b[0]-a[0])/e,(b[1]-a[1])/e]};
 function proj(l,x,z){let b=1e9,u=0;for(let i=1;i<l.P.length;i++){const a=l.P[i-1],q=l.P[i],dx=q[0]-a[0],dz=q[1]-a[1],t=cl(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1),0,1),D=Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);if(D<b){b=D;u=l.q[i-1]+t*(l.q[i]-l.q[i-1])}}return[b,u]}
 /* the lane: how far right of the middle of the road */
-const lanesN=l=>l.nl||(l.nl=SC().lanesOf(l.p)[0]),laneO=(l,n)=>{const k=lanesN(l),y=Math.min(n,k-1);return l.one?l.w-l.w/k*(2*y+1):k>1?(y?l.w*.25:l.w*.74):SC().mid(l.p)};
+const lanesN=l=>l.nl||(l.nl=SC().lanesOf(l.p)[0]),laneO=(l,n)=>{const k=lanesN(l),y=Math.min(n,k-1);return l.one?(w=>w-w/k*(2*y+1))(l.p.pk?l.w-1.98:l.w):k>1?(y?l.w*.25:l.w*.74):SC().mid(l.p)};
 /* ---------- the drivers ---------- */
 /*  speed, gap s, pull, brake, how careful: slow, normal, fast, reckless, not paying attention */
 /* pickups are an American thing. Elsewhere it is mostly small cars and vans */const kindAt=k=>k!=='pickup'||!window.CFLAND||!S.loc||S.loc.lat==null&&!S.garage||!CFLAND.style((S.garage||S.loc).lat,(S.garage||S.loc).lng).home?k:Math.random()<.12?k:Math.random()<.75?'hatch':'van';
