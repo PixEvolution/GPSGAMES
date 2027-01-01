@@ -20,7 +20,7 @@ const K={
  sxs:{n:'Side by side',i:'🚙',$:15800,v:29,a:5.6,g:.93,sn:.72,r:3.7,gr:.78,p:'g',m:95,L:2.95,W:.78,hip:[.8,.16],sx:.32,hand:[.16,1.12,-.3],foot:[[.12,.42,-.6],[-.12,.42,-.55]],eye:-.3},
  quad:{n:'Four-wheeler',i:'🏍️',$:7400,v:24,a:5.2,g:.95,sn:.7,r:2.8,gr:.75,p:'g',m:60,L:1.95,W:.56,hip:[.95,.22],hand:[.35,1.07,-.26],foot:[[.36,.42,-.02],[-.36,.42,-.02]],eye:-.04},
  snow:{n:'Snowmobile',i:'🛷',$:11800,v:40,a:7.5,g:.1,sn:1,r:4,gr:.7,p:'g',m:95,L:3.0,W:.55,hip:[.86,.34],hand:[.34,1.04,-.16],foot:[[.34,.33,-.16],[-.34,.33,-.16]],eye:-.12}};
-/* a model from a real company is one of the twelve above with other numbers: b = which one (cf-kinds.js) */const fam=k=>K[k]&&K[k].b||k,LN=k=>K[k].b?K[k].n:LN(k);
+/* a model from a real company is one of the twelve above with other numbers: b = which one (cf-kinds.js) */const fam=k=>K[k]&&K[k].b||k,LN=k=>K[k].b?K[k].n:K[k].n.toLowerCase();
 const CO=['#c22a1c','#1f5fa8','#e8a413','#2f7a3d','#17181a','#d9dcde','#e0631a','#5d2460'],own=()=>S.rides||(S.rides=[]),SEA=()=>window.CFSEA,rid=id=>S.rides&&S.rides.find(r=>r.id===id&&K[r.k])||null,cur=()=>S&&S.ctl&&S.ctl.k==='walk'&&S.ctl.m?rid(S.ctl.m):null,on=()=>!!cur(),art=k=>/^[aeiou]/i.test(K[k].n)?'an ':'a ';
 const night=()=>{try{return!!(CFSCENE.env&&CFSCENE.env()||{}).dark}catch(e){return false}};
 /* a light in front: whatever has a battery or a motor, and bicycles */const lamp=()=>{const r=cur();return r&&!/^(skate|kick|kayak)$/.test(fam(r.k))?(K[r.k].p==='g'?1:.55):0};
