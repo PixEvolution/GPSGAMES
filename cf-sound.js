@@ -40,7 +40,17 @@ function box(s,mph,load,dt,rev,idle){rev=rev||1;idle=idle||760;dt=Math.min(.6,Ma
   if(s.w<=0){if(s.g<4&&mph>UP[s.g]*k){s.g++;s.w=1.6}else if(s.g>0&&mph<UP[s.g-1]*Math.min(k,1+s.ld*.45)-6){s.g--;s.w=mph<12?.4:1.3}}
   const slip=mph<30||s.ld>.3?load*(420+260*load):load*120,want=mph<.6?idle+load*1500:Math.max(idle+90+load*450,mph*PER[s.g]+slip);s.rpm=s.rpm?s.rpm+(want-s.rpm)*(1-Math.exp(-dt/(want>s.rpm?.3:.22))):want;return s.rpm*rev}
 let bx={},lastE=0,mS=0,ldS=0;
-function engine(o){check();if(!live()||!o){if(eng&&ac){const t=ac.currentTime;eng.g.gain.setTargetAtTime(0,t,.12);eng.road.g.gain.setTargetAtTime(0,t,.15);eng.wind.g.gain.setTargetAtTime(0,t,.15)}if(!o){bx={};lastE=0}return}
+/* ---------- the machine around the engine ----------
+   What you hear in a real car besides the exhaust: the turbo winding up and letting go, fuel that burns in the pipe when you lift, a gearbox that drops into the next gear, straight-cut reverse gears, and old brakes at walking pace */
+let MC=null,spool=0,pld=0,pk=0,bq=0;function mech(o,rpm,mph,dt,t){if(!MC||MC.ac!==ac){const os=(ty,f,q)=>{const a=ac.createOscillator(),b=ac.createBiquadFilter(),g=ac.createGain();a.type=ty;b.type='bandpass';b.frequency.value=f;b.Q.value=q;g.gain.value=0;a.connect(b);b.connect(g);g.connect(out);a.start();return{a,b,g}};MC={ac,tb:os('sine',3000,.5),gw:os('triangle',900,.7),bs:os('sawtooth',2500,6)}}
+  const ld=o.load||0,x=rpm/(o.red||5500),cb=o.cab?.6:1;
+  if(o.turbo){const w=Math.min(1,ld*Math.max(0,x*1.5-.25));spool+=(w-spool)*(1-Math.exp(-dt/(w>spool?.55:.25)));MC.tb.a.frequency.setTargetAtTime(1900+5200*spool,t,.06);MC.tb.b.frequency.setTargetAtTime(1900+5200*spool,t,.06);if(pld>.55&&ld<.15&&spool>.4&&!o.diesel){hit(0,2900,.16,.3*spool*cb);hit(.05,1700,.3,.22*spool*cb);spool*=.3}}else spool=0;MC.tb.g.gain.setTargetAtTime(o.turbo?spool*spool*.022*cb:0,t,.07);
+  /* you lift with the engine up high: it pops in the pipe. More with no catalytic converter */if(pld>.6&&ld<.12&&x>.5&&!o.diesel&&!o.ev)pk=(o.y<1975?7:o.raw>1.1?5:o.y>2012?3:0);if(pk>0&&ld<.2&&x>.3){if(Math.random()<dt*16){pk--;hit(0,120+Math.random()*90,.06,(.35+Math.random()*.4)*cb);hit(0,900+Math.random()*900,.03,.14*cb)}}else if(ld>.3)pk=0;
+  if(o.kick){const v=(.16+.3*ld)*(o.y<1990?1.3:.7)*cb;hit(0,95,.09,v);hit(.02,210,.05,v*.5)}
+  MC.gw.a.frequency.setTargetAtTime(180+mph*52,t,.05);MC.gw.b.frequency.setTargetAtTime(180+mph*52,t,.05);MC.gw.g.gain.setTargetAtTime(o.rv?Math.min(.07,mph*.008)*(o.y<1990?1.4:1):0,t,.06);
+  /* the last few feet before you stop */const q=o.old&&o.brk>.15&&mph>.8&&mph<7;if(!q)bq=0;else if(!bq)bq=Math.random()<.45?1:2;MC.bs.a.frequency.setTargetAtTime(2150+mph*45,t,.05);MC.bs.g.gain.setTargetAtTime(q&&bq===1?.016*cb*Math.min(1,o.brk*1.5):0,t,.05);pld+=(ld-pld)*(1-Math.exp(-dt/(ld>pld?.08:.22)))}
+const mechOff=t=>{if(MC&&MC.ac===ac)for(const k of['tb','gw','bs'])MC[k].g.gain.setTargetAtTime(0,t,.06);pk=0;pld=0;spool=0};
+function engine(o){check();if(!live()||!o){if(eng&&ac){const t=ac.currentTime;eng.g.gain.setTargetAtTime(0,t,.12);eng.road.g.gain.setTargetAtTime(0,t,.15);eng.wind.g.gain.setTargetAtTime(0,t,.15);mechOff(t)}if(!o){bx={};lastE=0}return}
   const now=performance.now(),dt=lastE?Math.min(1,(now-lastE)/1000):.25;if(!lastE){mS=o.mph||0;ldS=0}lastE=now;const m0=mS;mS+=(Math.min(199,Math.max(0,o.mph||0))-mS)*(1-Math.exp(-dt/(o.rpm?.12:.7)));if(mS<.3)mS=0;const mph=mS;
   /* how hard it pulls: your foot, or how fast the car gains speed and how steep the road is */
   const acc=(mph-m0)/Math.max(.05,dt),ld=o.load!=null?o.load:Math.max(0,Math.min(1,.1+acc*.13+(o.grade||0)*.07+(mph>45?.08:0)));ldS+=(ld-ldS)*(1-Math.exp(-dt/(o.load!=null?.12:.6)));
@@ -48,7 +58,7 @@ function engine(o){check();if(!live()||!o){if(eng&&ac){const t=ac.currentTime;en
   const rpm=o.rpm||box(bx,mph,ldS,dt,o.rev,dz?700:760),t=ac.currentTime;
   if(!eng)eng={road:loop(420,'lowpass'),wind:loop(900,'bandpass')},eng.wind.f.Q.value=.35;
   if(eng.id!==id){if(eng.a){const x=eng;x.g.gain.setTargetAtTime(0,t,.08);x.a.stop(t+.6);x.b.stop(t+.6)}Object.assign(eng,build(key,cyl,dz,sick),{id})}
-  const r=Math.max(.16,Math.min(9,rpm/REF)),tc=o.rpm?Math.max(.045,Math.min(.12,dt*.6)):Math.max(.09,Math.min(.35,dt*.55));for(const x of[eng.a,eng.b])x.playbackRate.setTargetAtTime(r,t,tc);
+  if(o.red)try{mech(o,rpm,mph,dt,t)}catch(e){}else mechOff(t);const r=Math.max(.16,Math.min(9,rpm/REF)),tc=o.rpm?Math.max(.045,Math.min(.12,dt*.6)):Math.max(.09,Math.min(.35,dt*.55));for(const x of[eng.a,eng.b])x.playbackRate.setTargetAtTime(r,t,tc);
   const L=ldS,hi=Math.min(1,rpm/6000/(o.rev||1)),c=(o.cab?.72:1)*(dz?1.5:1)*(o.rev>1?1.35:1)*(o.raw||1)*(230+330*hi+520*L*(.35+hi)+(dz?300:0));eng.lp.frequency.setTargetAtTime(c,t,.15);eng.l2.frequency.setTargetAtTime(c*2.1,t,.15);
   eng.ga.gain.setTargetAtTime(1-.75*L,t,.12);eng.gb.gain.setTargetAtTime(.95*L,t,.12);
   /* quiet at idle, a hum on the highway, loud only when you ask for it */

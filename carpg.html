@@ -151,7 +151,7 @@ setTimeout(function(){if(!done){var s=document.getElementById('fronts');if(s)s.i
 <script src="cf-start.js" onerror="void 0"></script>
 <script src="cf-hills.js" onerror="void 0"></script>
 <script src="cf-lineup.js" onerror="void 0"></script>
-<script src="cf-gens.js" onerror="void 0"></script>
+<script src="cf-gens.js" onerror="void 0"></script><script src="cf-classic.js" onerror="void 0"></script>
 <script src="cf-looks.js" onerror="void 0"></script>
 <script src="cf-body.js" onerror="void 0"></script>
 <script src="cf-wheels.js" onerror="void 0"></script>
@@ -213,7 +213,7 @@ setTimeout(function(){if(!done){var s=document.getElementById('fronts');if(s)s.i
 
 <script>
 /* CARPG — Redline Digital. Engine file. Car table lives in cf-cars.js. */
-const CF_VERSION='3.75.0';
+const CF_VERSION='3.76.0';
 const MIN=60000, HOUR=3600000, DAY=86400000, MI=1609.34;
 const REAL_Y=new Date().getFullYear();
 const START_CASH=6500, GAS_PRICE=3.30, TAX=0.06, TITLE_FEE=15;
@@ -278,7 +278,7 @@ const SLOT=ONW?9:FREE?10:clamp(parseInt(localStorage.getItem('cf_slot')||'1',10)
 const SAVE_KEY=slotKey(SLOT);
 
 /* ---------- car table ---------- */
-function specAt(i){return specRow(CF_CARS[i])}function specRow(r,mk){const p=r.split('|');const o={y:1984+ +p[0],make:mk||CF_MAKES[+p[1]],model:p[2],cyl:+p[3],L:+p[4],trans:p[5][0],drive:p[5][1],fuel:p[5][2],flags:p[5].slice(3),cls:CF_CLASSES[+p[6]],mpg:+p[7],...(p[8]?{w:[+p[8],+p[9],+p[11]||0]}:0),...(p[10]?{iv:+p[10]}:0),...(p[12]?{nh:[+p[12],+p[11]]}:0)};return window.CFWH?CFWH.fix(o):o}/* w: a car sold outside the US, with its power and what it cost new (cf-abroad.js) */
+function specAt(i){return specRow(CF_CARS[i])}function specRow(r,mk){const p=r.split('|');const o={y:1984+ +p[0],make:mk||CF_MAKES[+p[1]],model:p[2],cyl:+p[3],L:+p[4],trans:p[5][0],drive:p[5][1],fuel:p[5][2],flags:p[5].slice(3),cls:CF_CLASSES[+p[6]],mpg:+p[7],...(p[8]?{w:[+p[8],+p[9],+p[11]||0]}:0),...(p[10]?{iv:+p[10]}:0),...(p[12]?{nh:[+p[12],+p[11]]}:0),...(p[13]?{cv:+p[13]}:0)};return window.CFWH?CFWH.fix(o):o}/* w: a car sold outside the US, with its power and what it cost new (cf-abroad.js) */
 /* the cars people buy where you live */
 function syncLand(){if(!window.CFABR||!LAND)return;try{if(CFABR.use(S.garage?LAND.home():'')){makeIdx=_rows=null;_rn={y:0,n:0};dealMemo={k:'',v:null}}}catch(e){console.warn(e)}}
 const COMMON=['Ford','Chevrolet','Toyota','Honda','Nissan','Dodge','GMC','Jeep','Hyundai','Kia','Subaru','Mazda','Volkswagen','Buick','Chrysler','Pontiac','Saturn','Mercury','Ram','Mitsubishi','Oldsmobile','Plymouth'];
@@ -287,7 +287,7 @@ const UNCOMMON=['Scion','Suzuki','Isuzu','Geo','Eagle','smart','Fiat','Daewoo','
 const BUDGET={'Kia':.9,'Hyundai':.9,'Geo':.75,'Daewoo':.7,'Yugo':.5,'Suzuki':.8,'Saturn':.85,'Daihatsu':.75,'smart':.8};
 const HOLDS={'Toyota':1.25,'Honda':1.25,'Lexus':1.2,'Subaru':1.15,'Jeep':1.12};
 const EUROLUX=['BMW','Mercedes-Benz','Audi','Jaguar','Land Rover','Saab','Volvo','MINI'];
-function makeWeight(m,s){const ab=window.CFABR&&CFABR.weight(m,s);if(ab!=null)return ab;if(COMMON.includes(m))return 1;if(PREMIUM[m])return m==='Porsche'?0.08:0.35;if(UNCOMMON.includes(m))return 0.3;return 0.004}
+function makeWeight(m,s){const ab=window.CFABR&&CFABR.weight(m,s);if(ab!=null)return ab;if(s&&s.cv)return s.cv>3e5?.006:s.cv>1e5?.05:s.cv>55000?.25:.65;if(COMMON.includes(m))return 1;if(PREMIUM[m])return m==='Porsche'?0.08:0.35;if(UNCOMMON.includes(m))return 0.3;return 0.004}
 /* pk: a number a car is born with. It decides its cab, its trim and its package (cf-lineup.js) */
 function randomSpec(){const s=randomSpec0();if(s&&s.pk==null&&!s.bike)s.pk=1+Math.floor(Math.random()*9999);return s}
 /* the trim it came with, in words. '' when there is nothing to say, and for cars from before 3.41 */
@@ -302,7 +302,7 @@ function specLine(s){if(s.trl)return'Car hauler trailer · carries one car · ne
 const newPrice=s=>newPrice0(s)*INF();
 function newPrice0(s){if(s.trl||s.bike)return s.new;if(s.w)return s.w[1];const fx=fixOf(s);if(fx&&fx.msrp)return fx.msrp*cpi(REAL_Y)/cpi(s.y);let v=classBase(s.cls);if(s.nh){/* fast versions cost more, and we know the real power */const c=s.cls,rf=PREMIUM[s.make]?s.make==='MINI'?170:s.make==='Porsche'?330:255:c.includes('Two Seaters')?s.cyl>6?430:230:c.includes('Pickup')?c.includes('Small')?290:330:c.includes('Minivan')?270:c.includes('Standard Sport')?300:c.includes('Large')?300:c.includes('Midsize Cars')?210:c.includes('Subcompact')?s.cyl>6?430:180:c.includes('Compact')?175:190,q=s.nh[0]/rf;v*=(PREMIUM[s.make]||0)>3||/Ferrari|Lamborghini|McLaren|Bugatti|Rolls|Bentley|Aston/.test(s.make)?Math.max(.8,Math.sqrt(s.nh[0]/650)):q>1?Math.pow(q,1.05):Math.pow(q,.5)}v*=PREMIUM[s.make]||BUDGET[s.make]||(COMMON.includes(s.make)||UNCOMMON.includes(s.make)?1:8);v*=1+(s.cyl-4)*0.06;if(s.flags.includes('T')||s.flags.includes('S'))v*=1.05;if(s.drive==='4'||s.drive==='A')v*=1.07;if(s.fuel==='D')v*=1.08;return v}
 function scrapValue(s){return dol(s.trl?250:s.bike?150:isTruck(s)||s.cls.includes('Standard Sport')||s.cls.includes('Van')?550:350,10)}
-function cleanValue(s,mi){if(s.trl)return Math.max(600*INF(),s.new*INF()*Math.max(.3,Math.pow(.94,Math.max(0,NOWY()-s.y))));const age=Math.max(0,NOWY()-s.y);let keep=Math.max(0.045,0.9*Math.pow(s.bike?.935:0.885,age));keep*=s.bike?s.make==='Harley-Davidson'?1.05:s.ty==='sc'?.85:1:HOLDS[s.make]||1;if(isTruck(s))keep*=1.3;if(EUROLUX.includes(s.make)&&age>8&&!s.iv)keep*=0.75;if(s.iv)keep*=1+(s.iv-1)*clamp((age-9)/14,0,1);if(age>25&&(s.cls.includes('Two Seaters')||s.make==='Porsche'||(s.trans==='M'&&s.cyl>=8)))keep*=1+(age-25)*0.08;const ratio=mi/(s.bike?Math.max(6000,age*3000):Math.max(20000,age*11500));return Math.max(scrapValue(s),newPrice(s)*keep*clamp(1.25-0.25*ratio,0.6,1.3)+(s.imp&&(s.iv||s.impc==='US')?dol(3900):0))}
+function cleanValue(s,mi){if(s.trl)return Math.max(600*INF(),s.new*INF()*Math.max(.3,Math.pow(.94,Math.max(0,NOWY()-s.y))));const age=Math.max(0,NOWY()-s.y);let keep=Math.max(0.045,0.9*Math.pow(s.bike?.935:0.885,age));keep*=s.bike?s.make==='Harley-Davidson'?1.05:s.ty==='sc'?.85:1:HOLDS[s.make]||1;if(isTruck(s))keep*=1.3;if(EUROLUX.includes(s.make)&&age>8&&!s.iv)keep*=0.75;if(s.iv)keep*=1+(s.iv-1)*clamp((age-9)/14,0,1);if(age>25&&(s.cls.includes('Two Seaters')||s.make==='Porsche'||(s.trans==='M'&&s.cyl>=8)))keep*=1+(age-25)*0.08;const ratio=mi/(s.bike?Math.max(6000,age*3000):Math.max(20000,age*11500));/* a classic goes by what people pay for it today (cf-classic.js). In the eighties it was only an old car */const cv=s.cv?s.cv*INF()*(.25+.75*clamp((NOWY()-1985)/35,0,1))*clamp(1.22-.0024*mi/1e3,.75,1.22):0;return Math.max(scrapValue(s),cv,newPrice(s)*keep*clamp(1.25-0.25*ratio,0.6,1.3)+(s.imp&&(s.iv||s.impc==='US')?dol(3900):0))}
 const TITLES={clean:{n:'Clean title',m:1},rebuilt:{n:'Rebuilt / salvage title',m:0.68},none:{n:'No title (bill of sale only)',m:0.5}};
 const partsPerPoint=s=>Math.max(dol(8),Math.round(newPrice(s)/2500));
 const TRAILERS=[['16 ft car hauler',4500],['18 ft car hauler',5200],['20 ft car hauler',6200],['18 ft tilt-deck car hauler',7500]];
