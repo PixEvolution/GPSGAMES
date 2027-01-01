@@ -13,15 +13,18 @@ const usable=f=>!f.p.pg;
 function wants(d){if(d.tw)return d.tw;const s=new Set();for(const f of d.tun||[]){if(!usable(f))continue;const b=f.b;if(b[0]<0)s.add('-1,0');if(b[2]>1)s.add('1,0');if(b[1]<0)s.add('0,-1');if(b[3]>1)s.add('0,1')}return d.tw=[...s].map(k=>k.split(',').map(Number))}
 /* the part of a line inside its own square, so two squares together have every meter once */
 function clip(g){const out=[];let l=null;for(let i=2;i<g.length;i+=2){const ax=g[i-2],ay=g[i-1],dx=g[i]-ax,dy=g[i+1]-ay;let t0=0,t1=1;for(const[p,q]of[[-dx,ax],[dx,1-ax],[-dy,ay],[dy,1-ay]]){if(!p){if(q<0)t1=-1}else{const r=q/p;if(p<0)t0=Math.max(t0,r);else t1=Math.min(t1,r)}}if(t0>=t1){l=null;continue}const a=[ax+dx*t0,ay+dy*t0],b=[ax+dx*t1,ay+dy*t1];if(!l||t0>0){l=[a];out.push(l)}l.push(b);if(t1<1)l=null}return out}
-function build(d){const o0=K.O();if(O!==o0){O=o0;reset()}const M=O.M,id=d.x+','+d.y,ts=[];let sig='';for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const t=i||j?K.peek(d.x+i,d.y+j):d;sig+=t?1:0;if(t)ts.push(t)}
-  const was=own.get(id);if(was&&was.sig===sig)return was.seg;const seg=[];own.set(id,{sig,seg});if(was)regrid();if(!ts.some(t=>(t.tun||[]).some(usable)))return seg;
+/* it can stop between two streets, so a phone does it in small bites: step() goes on until late() says stop, build() finishes it at once */
+let JB=null;function build(d,late){const o0=K.O();if(O!==o0){O=o0;reset();JB=null}const id=d.x+','+d.y;let sig='';for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)sig+=(i||j?K.peek(d.x+i,d.y+j):d)?1:0;const was=own.get(id);if(was&&was.sig===sig)return was.seg;
+  if(!JB||JB.id!==id||JB.sig!==sig||JB.d!==d)JB={id,sig,d,it:work(d)};const it=JB.it;for(;;){const r=it.next();if(r.done){JB=null;return r.value}if(late&&late())return null}}
+function*work(d){const M=O.M,id=d.x+','+d.y,ts=[];let sig='';for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const t=i||j?K.peek(d.x+i,d.y+j):d;sig+=t?1:0;if(t)ts.push(t)}
+  const seg=[],end=()=>{own.set(id,{sig,seg});regrid();return seg};if(!ts.some(t=>(t.tun||[]).some(usable))){const w=own.get(id);if(w&&w.seg.length)return end();own.set(id,{sig,seg});return seg}
   const N=new Map(),B=[],node=(x,z,edge)=>{const k=Math.round(x*5)+','+Math.round(z*5);let n=N.get(k);if(n)return n;if(edge)for(const m of B)if(Math.hypot(m.x-x,m.z-z)<2)return m;n={x,z,e:[],h:K.H(x,z)};N.set(k,n);if(edge)B.push(n);return n},E=[];
   const add=(t,f,tn)=>{const X=(t.x-O.x)*M,Z=(t.y-O.y)*M,on=v=>v<.0005||v>.9995;for(const g of f.g)for(const l of clip(g)){let a=null;for(let i=0;i<l.length;i++){const p=l[i],n=node(X+p[0]*M,Z+p[1]*M,on(p[0])||on(p[1]));if(a&&a!==n){const L=Math.hypot(n.x-a.x,n.z-a.z),k=Math.max(1,Math.ceil(L/6));let q=a;for(let j=1;j<=k;j++){const m=j===k?n:{x:a.x+(n.x-a.x)*j/k,z:a.z+(n.z-a.z)*j/k,e:[]};if(j<k)m.h=K.H(m.x,m.z);const e={a:q,b:m,l:L/k,f,tn,t};q.e.push(e);m.e.push(e);E.push(e);q=m}}a=n}}};
-  for(const t of ts)for(const f of t.tun||[])if(usable(f))add(t,f,1);if(!E.length)return seg;
+  for(const t of ts)for(const f of t.tun||[])if(usable(f)){add(t,f,1);yield}if(!E.length)return end();
   const under=[...new Set(E.flatMap(e=>[e.a,e.b]))],mouth=under.filter(n=>n.e.length===1);
   /* the streets that lead to the mouths */
   const G={};for(const n of mouth)for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const k=(Math.floor(n.x/FAR)+i)+','+(Math.floor(n.z/FAR)+j);G[k]=1}
-  for(const t of ts){const X=(t.x-O.x)*M,Z=(t.y-O.y)*M;for(const f of t.road){const p=f.p,b=f.b;if(p.k!=='road'||p.br||/^(service|track)$/.test(p.c))continue;let ok=0;for(let i=Math.floor((X+b[0]*M)/FAR);i<=(X+b[2]*M)/FAR&&!ok;i++)for(let j=Math.floor((Z+b[1]*M)/FAR);j<=(Z+b[3]*M)/FAR;j++)if(G[i+','+j]){ok=1;break}if(ok)add(t,f,0)}}
+  for(const t of ts){const X=(t.x-O.x)*M,Z=(t.y-O.y)*M;for(const f of t.road){const p=f.p,b=f.b;if(p.k!=='road'||p.br||/^(service|track)$/.test(p.c))continue;let ok=0;for(let i=Math.floor((X+b[0]*M)/FAR);i<=(X+b[2]*M)/FAR&&!ok;i++)for(let j=Math.floor((Z+b[1]*M)/FAR);j<=(Z+b[3]*M)/FAR;j++)if(G[i+','+j]){ok=1;break}if(ok){add(t,f,0);yield}}}yield;
   const other=(e,n)=>e.a===n?e.b:e.a,dir=(e,n)=>{const m=other(e,n);return[(m.x-n.x)/e.l,(m.z-n.z)/e.l]};
   /* smallest first, spreading along the road */
   const spread=(src,step)=>{const H=src.slice();const up=i=>{while(i){const p=(i-1)>>1;if(H[p][0]<=H[i][0])break;[H[p],H[i]]=[H[i],H[p]];i=p}},pop=()=>{const r=H[0],q=H.pop();if(H.length){H[0]=q;let i=0;for(;;){let c=2*i+1;if(c>=H.length)break;if(c+1<H.length&&H[c+1][0]<H[c][0])c++;if(H[i][0]<=H[c][0])break;[H[i],H[c]]=[H[c],H[i]];i=c}}return r};H.sort((a,b)=>a[0]-b[0]);while(H.length){const q=pop();step(q,(...r)=>{H.push(r);up(H.length-1)})}};
@@ -38,11 +41,11 @@ function build(d){const o0=K.O();if(O!==o0){O=o0;reset()}const M=O.M,id=d.x+','+
   const lo=new Map();spread(fix.map(n=>[-n.h,n]),(q,put)=>{const n=q[1];if(lo.has(n))return;const y=-q[0];lo.set(n,y);if(n.y>=y)return;n.y=y;for(const e of n.e){const m=other(e,n);if(T.has(m)||m.done)put(-(y-GMAX*e.l),m)}});
   /* what runs across on top keeps its ground */
   const tops=E.filter(e=>!e.tn);const crossed=e=>{for(const o of tops){if(Math.abs(o.a.x-e.a.x)>40||Math.abs(o.a.z-e.a.z)>40||o.a===e.a||o.b===e.b||o.a===e.b||o.b===e.a)continue;const dx=e.b.x-e.a.x,dz=e.b.z-e.a.z,ex=o.b.x-o.a.x,ez=o.b.z-o.a.z,q=dx*ez-dz*ex;if(!q)continue;const t=((o.a.x-e.a.x)*ez-(o.a.z-e.a.z)*ex)/q,u=((o.a.x-e.a.x)*dz-(o.a.z-e.a.z)*dx)/q,m=(o.f.p.w+1)/e.l;if(t>-m&&t<1+m&&u>=0&&u<=1)return true}return false};
-  const all=[];for(const e of E){const{a,b}=e;if(!e.tn&&(!a.done||!b.done))continue;const d0=a.h-a.y,d1=b.h-b.y;if(!e.tn&&Math.max(d0,d1)<.12)continue;all.push({na:a,nb:b,ax:a.x,az:a.z,bx:b.x,bz:b.z,h0:a.y,h1:b.y,l:e.l,w:e.f.p.w+.55,p:e.f.p,f:e.f,cut:e.tn&&(Math.min(d0,d1)>5.2||crossed(e))?0:1})}
+  yield;const all=[];for(const e of E){const{a,b}=e;if(!e.tn&&(!a.done||!b.done))continue;const d0=a.h-a.y,d1=b.h-b.y;if(!e.tn&&Math.max(d0,d1)<.12)continue;all.push({na:a,nb:b,ax:a.x,az:a.z,bx:b.x,bz:b.z,h0:a.y,h1:b.y,l:e.l,w:e.f.p.w+.55,p:e.f.p,f:e.f,cut:e.tn&&(Math.min(d0,d1)>5.2||crossed(e))?0:1})}
   const at=new Map();for(const q of all)for(const k of[q.na,q.nb]){let l=at.get(k);if(!l)at.set(k,l=[]);l.push(q);k.n=l.length;if(q.cut)k.cw=Math.max(k.cw||0,q.w)}const U=q=>[(q.bx-q.ax)/q.l,(q.bz-q.az)/q.l];
   for(const q of all){const u=U(q),mt=(k,end)=>{const l=at.get(k).filter(o=>o!==q);q[end?'xb':'xa']=l.length===1?l[0]:null;if(l.length!==1)return[-u[1],u[0]];const o=l[0];let v=U(o);if((end?o.na:o.nb)!==k)v=[-v[0],-v[1]];const x=u[0]+v[0],z=u[1]+v[1],L=Math.hypot(x,z);if(L<1.2)return[-u[1],u[0]];const c=2/L;return[-z/L*c,x/L*c]};q.m0=mt(q.na,0);q.m1=mt(q.nb,1);
     const X=O.x+(q.ax+q.bx)/2/M,Z=O.y+(q.az+q.bz)/2/M;if(Math.floor(X)===d.x&&Math.floor(Z)===d.y)seg.push(q)}
-  regrid();return seg}
+  return end()}
 function regrid(){grid=new Map();for(const{seg}of own.values())for(const q of seg){const p=q.w+4;for(let i=Math.floor((Math.min(q.ax,q.bx)-p)/40);i<=(Math.max(q.ax,q.bx)+p)/40;i++)for(let j=Math.floor((Math.min(q.az,q.bz)-p)/40);j<=(Math.max(q.az,q.bz)+p)/40;j++){const k=i+','+j;let l=grid.get(k);if(!l)grid.set(k,l=[]);l.push(q)}}}
 const cell=(x,z)=>grid.size&&K.O()===O&&grid.get(Math.floor(x/40)+','+Math.floor(z/40))||[];
 /* where a spot is on a piece of tunnel: [how far inside its wall, height of the road] */
