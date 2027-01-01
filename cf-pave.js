@@ -6,7 +6,11 @@ const SC=()=>window.CFSCENE,hs=(a,b)=>SC().hash(Math.round(a*7),Math.round(b*7))
 const hw=p=>p.c==='motorway'||p.c==='trunk',link=p=>p.s==='link'||/_link$/.test(p.c||'');
 /* country road: only a few houses around */
 const rural=d=>d.cfr==null?d.cfr=!d.dense&&d.build.length<45&&d.park.length<8?1:0:d.cfr;
-const shoulder=(d,p)=>p.k==='road'&&!p.br&&(hw(p)||rural(d));
+/* and in a square that has a town in it too, every road is looked at on its own: no sidewalk and hardly a house along it, then it has no curb */
+const lone=(d,f)=>{const p=f.p;if(p.cfl!=null)return p.cfl;if(rural(d))return p.cfl=1;if(d.dense||p.zn===2||p.k!=='road'||p.rt||f.sw&&(f.sw[1]||f.sw[-1]))return p.cfl=0;const M=d.M,S=new Set();let L=0;if(!d.cfb){d.cfb={};for(const b of d.build)if(b.p.k!=='small'){const k=Math.floor((b.B[0]+b.B[2])/96)+','+Math.floor((b.B[1]+b.B[3])/96);(d.cfb[k]=d.cfb[k]||[]).push(b)}}
+  for(const g of f.g)for(let i=2;i<g.length;i+=2){const ax=g[i-2]*M,ay=g[i-1]*M,dx=g[i]*M-ax,dy=g[i+1]*M-ay,l=Math.hypot(dx,dy);L+=l;for(let q=0;q<=l;q+=30){const x=ax+dx*q/(l||1),y=ay+dy*q/(l||1),I=Math.floor(x/48),J=Math.floor(y/48);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const h of d.cfb[(I+a)+','+(J+b)]||[])if(Math.hypot((h.B[0]+h.B[2])/2-x,(h.B[1]+h.B[3])/2-y)<46)S.add(h)}}
+  return p.cfl=L>90&&S.size/L*100<1.1?1:0};
+const shoulder=(d,p)=>p.k==='road'&&!p.br&&(hw(p)||rural(d)||p.cfl===1);
 /* ---------- on the pavement ---------- */
 /* older streets are gray, newer ones nearly black */
 const age=p=>p.cfa==null?p.cfa=(()=>{let h=0;for(const c of p.n||p.c||'')h=h*31+c.charCodeAt(0)|0;return SC().hash(h,7)*.2-.08})():p.cfa;
@@ -39,7 +43,7 @@ const lot=(d,x,y)=>{for(const f of d.park)if(x>f.B[0]&&x<f.B[2]&&y>f.B[1]&&y<f.B
 /* the raised curbs in one piece of ground, v: only what is about to be drawn is worked out */
 function curbs(d,v,put){if(rural(d))return;const M=d.M,S=SC(),mouth=[],A=v[0]-9,Bb=v[1]-9,C=v[2]+9,D=v[3]+9;for(const f of d.build)if(f.p.k==='house'&&f.B[2]>A-30&&f.B[0]<C+30&&f.B[3]>Bb-30&&f.B[1]<D+30){let F=null;try{F=S.front(d,f)}catch(e){}if(F&&F.gar){const p=F.at(F.gar.t,F.gar.e);mouth.push([p[0],p[1],Math.max(3,F.gar.w)/2+.9])}}
   const isM=(x,y)=>mouth.some(m=>Math.hypot(m[0]-x,m[1]-y)<m[2]);
-  for(const f of d.road){const p=f.p;if(p.k!=='road'||p.dirt||p.br||p.c==='track'||p.tn||hw(p)||link(p)||p.c==='service'||f.B[2]<A||f.B[0]>C||f.B[3]<Bb||f.B[1]>D)continue;
+  for(const f of d.road){const p=f.p;if(p.k!=='road'||p.dirt||p.br||p.c==='track'||p.tn||hw(p)||link(p)||p.c==='service'||lone(d,f)||f.B[2]<A||f.B[0]>C||f.B[3]<Bb||f.B[1]>D)continue;
     if(!f.cE){f.cE=[];edges(f,M,p.w,2.6,(P,s)=>f.cE.push([P,s]))}
     for(const[P,s]of f.cE){const k=P.map(q=>{if(q[0]<A||q[0]>C||q[1]<Bb||q[1]>D)return 2;const nx=-q[3]*s,ny=q[2]*s,X=q[0]+nx*.55,Y=q[1]+ny*.55;const r=S.onPave(d,X,Y,.1);if(r===1||r===3)return 0;if(r===2&&S.onPave(d,q[0]+nx*2.6,q[1]+ny*2.6)===2&&S.onPave(d,X+q[2]*3,Y+q[3]*3,.1)!==2&&S.onPave(d,X-q[2]*3,Y-q[3]*3,.1)!==2)return 0;if(lot(d,q[0]+nx*1.6,q[1]+ny*1.6)||isM(X,Y)||byRail(d,X,Y))return 0;return 1});
       /* down to the street at every opening */const h=k.map((z,i)=>z&&(i===0||k[i-1])&&(i===k.length-1||k[i+1])?.13:0);for(let i=1;i<P.length;i++)if(k[i-1]&&k[i]&&k[i-1]+k[i]<4&&(h[i-1]||h[i]))put(P[i-1],P[i],h[i-1],h[i],s)}}}
@@ -61,4 +65,4 @@ function draw(o,d,v){const t=prep(d),B=o.B,C=o.col,P=(x,y,h)=>[o.wx(x),h,o.wz(y)
     const uv=board(o,(eu?'':dir)+'|'+name,eu),g=B('gantry'),W=Math.min(3.1,hw2-.4),Q=(e2,z,f)=>P(x-ux*(.2+f)-uy*e2,y-uy*(.2+f)+ux*e2,H+z),wh=C('#ffffff');/* you read it when you come along, so its left side is on your left */g.quad(Q(-W,-.45,0),Q(W,-.45,0),Q(W,1.35,0),Q(-W,1.35,0),[-ux,0,-uy],wh,[[0,uv[1]],[1,uv[1]],[1,uv[0]],[0,uv[0]]]);b.quad(Q(-W,-.45,-.05),Q(W,-.45,-.05),Q(W,1.35,-.05),Q(-W,1.35,-.05),[ux,0,uy],C('#8b9095'));for(const e2 of[-W*.5,W*.5])b.box(...Q(e2,-.62,.5),.16,.05,.3,k,r)}}
 /* guardrails stop a car */
 function solid(d,x,y,r){const o=prep(d);for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const[a,b]of o.g[cell(x+i*5,y+j*5)]||[]){const dx=b[0]-a[0],dy=b[1]-a[1],t=cl(((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1),0,1);if(Math.hypot(x-a[0]-dx*t,y-a[1]-dy*t)<r+.12)return true}return false}
-window.CFPAVE={age,under,bars,draw,solid,shoulder,prep}})();
+window.CFPAVE={age,under,bars,draw,solid,shoulder,lone,prep}})();
