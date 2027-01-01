@@ -33,7 +33,7 @@ function draw(ts,x,z,w){try{land(ts,w)}catch(e){window.CFFARERR=e;gm=w.G.far}con
       for(const f of q.build){const h=B.wallH(f,q.M);if(h<5.5)continue;const b=B.box(f,q.M),a=ox+b.cx*s,c=oz+b.cy*s,D=Math.hypot(a-x,c-z);if(D>far||D<90)continue;list.push([D/Math.sqrt(h*Math.max(b.w,6)),f,q,a,c,h,b,s])}}
     list.sort((a,b)=>a[0]-b[0]);px=x;pz=z;if(wait)px=1e9}
   at=ts;ori=o;seen=real;const _m=new T.Matrix4(),e=m.instanceMatrix.array,C=new T.Color();let n=0;
-  const S=128;for(const[,f,q,a,c,h,b,s]of list){if(n>=N)break;const k=w.G.obj.get(Math.floor(a/S)+','+Math.floor(c/S));if(k&&k.m)continue;
+  const S=128;for(const[,f,q,a,c,h,b,s]of list){if(n>=N)break;const k=w.G.obj.get(Math.floor(a/S)+','+Math.floor(c/S));if(k&&k.m&&k.m.visible)continue;
     const y=d.port.H(a,c),fill=Math.sqrt(Math.max(.4,Math.min(1,b.ar/(4*b.w*b.h)))),W=b.w*s*fill,L=b.h*s*fill,u=Math.cos(b.a),v=Math.sin(b.a),i=n*16;
     e.set([u*W,0,v*W,0,0,h+3,0,0,-v*L,0,u*L,0,a,y-3,c,1],i);let t=b.col;if(!t){try{C.set(B.sheet(f,q.M).wall)}catch(e){C.set('#9a948a')}t=b.col=[C.r,C.g,C.b]}C.setRGB(t[0],t[1],t[2]);m.setColorAt(n,C);n++}
   m.count=n;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}

@@ -16,7 +16,8 @@ const spring=(p,v,to,w,d,h)=>{v+=((to-p)*w*w-2*d*w*v)*h;return[p+v*h,v]};
    Every wheel has its own weight on it, its own speed and its own grip. The engine turns the driven ones, the brakes slow all four, the handbrake holds the back two,
    and what the road gives back is what moves the car. Nothing in here knows what a drift is: it happens when the back wheels ask for more than they have.
    A tire has one amount of grip for everything. What it spends on pushing or braking is gone for the turn. */
-const FC=1.4,FB=2.08,KP=.1,AP=.155,grip=q=>Math.sin(FC*Math.atan(FB*q));
+/* past its peak a tire on dry pavement still holds close to nine tenths: rubber that slides scrubs off speed, it does not float. On loose or wet ground that is less (o.slk) */
+const FC=1.32,FB=2.5,KP=.1,AP=.155,grip=q=>Math.sin(FC*Math.atan(FB*q));
 /* me.v = forward, me.vy = sideways to the right, me.w = how fast it turns (rad/s), me.u = how fast each tire's tread moves (front left, front right, back left, back right)
    o: drv = what the engine asks of the driven wheels, brk = 0..1, res = air, rolling and the hill (all m/s2), cap = the most the driven wheels hold straight ahead, hp = the helpers: {tcs,esc,dft} */
 function turn(me,o){let v=me.v,vy=me.vy||0,w=me.w||0,r=me.r,x=0,z=0;const C=o.ch||{fw:.55,h:.55,soft:1,fr:9.6,dm:.45,ky:1.04,abs:1,fk:.97,rk:1.03,lsd:.1},hp=o.hp||{},a=o.wb*(1-C.fw),b=o.wb*C.fw,K=a*b*C.ky,tw=o.tw||1.55,hw=tw/2,n=Math.max(1,Math.ceil(o.dt/.0032)),h=o.dt/n,st=o.st,A=o.A;
@@ -37,9 +38,9 @@ function turn(me,o){let v=me.v,vy=me.vy||0,w=me.w||0,r=me.r,x=0,z=0;const C=o.ch
       const me4=m+h*Math.abs(f*gx/(kp*Dn));let u=U[j]+h*(t-Fx)/me4;const db=h*B/me4;u=Math.abs(u)<=db?0:u-Math.sign(u)*db;U[j]=u;
       const Lx=(Fx-w4*.25)*c-Fy*s,Ly=(Fx-w4*.25)*s+Fy*c;X4+=Lx;Y4+=Ly;M4+=xf*Ly-xr*Lx}
     lon=X4;lat=Y4;let v1=v+(X4+vy*w*k+(o.push||0))*h;/* standing still: nothing moves until something is stronger than what holds it */const rs=(o.drag||0)*h;v1=Math.abs(v1)<=rs?0:v1-Math.sign(v1)*rs;if((o.brk>.05||o.hold||o.hb)&&Math.abs(v)<.35&&(v>0)!==(v1>0))v1=0;v=v1;
-    vy+=(Y4-v*w)*h*k;w+=M4/K*h*k;/* air and rubber slow every spin a little */w*=Math.exp(-h*(.25+(Math.abs(bt)>.9?(Math.abs(bt)-.9)*5:0)));w=cl(w,-3.2,3.2);
+    vy+=(Y4-v*w)*h*k;w+=M4/K*h*k;/* air and rubber slow every spin a little. Far sideways the wide tread drags against the turning too, and with stability help the brakes work against a spin that still grows */{const ab=Math.abs(bt),gr=w*bt<0?1:0,nd=!o.hb&&D<.05&&sp>3;w*=Math.exp(-h*(.25+(ab>.35&&nd?Math.min(1.6,(ab-.35)*3.2)*(o.slk==null?1:o.slk):0)+(hp.esc&&nd&&ab>.12&&gr?Math.min(5.5,(ab-.12)*16):0)+(ab>.9?(ab-.9)*5:0)))}w=cl(w,-3.2,3.2);
     /* drift help: hands and feet that keep the angle you ask for. More wheel into the turn is more angle, less is less, the other way swings it over */
-    if(D&&!o.hb){const d=me.dd,g=dF?.7:1,want=(into>0?.42+.32*into:.42*(1+into*1.9))*g,er=want+Math.atan2(vy,Math.max(1,v))*d,wt=cl(lat/Math.max(4,sp)+d*cl(er*3.4,-1.5,1.5),-2.4,2.4);w+=(wt-w)*(1-Math.exp(-h/.13))*D;v+=Math.abs(lat*Math.sin(bt))*.45*cl(o.gas*1.2,0,1)*(dF?.3:1)*D*h}
+    if(D&&!o.hb){const d=me.dd,g=dF?.7:1,want=(into>0?.42+.32*into:.42*(1+into*1.9))*g,er=want+Math.atan2(vy,Math.max(1,v))*d,wt=cl(lat/Math.max(4,sp)+d*cl(er*3.4,-1.5,1.5),-2.4,2.4);w+=(wt-w)*(1-Math.exp(-h/.13))*D;v+=Math.abs(lat*Math.sin(bt))*.05*cl(o.gas*1.2,0,1)*(dF?.3:1)*D*h}
     /* walking pace: the wheels simply roll where they point */if(k<1){const w0=v*Math.tan(st)/o.wb,q=(1-Math.exp(-h/.035))*(1-k);w+=(w0-w)*q;vy+=(w0*b-vy)*q}
     const rm=r+w*h/2;x+=(Math.sin(rm)*v+Math.cos(rm)*vy)*h;z+=(-Math.cos(rm)*v+Math.sin(rm)*vy)*h;r+=w*h}
   if(!(Math.abs(v)<200)||!(Math.abs(vy)<200)||!(Math.abs(w)<9)){v=cl(me.v||0,-60,90)||0;vy=w=0;x=z=0;r=me.r;U.fill(v);SY.fill(0)}
