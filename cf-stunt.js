@@ -10,7 +10,7 @@ let wo=null,ws=[],wk='';function world(){const O=X()&&X().O();if(!O)return[];con
 const shape=(k,t)=>k.dn?k.H*Math.pow(1-t,1.25):k.H*Math.pow(t,1.55);
 function loc(r,x,z){const a=x-r.x,b=z-r.z;return[a*r.s-b*r.c,a*r.c+b*r.s]}
 /* how high the ramps are at this spot */
-function h(x,z){let m=0;if(!list().length)return 0;for(const r of world()){const[u,v]=loc(r,x,z);if(u<0||u>r.k.L||Math.abs(v)>r.k.W/2)continue;m=Math.max(m,shape(r.k,u/r.k.L))}return m}
+function h(x,z){let m=window.CFCIRC&&CFCIRC.h?CFCIRC.h(x,z):0;if(!list().length)return m;for(const r of world()){const[u,v]=loc(r,x,z);if(u<0||u>r.k.L||Math.abs(v)>r.k.W/2)continue;m=Math.max(m,shape(r.k,u/r.k.L))}return m}
 /* ---------- the springs ---------- */
 let s=null;const more=(x,z)=>RO()&&RO().more?RO().more(x,z):h(x,z);
 const fresh=(me,f,r)=>({x:me.x,z:me.z,f,r,vf:0,vr:0,gf:f,gr:r,on:0,air:0,calm:0,ex:0,ep:0});
