@@ -890,7 +890,7 @@ honda (cr-v|crv).*|2012-2026|-|crv17|tall|w1
 toyota corolla.*|2014-2019|fws|toyn|slim|
 toyota corolla.*|2020-2026|fws|toyn|boom|w1
 toyota camry.*|2012-2017|fws|toyn|drop|
-toyota camry.*|2018-2026|-|toyn|hook|w1
+toyota camry.*|2018-2026|cvf|toyn|hook|w1
 toyota avalon.*|2013-2022|cvf|toyn|sbar|
 toyota rav4.*|2019-2026|bxs|rav19|slim|w1
 nissan (altima|sentra|maxima|versa).*|2013-2018|fws|nissan|boom|
