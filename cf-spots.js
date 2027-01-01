@@ -57,7 +57,7 @@ function pumpAt(x,z,max){const X=V(),O=X.O();if(!O)return null;const q=SC().get(
 /* pumps and their posts are solid */
 const solid=(d,a,b,pad)=>{for(const g of prep(d))for(const p of g.pumps){const dx=a-p[0],dy=b-p[1],c=Math.cos(p[2]),s=Math.sin(p[2]);if(Math.abs(dx*c+dy*s)<2.3+pad&&Math.abs(-dx*s+dy*c)<.5+pad)return true}return false};
 /* a real shop door, or the spot on the map when it has no building */
-const KIND={food:1,store:1,parts:1,fuel:1,wash:1,laundry:1,gym:1,hair:1,wear:1,library:1,park:1,cinema:1,dealer:1,bar:1,sos:1,bowl:1,golf:1,mini:1,arcade:1,kart:1,museum:1,zoo:1,ice:1,stage:1,help:1};
+const KIND={food:1,store:1,parts:1,fuel:1,wash:1,laundry:1,gym:1,hair:1,wear:1,library:1,park:1,cinema:1,dealer:1,bar:1,hotel:1,sos:1,bowl:1,golf:1,mini:1,arcade:1,kart:1,museum:1,zoo:1,ice:1,stage:1,help:1};
 function doorAt(x,z){let r=null;for(const o of V().doors()){if(!KIND[o.q.k]||!o.q.raw)continue;const D=Math.min(Math.hypot(o.x-x,o.z-z),Math.hypot(o.px-x,o.pz-z));if(D<9&&(!r||D<r.D))r={q:o.q.raw,D}}return r&&r.q}
 const PLY=()=>window.CFPLAY,RL=()=>window.CFREAL,openNow=q=>q.k==='sos'&&window.CFSOS?CFSOS.open(q):!(RL()&&RL().rule(q))||!!RL().at(q,NOW()).o;
 /* a car for sale that you are standing next to, once the seller told you where it is */
@@ -65,7 +65,7 @@ const sale=me=>{for(const q of SC().mine()){if(q.id[0]!=='l')continue;const w=V(
 /* what the 3D screen offers when you stand still. car: the car you could get in, me: where you stand */
 function offer(me,car,drive){let h='';const b=(t,c,g)=>'<button class="b'+(g?' g':'')+'" onclick="G.sp('+c+')">'+t+'</button>';if(drive){const p=pumpAt(me.x,me.z,4.6);return p?'<div class="dim" style="color:#fff;text-shadow:0 1px 3px #000;margin-bottom:4px">'+esc(p.g.n)+': get out to pump gas</div>':''}
   if(car&&!car.c.spec.trl){const p=pumpAt(car.x,car.z,5.2);if(p)h+=b('⛽ Pump gas','\'pump\','+car.c.id)}
-  const q=doorAt(me.x,me.z);if(q)h+=openNow(q)?b('🚪 Go in: '+esc(q.n),'\'in\'',h?1:0):'<span class="sy" style="background:rgba(17,20,24,.82);color:#fff;padding:9px 12px;border-radius:10px;display:inline-block">'+esc(q.n)+' is closed. '+esc(q.k==='sos'&&window.CFSOS?CFSOS.hours(q):RL().say(q,NOW()))+'</span>';
+  const q=doorAt(me.x,me.z);if(q)h+=openNow(q)?b('🚪 Go in: '+esc(q.n),'\'in\'',h?1:0):'<span class="sy" style="background:rgba(17,20,24,.82);color:#fff;padding:9px 12px;border-radius:10px;display:inline-block">'+esc(q.n)+' is closed. '+esc(q.k==='sos'&&window.CFSOS?CFSOS.hours(q):RL().say(q,NOW()))+'</span>';if(q&&S.htl&&window.CFHOTEL&&CFHOTEL.mine(q))h+=b('🛏️ Go to your room','\'hroom\'',1);
   const L=window.CFMEET?null:sale(me);if(L)h+=b('👋 Meet the seller: '+esc(carName(L.spec)),'\'sale\','+L.id,h?1:0);
   const H=homeProp(),w=V().LL(me.x,me.z);if(H&&hav(Array.isArray(w)?{lat:w[0],lng:w[1]}:w,H)<32)h+=b('🏠 Go inside','\'home\'',h?1:0);return h}
 /* ---------- at the pump ---------- */
@@ -102,6 +102,6 @@ function buy(k,a,qt){const m=life(),pay=(n,w)=>{if(S.cash<n){toast('You need '+m
 /* a tank with cheaper gas than the car asks for gives a little less */
 const mpg=c=>c&&c.oct?1-.04*c.oct:1;
 function cmd(a,b,c){if(a==='pump')pump0(b);else if(a==='grade'&&pm){const nd=need(carById(pm.id));pm.say='';if(b==='D'&&nd!=='D')pm.say='The diesel nozzle is too big for your fuel door. That is on purpose: diesel would ruin this engine.';else if(b!=='D'&&nd==='D')pm.say='You read the label again: diesel only. Gasoline in a diesel engine wrecks the fuel pump. You put the nozzle back.';else if(tankOf(carById(pm.id).spec)-fuelOf(carById(pm.id))<.05)pm.say='The tank is already full.';else pm.gr=b;view()}
-  else if(a==='lock'&&pm&&!pm.full){pm.lock=pm.lock?0:1;pm.on=pm.lock;show()}else if(a==='wind'&&pm&&!pm.wind){pm.wind=1;const k=carById(pm.id);if(k)k.dirt=Math.max(0,(k.dirt||0)-3);toast('Clean glass. You can see again.');show()}else if(a==='done')done();else if(a==='in')goIn();else if(a==='home'){if(!(window.CFHOME&&CFHOME.enter()))goTo('garage',0)}else if(a==='sale')goTo('listing',b);else if(a==='buy')buy(b,c);else if(a==='out'){sh=null;$('modal').style.display='none';save();render()}}
+  else if(a==='lock'&&pm&&!pm.full){pm.lock=pm.lock?0:1;pm.on=pm.lock;show()}else if(a==='wind'&&pm&&!pm.wind){pm.wind=1;const k=carById(pm.id);if(k)k.dirt=Math.max(0,(k.dirt||0)-3);toast('Clean glass. You can see again.');show()}else if(a==='done')done();else if(a==='in')goIn();else if(a==='hroom'){if(S.ctl&&window.CFHOTEL)CFHOTEL.cmd('room')}else if(a==='home'){if(!(window.CFHOME&&CFHOME.enter()))goTo('garage',0)}else if(a==='sale')goTo('listing',b);else if(a==='buy')buy(b,c);else if(a==='out'){sh=null;$('modal').style.display='none';save();render()}}
 window.CFSPOT={per,ate:()=>!!WAIT('ate',3),buy1:(q,k)=>{const o=sh;sh=q;buy(k,0,1);sh=o},door:me=>{const q=doorAt(me.x,me.z);return q&&window.CFROOM&&CFROOM.KIND[q.k]?'<button class="b" onclick="G.sp(\'in\')">🚪 Go in: '+esc(q.n)+'</button>':''},prep,open3,canopy,solid,offer,cmd,mpg,price,pumpAt,peek:()=>pm,ver:()=>{const l=SC().pois(1);if(l!==LK){LK=l;LV++}return LV}};
 })();
