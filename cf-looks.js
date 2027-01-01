@@ -353,6 +353,10 @@ const GN=(()=>{const X=window.CFGENS;if(!X)return[];for(const n in X.D)if(!D[n])
   for(const n of['kbox','lbox','aero','smooth','cabf','cvic']){const S=D[n];D[n+'2']=Object.assign({},S,{as:'coupe',n:2,a:S.a.map(q=>q&&Object.assign({},q,{p:[q.p[0]-6.5]}))})}
   return X.RAW.split('\n').map(l=>{const q=l.split('|'),n=q.length;return{re:new RegExp('^(?:'+q.slice(0,n-6).join('|')+')'),y:q[n-6].split('-').map(Number),d:q[n-5],s:q[n-4].split(' ').map(Number),f:q[n-3],t:q[n-2],ft:q[n-1]}})})();
 const T5={},T6={},r5=v=>Math.round(v/5)*5,nameOf=s=>(s.make+' '+s.model).toLowerCase().replace(/ë/g,'e').replace(/š/g,'s');
+const MDN=((window.CFGENS||{}).MODERN||'').split('\n').filter(Boolean).map(l=>{const q=l.match(/^(.*)\|(\d+-\d+)\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)$/);return{re:new RegExp('^'+q[1]+'$'),y:q[2].split('-').map(Number),d:q[3],f:q[4],t:q[5],ft:q[6]}});
+/* the look of the years since 2011, once it is clear what kind of body it is (d). null: nothing written down about it */
+const mdn=(s,n,d,wheels)=>{if(s.y<2011)return null;const cr=/^(cross2?|suv|suvc)$/.test(d);if(!cr&&!/^(sedan|large|coupe|fast|smooth2?|cabf2?)$/.test(d))return null;const m=MDN.find(r=>s.y>=r.y[0]&&s.y<=r.y[1]&&r.re.test(n));if(!m)return null;
+  if(m.d!=='-'){const e=D[m.d]&&D[m.d].as;if((e==='cross')!==cr)return null;if(d!=='coupe'&&d!=='suvc')d=m.d;else if(d==='coupe'&&D[m.d+'c'])d=m.d+'c'}return{d,f:m.f,t:m.t,ft:wheels?'':m.ft}};
 const genOf=(s,n)=>{const k=n+s.y;return T6[k]!==undefined?T6[k]:T6[k]=GN.find(r=>s.y>=r.y[0]&&s.y<=r.y[1]&&r.re.test(n))||null};
 /* which cab an older pickup has: '' short, x stretched, c with four doors. Back then most were short */
 const cabOf=(s,kind,g)=>{if(!g||!window.CFGENS.TRUCK.test(g.d)||kind!=='pickup'&&kind!=='truck')return null;if(kind==='truck')return'';if(s.pk==null)return'c';const p=s.pk%20,big=g.s[0]>500,a=s.y<1990?15:s.y<1998?10:5,b=big?s.y<1998?18:12:s.y<2000?20:13;return p<a?'':p<b?'x':'c'};
@@ -378,8 +382,9 @@ function of(s,kind){if(s.bike||s.trl||!s.make)return'';const n=nameOf(s),LN=wind
      else if(HB&&(b==='s'||b==='c')&&z[6]>=25){if(five||kind==='hatch'&&!/^(bmw|audi|mercedes|saab|honda)/.test(n)&&(s.pk||0)%2===0){z[0]=Math.max(400,z[0]-10);z[6]=0;rs=z.join('-')}else d=/2 ?dr|2-door| 1[23]\d ?i? /.test(M)||b==='c'&&!/ cla/.test(M)?'coupe':'sedan'}
      else if(d==='large'&&(b==='c'||/ (continental gt|wraith) /.test(M)&&!conv))d='coupe';else if(SD&&d!=='coupe'&&z[2]>=158&&b==='h')d='golf';
      if(d==='wedge'&&z[6]||/^cross2?$/.test(d)&&z[6]>=25&&/ sx4 /.test(M)){if(/sedan/.test(M))d='sedan';else{z[6]=0;rs=z.join('-')}}}
-    const y=s.wm?[s.wm[0],s.wm[1],s.wm[2]||L[2],s.wm[3]||L[3]]:L;o='d:'+d+'/'+(rs||y.map(r5).join('-'))+'/'+f+'/'+hit.t+FT()}
-  else{const f=FACE[s.make.toLowerCase()],zz=rw&&LN.sizeOf(rw);if(zz&&rw.b==='h'&&/^(sedan|large)$/.test(kind)&&zz[0]<=456)kind='golf';else if(zz&&rw.b==='s'&&kind==='hatch'&&zz[6]>=25)kind='sedan';if(f||s.wm||rs)o='d:'+kind+'/'+(rs||(s.wm?s.wm.map(r5).join('-'):''))+'/'+(f||'')+'/'+FT()}
+    const mo=mdn(s,n,d,plain||/w\d/.test(ft));let f1=f,t1=hit.t;if(mo){d=mo.d;f1=mo.f;t1=mo.t;if(mo.ft)ft=(ft?ft+'.':'')+mo.ft}
+    const y=s.wm?[s.wm[0],s.wm[1],s.wm[2]||L[2],s.wm[3]||L[3]]:L;o='d:'+d+'/'+(rs||y.map(r5).join('-'))+'/'+f1+'/'+t1+FT()}
+  else{const f=FACE[s.make.toLowerCase()],zz=rw&&LN.sizeOf(rw);if(zz&&rw.b==='h'&&/^(sedan|large)$/.test(kind)&&zz[0]<=456)kind='golf';else if(zz&&rw.b==='s'&&kind==='hatch'&&zz[6]>=25)kind='sedan';const mo=mdn(s,n,kind,plain);if(mo&&mo.ft)ft=mo.ft;if(mo||f||s.wm||rs)o='d:'+(mo?mo.d:kind)+'/'+(rs||(s.wm?s.wm.map(r5).join('-'):mo&&D[mo.d]?/^cross/.test(D[mo.d].as||mo.d)?'470-189-169-280':D[mo.d].as==='coupe'?'460-184-139-275':'470-184-143-280':''))+'/'+(mo?mo.f:f||'')+'/'+(mo?mo.t:'')+FT()}
   return T5[k]=o}
 const cabWord=(s,kind)=>{const c=cabOf(s,kind,genOf(s,nameOf(s)));return c==null?'':c==='c'?'Crew Cab':c==='x'?'Extended Cab':'Regular Cab'};
 /* what strangers drive, so that a street has different cars on it. Only a few, because each one is a model to build */
