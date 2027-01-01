@@ -28,7 +28,7 @@ type RoomSet struct {
 	Wx  string  `json:"wx"`  // the weather, empty: the real one
 }
 
-var weathers = map[string]bool{"": true, "clear": true, "rain": true, "hrain": true, "fog": true, "snow": true, "hsnow": true}
+var weathers = map[string]bool{"": true, "clear": true, "rain": true, "hrain": true, "fog": true, "snow": true, "hsnow": true, "ice": true}
 
 func (s *RoomSet) tidy() {
 	if s.Dmg != 0 {

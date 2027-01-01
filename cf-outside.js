@@ -66,7 +66,7 @@ function under(){const o=E.p&&sqr(here());if(!o)return 1;try{return CFSCENE.onPa
 function step(run){side=-side;const g=under(),v=run?1.35:.8,p=pan(side*.13);if(p)p.connect(N.me);const to=p||N.me,j=rn(.88,1.12);
   if(E.snow){puff(1900*j,.8,0,.16,.16*v,to);puff(3400*j,1.2,.03,.11,.09*v,to)}else if(!g){puff(620*j,.6,0,.13,.17*v,to);puff(3800*j,.6,.02,.1,.035*v,to)}else{puff(170*j,1,0,.075,.5*v,to);puff(1300*j,1.4,.002,.045,.17*v,to);puff(2300*j,2,.05,.03,.05*v,to)}
   if(E.wet&&!E.snow)puff(2900*j,.7,.01,.12,.08*v,to)}
-function feet(ts){const V=window.CF3D;let d=0,v=0;if(V&&V.on()){const p=V.port.pose();if(!p)return;if(last&&last.k===3){const q=Math.hypot(p.x-last.x,p.z-last.z);if(q<3){d=q;const s=(ts-last.t)/1000;v=s>0?q/s:0}}last={k:3,x:p.x,z:p.z,t:ts};const m=window.CFPLAY&&CFPLAY.pos&&S.ctl&&CFPLAY.pos();if(m&&(m.jy>0||m.sit))return}
+function feet(ts){/* on a board, a bike or a sled nobody walks */if(window.CFROLL&&(CFROLL.on()||CFROLL.tripOn())){last=null;gone=0;return}const V=window.CF3D;let d=0,v=0;if(V&&V.on()){const p=V.port.pose();if(!p)return;if(last&&last.k===3){const q=Math.hypot(p.x-last.x,p.z-last.z);if(q<3){d=q;const s=(ts-last.t)/1000;v=s>0?q/s:0}}last={k:3,x:p.x,z:p.z,t:ts};const m=window.CFPLAY&&CFPLAY.pos&&S.ctl&&CFPLAY.pos();if(m&&(m.jy>0||m.sit))return}
   else{if(!(S.trip&&S.trip.mode==='walk'&&ui.tab==='map')){last=null;return}if(last&&last.k===2){const s=(ts-last.t)/1000;v=1.34;d=Math.min(.6,s*v)}last={k:2,t:ts}}
   E.v=(E.v||0)+(v-(E.v||0))*.35;gone+=d;const run=E.v>2.7,L=run?cl(.62+E.v*.17,1,2):.74;if(gone>=L){gone=E.v<.25?0:gone%L;step(run)}else if(v<.05)gone=Math.min(gone,L*.6)}
 /* ---------- where are you: '' menus, 'out', 'cab' in a vehicle, 'in' at home behind a wall ---------- */

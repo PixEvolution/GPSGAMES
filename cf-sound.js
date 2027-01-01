@@ -20,7 +20,7 @@ function loop(freq,type){const s=ac.createBufferSource(),f=ac.createBiquadFilter
    The pipes, the muffler and the body of the car do not change with speed, so they are filters that stay where they are. That is what makes it an engine and not a buzzer. */
 const REF=1500,CYC=16;
 /* where in the 720 degrees each cylinder fires, and which side of the engine it is on */
-const FIRE={1:[[0,1]],2:[[0,1],[360,1]],V2:[[0,1],[405,.86]],3:[[0,1],[240,.95],[480,1]],4:[[0,1],[180,.93],[360,.98],[540,.95]],5:[[0,1],[144,.93],[288,1],[432,.95],[576,.97]],6:[[0,1],[120,.84],[240,1],[360,.84],[480,1],[600,.84]],I6:[[0,1],[120,.97],[240,1],[360,.97],[480,1],[600,.97]],8:[[0,1],[90,.66],[180,.66],[270,1],[360,.66],[450,1],[540,1],[630,.66]],10:[...Array(10)].map((_,i)=>[i*72,i%2?.85:1]),12:[...Array(12)].map((_,i)=>[i*60,i%2?.92:1])};
+const FIRE={S2:[[0,1],[360,.95]],T2:[[0,1],[180,.9],[360,1],[540,.9]],1:[[0,1]],2:[[0,1],[360,1]],V2:[[0,1],[405,.86]],3:[[0,1],[240,.95],[480,1]],4:[[0,1],[180,.93],[360,.98],[540,.95]],5:[[0,1],[144,.93],[288,1],[432,.95],[576,.97]],6:[[0,1],[120,.84],[240,1],[360,.84],[480,1],[600,.84]],I6:[[0,1],[120,.97],[240,1],[360,.97],[480,1],[600,.97]],8:[[0,1],[90,.66],[180,.66],[270,1],[360,.66],[450,1],[540,1],[630,.66]],10:[...Array(10)].map((_,i)=>[i*72,i%2?.85:1]),12:[...Array(12)].map((_,i)=>[i*60,i%2?.92:1])};
 const bufs={};
 function pulses(key,cyl,dz,sick,hard){const id=key+dz+sick+hard+ac.sampleRate;if(bufs[id])return bufs[id];const sr=ac.sampleRate,cyc=120/REF*sr,n=Math.round(cyc*CYC),d=new Float32Array(n),F=FIRE[key]||FIRE[cyl]||FIRE[4];let h=7;const rnd=()=>{h=Math.imul(h^h>>>15,2246822519)+0x9E3779B9|0;return((h^h>>>13)>>>0)/4294967296};
   /* the push itself: up fast, down slower, and a small pull after it. Wider with few cylinders. Gas pedal down makes it steeper */
@@ -44,15 +44,15 @@ function engine(o){check();if(!live()||!o){if(eng&&ac){const t=ac.currentTime;en
   const now=performance.now(),dt=lastE?Math.min(1,(now-lastE)/1000):.25;if(!lastE){mS=o.mph||0;ldS=0}lastE=now;const m0=mS;mS+=(Math.min(199,Math.max(0,o.mph||0))-mS)*(1-Math.exp(-dt/(o.rpm?.12:.7)));if(mS<.3)mS=0;const mph=mS;
   /* how hard it pulls: your foot, or how fast the car gains speed and how steep the road is */
   const acc=(mph-m0)/Math.max(.05,dt),ld=o.load!=null?o.load:Math.max(0,Math.min(1,.1+acc*.13+(o.grade||0)*.07+(mph>45?.08:0)));ldS+=(ld-ldS)*(1-Math.exp(-dt/(o.load!=null?.12:.6)));
-  const cyl=Math.max(1,Math.min(12,Math.round(o.cyl||4))),key=o.twin||cyl===2&&o.rev>1?'V2':cyl===6&&o.inline?'I6':FIRE[cyl]?cyl:cyl>8?10:cyl===7?8:4,dz=o.diesel?1:0,sick=o.rough>=2?2:o.rough>.62?1:0,id=key+'|'+dz+'|'+sick;
+  const cyl=Math.max(1,Math.min(12,Math.round(o.cyl||4))),key=o.key?o.key:o.twin||cyl===2&&o.rev>1?'V2':cyl===6&&o.inline?'I6':FIRE[cyl]?cyl:cyl>8?10:cyl===7?8:4,dz=o.diesel?1:0,sick=o.rough>=2?2:o.rough>.62?1:0,id=key+'|'+dz+'|'+sick;
   const rpm=o.rpm||box(bx,mph,ldS,dt,o.rev,dz?700:760),t=ac.currentTime;
   if(!eng)eng={road:loop(420,'lowpass'),wind:loop(900,'bandpass')},eng.wind.f.Q.value=.35;
   if(eng.id!==id){if(eng.a){const x=eng;x.g.gain.setTargetAtTime(0,t,.08);x.a.stop(t+.6);x.b.stop(t+.6)}Object.assign(eng,build(key,cyl,dz,sick),{id})}
   const r=Math.max(.16,Math.min(9,rpm/REF)),tc=o.rpm?Math.max(.045,Math.min(.12,dt*.6)):Math.max(.09,Math.min(.35,dt*.55));for(const x of[eng.a,eng.b])x.playbackRate.setTargetAtTime(r,t,tc);
-  const L=ldS,hi=Math.min(1,rpm/6000/(o.rev||1)),c=(o.cab?.72:1)*(dz?1.5:1)*(o.rev>1?1.35:1)*(230+330*hi+520*L*(.35+hi)+(dz?300:0));eng.lp.frequency.setTargetAtTime(c,t,.15);eng.l2.frequency.setTargetAtTime(c*2.1,t,.15);
+  const L=ldS,hi=Math.min(1,rpm/6000/(o.rev||1)),c=(o.cab?.72:1)*(dz?1.5:1)*(o.rev>1?1.35:1)*(o.raw||1)*(230+330*hi+520*L*(.35+hi)+(dz?300:0));eng.lp.frequency.setTargetAtTime(c,t,.15);eng.l2.frequency.setTargetAtTime(c*2.1,t,.15);
   eng.ga.gain.setTargetAtTime(1-.75*L,t,.12);eng.gb.gain.setTargetAtTime(.95*L,t,.12);
   /* quiet at idle, a hum on the highway, loud only when you ask for it */
-  eng.g.gain.setTargetAtTime((o.cab?.85:1)*(cyl>=8?.82:1)*(.2+.1*hi+.3*L*(.5+hi*.5)),t,.15);
+  eng.g.gain.setTargetAtTime((o.cab?.85:1)*(o.vol||1)*(cyl>=8?.82:1)*(.2+.1*hi+.3*L*(.5+hi*.5)),t,.15);
   const q=Math.min(1,mph/75);eng.road.g.gain.setTargetAtTime(Math.min(.3,q*(o.unpaved?.34:.2))*(o.wet?1.4:1),t,.4);eng.road.f.frequency.setTargetAtTime(o.wet?800:o.unpaved?520:150+q*170,t,.4);eng.wind.g.gain.setTargetAtTime(q*q*(o.cab?.03:.05),t,.5);eng.wind.f.frequency.setTargetAtTime(500+q*500,t,.5)}
 function rain(v){if(!live()){if(rainG)rainG.g.gain.value=0;return}if(!rainG){if(!v)return;rainG=loop(1900,'bandpass');rainG.f.Q.value=.4}rainG.g.gain.setTargetAtTime(v*.1,ac.currentTime,.8)}
 function tone(f,at,len,type,vol){const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||.12,t+.008);g.gain.exponentialRampToValueAtTime(.0005,t+len);o.connect(g);g.connect(out);o.start(t);o.stop(t+len+.03)}
