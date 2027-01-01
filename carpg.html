@@ -216,11 +216,11 @@ setTimeout(function(){if(!done){var s=document.getElementById('fronts');if(s)s.i
 <script src="cf-bikes.js" onerror="void 0"></script>
 <script src="cf-race.js" onerror="void 0"></script><script src="cf-street.js" onerror="void 0"></script><script src="cf-cops.js" onerror="void 0"></script><script src="cf-intro.js" onerror="void 0"></script><script src="cf-front.js" onerror="void 0"></script>
 <script src="cf-traffic.js" onerror="void 0"></script><script src="cf-flow.js" onerror="void 0"></script><script src="cf-train.js" onerror="void 0"></script>
-<script src="cf-free.js" onerror="void 0"></script><script src="cf-fix.js" onerror="void 0"></script><script src="cf-online.js" onerror="void 0"></script><script src="cf-quick.js" onerror="void 0"></script><script src="cf-ride.js" onerror="void 0"></script><script src="cf-mark.js" onerror="void 0"></script><script src="cf-touch.js" onerror="void 0"></script><script src="cf-cloud.js" onerror="void 0"></script>
+<script src="cf-free.js" onerror="void 0"></script><script src="cf-fix.js" onerror="void 0"></script><script src="cf-online.js" onerror="void 0"></script><script src="cf-quick.js" onerror="void 0"></script><script src="cf-pace.js" onerror="void 0"></script><script src="cf-ride.js" onerror="void 0"></script><script src="cf-mark.js" onerror="void 0"></script><script src="cf-touch.js" onerror="void 0"></script><script src="cf-cloud.js" onerror="void 0"></script>
 
 <script>
 /* CARPG — Redline Digital. Engine file. Car table lives in cf-cars.js. */
-const CF_VERSION='3.84.0';
+const CF_VERSION='3.85.0';
 const MIN=60000, HOUR=3600000, DAY=86400000, MI=1609.34;
 const REAL_Y=new Date().getFullYear();
 const START_CASH=6500, GAS_PRICE=3.30, TAX=0.06, TITLE_FEE=15;
@@ -439,8 +439,8 @@ function planDrive(car,mi,t0,baseMs,over,trl,rough,hill,sd,from,hit){over=clamp(
     const e={n,f:done/mi,type,ms:0,loss:0,cost:0,strand:0};
     if(type==='minor'){e.label=pick(MINOR);e.ms=R(8,40)*MIN;e.loss=R(0,2)}
     else if(type==='major'){e.loss=R(5,30);e.strand=rnd()<(e.loss>15?.7:.45)?1:0;e.ms=R(20,60)*MIN;e.label=e.strand?'Something failed and it will not restart.':'Something failed on the road. You got it going again.';const bf=FAULT&&FAULT.road(car,rnd,e.strand,e.loss);if(bf){e.fid=bf.id;e.label=bf.rd}}
-    else if(type==='crash'){const s=rnd();if(s<.6){e.loss=R(5,15);e.ms=R(30,90)*MIN;e.label='A fender bender. It still drives.'}else if(s<.9){e.loss=R(15,40);e.capLoss=R(5,15);e.strand=1;e.label='A crash. It cannot be driven.'}else{e.wreck=1;e.strand=1;e.label='A bad crash. The car is wrecked.'}}
-    else if(type==='deer'){e.loss=R(5,30);e.capLoss=R(0,8);e.strand=rnd()<.4?1:0;e.ms=R(20,60)*MIN;e.label='A deer ran out and you hit it.'+(e.strand?' It cannot be driven.':' It still drives.')}
+    else if(type==='crash'){const s=rnd();/* cars take half of what a real crash does */if(s<.78){e.loss=R(3,9);e.ms=R(30,90)*MIN;e.label='A fender bender. It still drives.'}else if(s<.97){e.loss=R(9,20);e.capLoss=R(2,8);e.strand=1;e.label='A crash. It cannot be driven.'}else{e.wreck=1;e.strand=1;e.label='A bad crash. The car is wrecked.'}}
+    else if(type==='deer'){e.loss=R(3,15);e.capLoss=R(0,4);e.strand=rnd()<.2?1:0;e.ms=R(20,60)*MIN;e.label='A deer ran out and you hit it.'+(e.strand?' It cannot be driven.':' It still drives.')}
     else if(type==='trl'){e.trl=1;if(rnd()<.3){e.loss=R(8,25);e.strand=1;e.label='A wheel bearing on the trailer let go. The trailer cannot roll.'}else{e.loss=R(1,6);e.ms=R(25,60)*MIN;e.cost=dol(R(40,160));e.label='A trailer tire blew. You changed it on the shoulder.'}thp=Math.max(1,thp-e.loss)}
     else{e.ms=R(20,45)*MIN;e.cost=dol(R(25,180));e.label='Flat tire. You put the spare on and got the tire fixed.';if(ROAD&&PART.own(car))ROAD.flat(car,e,ev)}
     if(!e.trl)hp=e.wreck?3:Math.max(1,hp-e.loss);ev.push(e);if(e.strand&&e.f>from)break}
@@ -1739,7 +1739,7 @@ async function startRace(mi,k,hand){hand=hand&&STREET()?1:0;if(raceBusy||S.race|
     const pFail=1-Math.exp(-miR*40*strainOf(car)/milesBetweenFailures(car.hp)),pCrash=0.008*clamp(S.risk,.5,3)*(1.6-0.12*S.rc.lv)*WX[weather()].cr,x=Math.random();
     if(Math.random()<.05){rc.res='cops';rc.f=rc.of=R(.2,.8);rc.dur=mine*rc.f;if(Math.random()<clamp(.45-.04*S.rc.lv,.1,.45)){rc.fine=dol(R(350,650));if(Math.random()<clamp(.3+(35+1.5*S.rc.lv-30)*.02,.3,.7))rc.imp=1}}
     else if(x<pFail){rc.res='dnf';rc.f=R(.15,.9);rc.dur=mine*rc.f;const strand=Math.random()<.6?1:0;rc.ev={type:'major',loss:R(5,25),strand,label:strand?'Something let go under full throttle and it will not restart.':'Something let go under full throttle. It still runs, barely.'}}
-    else if(x<pFail+pCrash){rc.res='crash';rc.f=R(.2,.9);rc.dur=mine*rc.f;const s=Math.random();rc.ev=s<.4?{type:'crash',loss:R(5,15),strand:0,label:'You clipped a curb at speed. It still drives.'}:s<.85?{type:'crash',loss:R(15,40),capLoss:R(5,15),strand:1,label:'You lost it in a turn and hit something. Nobody was hurt, but it cannot be driven.'}:{type:'crash',wreck:1,strand:1,label:'A bad crash at speed. You walked away. The car is wrecked.'}}
+    else if(x<pFail+pCrash){rc.res='crash';rc.f=R(.2,.9);rc.dur=mine*rc.f;const s=Math.random();rc.ev=s<.62?{type:'crash',loss:R(3,9),strand:0,label:'You clipped a curb at speed. It still drives.'}:s<.95?{type:'crash',loss:R(9,20),capLoss:R(2,8),strand:1,label:'You lost it in a turn and hit something. Nobody was hurt, but it cannot be driven.'}:{type:'crash',wreck:1,strand:1,label:'A bad crash at speed. You walked away. The car is wrecked.'}}
     else if(Math.random()<1-Math.exp(-miR*40*strainOf(op)/milesBetweenFailures(op.hp))+.01){rc.res='oppout';rc.of=R(.2,.9);rc.dur=mine}
     else rc.res=mine<theirs?'win':'lose';
     if(hand){rc.hand=1;rc.pre=rc.res==='cops'||rc.res==='dnf'||rc.res==='oppout'?rc.res:'';rc.res='';rc.L=raceLeg(op,op.sk,r);delete rc.pts}
