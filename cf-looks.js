@@ -355,8 +355,11 @@ const GN=(()=>{const X=window.CFGENS;if(!X)return[];for(const n in X.D)if(!D[n])
 const T5={},T6={},r5=v=>Math.round(v/5)*5,nameOf=s=>(s.make+' '+s.model).toLowerCase().replace(/ë/g,'e').replace(/š/g,'s');
 const MDN=((window.CFGENS||{}).MODERN||'').split('\n').filter(Boolean).map(l=>{const q=l.match(/^(.*)\|(\d+-\d+)\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)$/);return{re:new RegExp('^'+q[1]+'$'),y:q[2].split('-').map(Number),d:q[3],f:q[4],t:q[5],ft:q[6]}});
 /* the look of the years since 2011, once it is clear what kind of body it is (d). null: nothing written down about it */
-const mdn=(s,n,d,wheels)=>{if(s.y<2011)return null;const cr=/^(cross2?|suv|suvc)$/.test(d);if(!cr&&!/^(sedan|large|coupe|fast|smooth2?|cabf2?)$/.test(d))return null;const m=MDN.find(r=>s.y>=r.y[0]&&s.y<=r.y[1]&&r.re.test(n));if(!m)return null;
-  if(m.d!=='-'){const e=D[m.d]&&D[m.d].as;if((e==='cross')!==cr)return null;if(d!=='coupe'&&d!=='suvc')d=m.d;else if(d==='coupe'&&D[m.d+'c'])d=m.d+'c'}return{d,f:m.f,t:m.t,ft:wheels?'':m.ft}};
+const mdT=d=>/^mo[dfrt][xc]?$/.test(d)?'t':/^(golf|hatch|micro|hgf|hsp)$/.test(d)?'h':/^(cross2?|suv|suvc)$/.test(d)?'x':/^(sedan|large|coupe|fast|smooth2?|cabf2?)$/.test(d)?'s':'';
+const mdn=(s,n,d,wheels)=>{if(s.y<2011)return null;const ty=mdT(d);if(!ty)return null;const rt=m=>{if(m.d==='-')return ty==='x'||ty==='s'?ty:'';const e=D[m.d]||{};return e.bed?'t':e.as==='hatch'?'h':e.as==='cross'?'x':'s'},m=MDN.find(r=>s.y>=r.y[0]&&s.y<=r.y[1]&&rt(r)===ty&&r.re.test(n));if(!m)return null;
+  if(ty==='t')d=m.d+d.slice(3);else if(m.d!=='-'){if(d!=='coupe'&&d!=='suvc')d=m.d;else if(d==='coupe'&&D[m.d+'c'])d=m.d+'c'}
+  /* a work truck has plain black bumpers */
+  let ft=m.ft;if(ty==='t'&&window.CFLINE&&s.pk!=null&&CFLINE.lev(s)===0)ft='blk';return{d,f:m.f,t:m.t,ft:wheels?ft.replace(/\.?\bw\d\b/,''):ft}};
 const genOf=(s,n)=>{const k=n+s.y;return T6[k]!==undefined?T6[k]:T6[k]=GN.find(r=>s.y>=r.y[0]&&s.y<=r.y[1]&&r.re.test(n))||null};
 /* which cab an older pickup has: '' short, x stretched, c with four doors. Back then most were short */
 const cabOf=(s,kind,g)=>{if(!g||!window.CFGENS.TRUCK.test(g.d)||kind!=='pickup'&&kind!=='truck')return null;if(kind==='truck')return'';if(s.pk==null)return'c';const p=s.pk%20,big=g.s[0]>500,a=s.y<1990?15:s.y<1998?10:5,b=big?s.y<1998?18:12:s.y<2000?20:13;return p<a?'':p<b?'x':'c'};

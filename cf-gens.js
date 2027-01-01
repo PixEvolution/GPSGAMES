@@ -22,17 +22,27 @@ const D={
  /* the body styles of the years since about 2011. One outline for every sedan made them all look like one car.
     rws: rear drive, a long hood, the front wheels far forward, an upright nose. fws: a family sedan with the cabin far forward and a real trunk lid.
     cvf: the roof runs down to a short high tail. chg: high shoulders, small windows, square corners. bxs: an upright crossover with a flat hood */
- rws:{as:'sedan',l:[20.4,5.2,7],a:[null,null,{x:[26.5,96.2],r:8.6,b:'5.2,38.5,2/3.2,33,1.8/3.4,26,1.4/4.8,18.2,1.2,.2/19.5,17.3,2.6,.3/38.5,9.4,8,.9/60.5,9,7,.4/80,19.4,3,.3/109,22.4,3.4,.4/115.6,25,1.8/117,30,1.4/116.8,34,1.6/115,38.5,1.6',w:'25.4,18.2,1.2/40,11.2,5,.4/59,11,4,.3/76.4,20.3,1',p:[52.4,33],k:[19.5,38.5,60.5,80]}]},
- rwsc:{as:'coupe',n:2,l:[20.6,5,7],a:[null,null,{x:[26.5,96.2],r:8.8,b:'5.2,38.5,2/3.2,33,1.8/3.4,26,1.4/5,18.6,1.2,.2/17,17.6,3,.3/39.5,9.9,9,.9/57,9.5,7,.4/79,19.6,3,.3/109,22.6,3.4,.4/115.6,25.2,1.8/117,30,1.4/116.8,34,1.6/115,38.5,1.6',w:'29,18.6,1.2/42,11.7,5,.4/55,11.4,4,.3/75.4,20.5,1',p:[46],k:[17,39.5,57,79]}]},
- fws:{as:'sedan',l:[21.4,5.2,6.6],a:[null,null,{x:[25.6,94],r:8.2,b:'5,38.4,1.8/3.2,33,1.8/3.4,26,1.6/5,19,1.4,.2/20.5,18,2.8,.3/37,9,8,.8/64,8.6,8,.4/87.5,19.8,4,.5/108.4,24.6,5.5,.7/115.4,28.4,2.6/117,33.4,1.8/115,38.4,1.6',w:'26,18.6,1.2/39,10.8,5,.4/62,10.6,4,.3/83,20.4,1.2',p:[53.6,34.4],k:[20.5,37,64,87.5]}]},
- cvf:{as:'sedan',l:[20.4,5.6,7],a:[null,null,{x:[26,95],r:8.5,b:'5.4,38.5,1.8/3.2,32.6,1.6/3.6,25.6,1.4/6.2,18,1,.1/12.5,17.4,3,.3/41,9.3,13,1.2/64,9,9,.5/86,20,4,.5/108,24.2,5,.6/115.6,27.6,2/117,32.8,1.6/115,38.5,1.6',w:'22,18.2,1.3/42.5,11.2,7,.5/62,11,5,.4/82,20.6,1.2',p:[53.6,32.4],k:[12.5,41,64,86]}]},
- chg:{as:'large',l:[19.6,4.8,5],a:[null,null,{x:[26.6,95.4],r:8.8,b:'5,38.4,1.6/3,32.6,1.4/3,25.6,1.2/4.2,17.6,1.1,.1/17.6,16.8,2.4,.3/38,9.2,8,.9/62,8.7,7,.4/80.6,18.2,2.6,.3/110,20.4,2.6,.3/116,22.6,1.2/117.2,28,1/117.2,33.4,1.4/115.2,38.4,1.6',w:'25.6,17.4,1.1/40,11.3,5,.5/60.4,10.9,4,.3/76.6,18.8,1',p:[53,34],k:[17.6,38,62,80.6]}]},
+ /* the roof is what tells sedans apart from the side. rws: a flat roof, steep back glass, the window kinks up at the back. fws: an even arch in the middle.
+    cvf: the roof keeps falling to the tail, with a long pointed back window. chg: low flat roof with a wide post behind small windows. tre: a tall square cabin like a 300 */
+ rws:{as:'sedan',l:[20.4,5.2,7],a:[null,null,{x:[26.5,96.2],r:8.6,b:'5.2,38.5,2/3.2,33,1.8/3.4,26,1.4/4.8,18.2,1.2,.2/19.5,17.2,1.8,.2/35,10.3,4.4,.2/49,8.9,5,.1/62,9.6,4,.2/80,19.4,2.6,.2/109,22.4,3.4,.4/115.6,25,1.8/117,30,1.4/116.8,34,1.6/115,38.5,1.6',w:'29.4,18.2,.8/28.2,15.6,1/36.6,11.9,2.4,.1/49,10.8,4/60.6,11.4,2.6,.2/76.6,20.3,1',p:[52.4,33.6],k:[19.5,35,62,80]}]},
+ rwsc:{as:'coupe',n:2,l:[20.6,5,7],a:[null,null,{x:[26.5,96.2],r:8.8,b:'5.2,38.5,2/3.2,33,1.8/3.4,26,1.4/5,18.6,1.2,.2/17,17.5,2,.2/37,10.9,6,.4/48,9.4,5,.1/58.5,10,4,.2/79,19.6,2.6,.2/109,22.6,3.4,.4/115.6,25.2,1.8/117,30,1.4/116.8,34,1.6/115,38.5,1.6',w:'32,18.6,.8/30.6,16.2,1/39.6,12.5,3,.2/48,11.3,4/57,11.9,2.6,.2/75.4,20.5,1',p:[46],k:[17,37,58.5,79]}]},
+ fws:{as:'sedan',l:[21.4,5.2,6.6],a:[null,null,{x:[25.6,94],r:8.2,b:'5,38.4,1.8/3.2,33,1.8/3.4,26,1.6/5,19,1.4,.2/20.5,18,2,.2/36,9.9,6,.5/50,8.6,6,.2/66,9.6,6,.4/87.5,19.8,4,.5/108.4,24.6,5.5,.7/115.4,28.4,2.6/117,33.4,1.8/115,38.4,1.6',w:'25.4,18.5,1.1/37.6,11.6,4,.4/50,10.5,5,.1/64,11.3,4,.3/83,20.4,1.2',p:[54.4,35.4],k:[20.5,36,66,87.5]}]},
+ cvf:{as:'sedan',l:[20.4,5.6,7],a:[null,null,{x:[26,95],r:8.5,b:'5.4,38.5,1.8/3.2,32.6,1.6/3.6,25.6,1.4/6.2,18,1,.1/12.5,17,1.4,.1/33,11.8,12,.3/50,9,7,.2/64,9.5,6,.4/86,20,4,.5/108,24.2,5,.6/115.6,27.6,2/117,32.8,1.6/115,38.5,1.6',w:'18.4,17.6,.8/34,13.4,8,.2/50,10.9,6,.2/62,11.3,4,.3/82,20.6,1.2',p:[54.6,34.6],k:[12.5,42,64,86]}]},
+ chg:{as:'large',l:[19.6,4.8,5],a:[null,null,{x:[26.6,95.4],r:8.8,b:'5,38.4,1.6/3,32.6,1.4/3,25.6,1.2/4.2,17.6,1.1,.1/17.6,16.8,1.8,.2/36,9.8,4,.2/50,8.9,4/61,9.3,4,.2/80.6,18.2,2.2,.2/110,20.4,2.6,.3/116,22.6,1.2/117.2,28,1/117.2,33.4,1.4/115.2,38.4,1.6',w:'32.4,17.2,1/40,11.9,2.6,.1/50,11.3,3/59.6,11.6,2.4,.2/76.6,18.8,1',p:[53.6],k:[17.6,36,61,80.6]}]},
+ tre:{as:'large',l:[19.6,5.4,5],a:[null,null,{x:[26.6,95.6],r:9,b:'5,38.4,1.6/3,32.6,1.4/3,25.6,1.2/4,17.4,1,.1/18.6,16.8,1.4,.1/29.6,9.4,3,.1/48,8.6,3/63,8.9,3.4,.1/79.6,17.6,1.8,.1/111,19,2,.2/116.6,20.8,1/117.4,27,.8/117.4,33.4,1.3/115.4,38.4,1.6',w:'27.4,17,.8/32.6,11.8,1.8/48,11.2,3/61.6,11.4,2.4,.1/75.6,18,.9',p:[53.4,35],k:[18.6,29.6,63,79.6]}]},
+ /* hatchbacks. hgf: upright with a thick post, like a Golf. hsp: the back window lies almost flat */
+ hgf:{as:'hatch',l:[17.6,6.2,5.4],a:[null,null,{x:[26.4,95.8],r:8.5,b:'6.4,38.4,1.8/4.2,32,1.6/4.2,24.6,1.6/5.4,16.8,1.4,.1/12,6.4,2,.2/17,4.8,1.4/61,4.7,5,.3/84,17.2,2.4,.2/108.6,21.6,3.6,.5/115.2,25.6,2.2/116.8,32,1.6/114.6,38.4,1.6',w:'25,16,1/28.6,7.5,1.6/59.6,7.3,3,.2/79,18,1',p:[52.4,33.6],k:[5.6,12,61,84]}]},
+ hsp:{as:'hatch',l:[18.2,5.6,7],a:[null,null,{x:[26.4,95.4],r:8.6,b:'6,38.4,1.8/3.8,32.4,1.8/4,25.6,1.4/5.6,17.6,1.1,.1/9.6,14.6,1.4,.1/26,6.8,4,.2/46,4.9,6,.2/62,5.6,6,.4/86,18,3,.3/108.4,23.6,5,.6/115,27.6,2.4/117,33,1.6/114.6,38.4,1.6',w:'21,16,1/31,9.3,3,.2/47,7.5,6,.1/60.5,7.9,4,.3/80.6,18.8,1',p:[53,34],k:[9.6,26,62,86]}]},
  bxs:{as:'cross',l:[15.6,7,5],a:[null,null,{x:[25,94.4],r:9.5,b:'5.6,37.4,1.6/3.6,31.6,1.4/3.6,24,1.4/4.6,14.4,1.4,.1/8.4,4.4,2.4,.2/12.6,3,1.6/62,2.6,5,.3/79,15.6,2.2,.2/110,17,2.6,.3/115.8,19.4,1.6/117,26,1.4/117,32,1.5/115,37.4,1.5',w:'8.8,14,1.1/13.4,5.4,2,.2/60,5.2,3,.3/74.6,16,1',p:[53.4,31],k:[4.8,9,62,79]}]},
  fbod:{as:'sports',n:2,l:[21.6,4,6],a:[{x:[27,94],r:8.3,b:'5.6,37.8,2/3.6,32,2/4.2,25.4,2/7,20,2,.3/19,18.6,5,.7/42,10.8,9,.8/56.4,10.6,5,.3/81,22.2,3,.4/106,26.6,7,1/114.8,31,2.6/116.6,34.6,1.6/114.2,37.8,1.8',w:'32,19.4,1.3/44.4,12.6,4,.3/55,12.5,3,.2/75.4,22.6,.9',p:[45],k:[19,42,56.4,81]},null,null]},
  sq:{as:'truck',bed:1,n:2,l:[20,6.4,2],a:[T0('3.6,35.6,.9/2.6,31,.7/2.6,28.4,.5/3,18.6,.6/52,18.4,.4/52.6,8.4,1.6/54.6,6.6,1.4/69,6.4,2,.1/77.4,17.8,1,.1/111.8,19,1.2,.1/115.6,20.2,.8/116.8,24,.6/117,33,.8/115,35.6,.9','55,17.2,.6/55.4,8.6,1/67.4,8.4,1.2/73.4,18,.6',[52,53,69,77.4]),null,null]},
  obs:{as:'truck',bed:1,n:2,l:[19.6,6.8,2.6],a:[T0('3.8,35.7,1/2.6,31,.8/2.6,28.4,.5/3,18.4,.7/51.6,18.2,.4/52.2,8.2,2/54.6,6.2,1.6/68.8,6,2.6,.2/79.6,17.9,1.4,.1/111.4,19.8,1.8,.2/115.6,21.4,1/116.8,25.4,.8/117,33.4,1/115,35.7,1','54.8,17.2,.7/55.2,8.4,1.2/67,8.2,1.6/75.4,18.2,.7',[51.6,52.8,68.8,79.6]),null,null]},
  rig:{as:'truck',bed:1,n:2,l:[19,7,2.8],a:[T0('4,36.2,1/2.6,31.4,.8/2.6,28.6,.5/3,17.4,.8/50,17.4,.4/50.6,7.8,2.6/53,5.6,2/67.6,5.4,4,.2/80.6,16,1.6,.1/104,16.2,2.6,.2/112.6,17.2,2,.1/116,19.4,1.4,.1/117,25,1.2/117.2,32.6,1.2/115.2,36.2,1.1','53,16.6,.8/53.6,7.8,1.4/65.8,7.6,2,.1/76.4,16.8,.8',[50,51.2,67.6,80.6],[25,95.4],8.2),null,null]},
  mod:{as:'truck',bed:1,n:2,l:[17.4,7.6,3],a:[null,null,T0('4,36.4,1/2.6,31.4,.8/2.6,28.6,.5/3,16.4,.9/48.4,16.4,.4/49,7.6,2.4/51.6,5.2,2.2/66.8,5,5,.3/81.6,16.2,2,.2/109.8,17.2,2,.2/115.4,18.4,1.6/117,22.6,1.2/117.2,31.6,1.2/115.4,36.4,1.2','51.6,15.8,.9/52.2,7.2,1.4/65.2,6.9,2.4,.2/77.4,16.6,.8',[48.4,49.6,66.8,81.6],[25,95.6],8.5)]},
+ /* mof: the front window dips down ahead of the mirror. mor: softer, the hood falls toward the nose. mot: a smaller truck with a raked cab and a window line that climbs */
+ mof:{as:'truck',bed:1,n:2,l:[17,7.8,3],a:[null,null,T0('4,36.4,1/2.6,31.4,.8/2.6,28.6,.5/3,16,.8/48.4,16,.4/49,7.4,2/51.2,5.1,1.8/67,5,4,.2/81.6,15.8,1.6,.1/111,16.4,1.4,.1/116,17.4,1.1/117.2,21.6,1/117.3,31.6,1.2/115.6,36.4,1.2','51.6,15.2,.8/52.2,7.2,1.3/65.4,6.9,2,.2/77.8,17.3,.7/70.8,17.3,1.6/67.6,15.2,1.6',[48.4,49.6,67,81.6],[25,95.6],8.6)]},
+ mor:{as:'truck',bed:1,n:2,l:[17.6,7.6,3],a:[null,null,T0('4,36.4,1/2.6,31.4,.8/2.6,28.6,.5/3.2,16.8,1.2/48.4,16.8,.5/49.4,7.8,3/52.6,5.2,3/66,5,6,.4/82.4,16.6,2.6,.3/104,17.6,6,.5/114,20.4,3,.3/116.8,25,1.6/117.2,31.6,1.3/115.2,36.4,1.3','51.8,16.1,1/53,7.4,2/64.4,7,3.2,.3/78,17,.9',[48.4,50,66,82.4],[25,95.4],8.7)]},
+ mot:{as:'truck',bed:1,n:2,l:[17,7.4,3],a:[null,null,T0('4.2,36.2,1/2.8,31.4,.8/2.8,28.4,.5/3.2,15.8,1/48.4,15.8,.4/49.2,7.8,2.4/52,5.2,2.2/64.8,5,4.6,.3/82.6,15.8,2.2,.2/107,17.6,4.4,.5/114.6,20.2,2.2/117,26,1.4/117,31.4,1.3/115,36.2,1.2','51.6,14.9,.9/52.4,7.3,1.4/63.4,6.9,2.6,.2/78.2,16.5,.8',[48.4,49.8,64.8,82.6],[25,95],9)]},
  rnd:{as:'truck',bed:1,n:2,l:[18.8,6.8,2.8],a:[null,T0('4.4,36.4,1/2.6,31.6,.8/2.6,28.8,.5/3.2,17.4,1/48.4,17.4,.5/49.2,8,3/52,5.8,3/66.4,5.6,6,.3/82,17.6,2.5,.3/109.6,20.4,3,.4/115,23.4,1.8/116.4,31,1.2/114.8,36.4,1.4','51.8,16.8,1/52.6,8.4,1.6/64.6,8,3,.2/77.6,18,1',[48.4,50,66.4,82],[25,95],8.2),null]},
  sqs:{as:'suv',l:[17,7.4,2],a:[{x:[25.6,95],r:8.7,b:'4.6,36.6,1/3.2,30.6,.8/3.2,25.6,.8/3.6,16.6,.6/4.4,4.4,1.6/7,3,1.2/63,2.8,2,.1/72.6,15.6,1,.1/110.6,17.2,1.2,.1/115.2,18.6,.8/116.6,23,.7/116.8,33,.9/114.8,36.6,1',w:'7,15.4,.7/7.8,5.4,1/61.2,5.2,1.2/68.4,15.8,.6',p:[50,29],k:[3.8,4.8,63,72.6]},null,null]},
  xj:{as:'suv',l:[17.4,6.6,2.6],a:[{x:[25.4,93],r:8.9,b:'5,36.4,1/3.6,30.6,.8/3.6,26,.7/4,17,.7/7.4,4.8,1.6,.1/10,3.4,1.4/61.6,3.2,2,.1/74,16.6,1,.1/111,18.4,1.2,.1/115.4,19.8,.8/116.4,24,.7/116.4,33,.9/114.6,36.4,1',w:'8,15.8,.7/10.8,5.8,1.2/60,5.6,1.4/69.6,16.8,.6',p:[52,31],k:[4.4,8,61.6,74]},null,null]},
@@ -42,9 +52,9 @@ const D={
  cross2:{as:'cross',l:[16.4,6.4,6],a:[null,null,{x:[25,94],r:9.3,b:'6,37.4,1.8/4,31.6,1.6/4,24,1.6/5.6,14.6,1.6,.2/11,4.2,2.6,.2/15.6,2.8,1.8/60,2.4,8,.5/80,15.4,2.6,.3/108.6,17.4,3.4,.4/115,20.4,2.2/116.8,27,1.6/116.8,32,1.6/115,37.2,1.6',w:'11.4,14,1.3/16.6,5.6,2.2,.2/57.8,5.2,4,.3/75.4,16,1',p:[52.4,31.4],k:[5.8,11.6,60,80]}]}};
 D.econw=Object.assign({},D.econ,{as:'pvan',a:D.econ.a.map(q=>q&&Object.assign({},q,{w:'7,14.8,.9/7.4,5.4,1.3/77.4,5.4,2/87.4,15.6,.7',p:[67.6,47,27]}))});
 /* the longer cabs */
-for(const n of['sq','obs','rig','mod','rnd']){const S=D[n],mv=(s,k0,d)=>s.split('/').map(c=>{const v=c.split(',');if(+v[0]>=k0-.1&&+v[0]<k0+5)v[0]=(+v[0]-d).toFixed(1);return v.join(',')}).join('/');for(const[t,d,p,nn]of[['x',7,1,2],['c',13,0,4]])D[n+t]=Object.assign({},S,{as:'pickup',n:nn,a:S.a.map(q=>q&&Object.assign({},q,{b:mv(q.b,q.k[0],d),w:mv(q.w,q.k[0],d),p:[p?54.6:56],k:[q.k[0]-d,q.k[1]-d,q.k[2],q.k[3]]}))})}
+for(const n of['sq','obs','rig','mod','mof','mor','mot','rnd']){const S=D[n],mv=(s,k0,d)=>s.split('/').map(c=>{const v=c.split(',');if(+v[0]>=k0-.1&&+v[0]<k0+5)v[0]=(+v[0]-d).toFixed(1);return v.join(',')}).join('/');for(const[t,d,p,nn]of[['x',7,1,2],['c',13,0,4]])D[n+t]=Object.assign({},S,{as:'pickup',n:nn,a:S.a.map(q=>q&&Object.assign({},q,{b:mv(q.b,q.k[0],d),w:mv(q.w,q.k[0],d),p:[p?54.6:56],k:[q.k[0]-d,q.k[1]-d,q.k[2],q.k[3]]}))})}
 /* a pickup name in the lines below may get x (extended cab) or c (crew cab) at the end */
-const TRUCK=/^(sq|obs|rig|mod|rnd)$/;
+const TRUCK=/^(sq|obs|rig|mod|mof|mor|mot|rnd)$/;
 /* name | years | outline | length, width, height, wheelbase in cm | face | tail lamps | what stands out.
    e0 e1 e2: looks like the years to 1996, to 2009, newer. sp1 sp2 wing: spoilers. sc: hood scoop. fl: flares. cl: cladding. tt: two colors. wd: wood sides. rk: roof rack. tire: spare on the back. w0..w6: wheels */
 const RAW=`acura integra.*|1986-1989|cpe90|435 171 135 245|pop|std|w1
@@ -889,9 +899,9 @@ honda insight.*|2019-2022|cvf|acc18|slim|
 honda (cr-v|crv).*|2012-2026|-|crv17|tall|w1
 toyota corolla.*|2014-2019|fws|toyn|slim|
 toyota corolla.*|2020-2026|fws|toyn|boom|w1
-toyota camry.*|2012-2017|fws|toyn|drop|
+toyota camry.*|2012-2017|rws|toyn|drop|
 toyota camry.*|2018-2026|cvf|toyn|hook|w1
-toyota avalon.*|2013-2022|cvf|toyn|sbar|
+toyota (avalon|crown).*|2013-2026|cvf|toyn|sbar|
 toyota rav4.*|2019-2026|bxs|rav19|slim|w1
 nissan (altima|sentra|maxima|versa).*|2013-2018|fws|nissan|boom|
 nissan (altima|sentra|maxima|versa).*|2019-2026|cvf|nisn|boom|w1
@@ -903,16 +913,16 @@ kia optima.*|2011-2020|-|kia|boom|
 kia (forte|rio).*|2011-2026|fws|kia|hook|
 kia telluride.*|2020-2026|bxs|tel20|tall|
 ford fusion.*|2013-2020|cvf|ford|slim|w1
-ford taurus.*|2010-2019|chg|ford|drop|
+ford taurus.*|2010-2019|tre|ford|drop|
 ford (focus|fiesta).*|2011-2019|fws|ford|drop|
 chevrolet malibu.*|2016-2026|cvf|chevy|hook|w1
 chevrolet malibu.*|2011-2015|fws|chevy|quad|
 chevrolet (cruze|sonic).*|2011-2019|fws|chevy|drop|
-chevrolet impala.*|2014-2020|chg|chevy|hook|
+chevrolet impala.*|2014-2020|tre|chevy|hook|
 dodge charger.*|2011-2014|chg|dodge|ring|w1
 dodge charger.*|2015-2026|chg|chg15|ring|w3
 dodge dart.*|2013-2016|fws|dodge|ring|w1
-chrysler 300.*|2011-2026|chg|chr300|vert|
+chrysler 300.*|2011-2026|tre|chr300|vert|
 bmw (2|3|4)\\d\\d.*|2012-2018|rws|bmw12|hook|w1
 bmw (5|6|7)\\d\\d.*|2011-2018|rws|bmw12|hook|
 bmw m2.*|2016-2026|rwsc|bmw19|hook|w3
@@ -922,18 +932,24 @@ mercedes-benz (amg )?cla.*|2014-2026|cvf|mb15|drop|w1
 mercedes-benz (amg )?(c|e|s)[ \\d].*|2012-2026|rws|mb15|drop|
 audi .*(a5|a7|s5|s7|rs5|rs7).*|2011-2026|cvf|audi|sbar|w1
 audi .*(a3|s3|a4|s4|a6|s6|a8|s8).*|2011-2026|fws|audi|hook|
-lexus (is|es|gs|ls|rc).*|2013-2026|rws|lexus|boom|
-cadillac (ats|cts|ct4|ct5|ct6).*|2013-2026|rws|cadi|vert|
+lexus (es|ls).*|2013-2018|tre|lexus|hook|
+lexus (es|ls).*|2019-2026|cvf|lexus|sbar|
+lexus (is|gs|rc).*|2013-2026|rws|lexus|boom|
+cadillac (ats|cts|ct4).*|2013-2026|rws|cadi|vert|
+cadillac (ct5).*|2020-2026|cvf|cadi|vert|
+cadillac (ct6|xts).*|2013-2026|tre|cadi|vert|
 genesis g.*|2017-2026|rws|aston|duo|
 infiniti (q50|q60|q70).*|2013-2026|rws|maser|boom|
 alfa romeo giulia.*|2017-2026|rws|alfa|slim|w1
 jaguar (xe|xf|xj).*|2012-2026|rws|jag|slim|
 tesla model (3|s).*|2012-2026|cvf|tes3|cee|
-volvo (s60|s90).*|2011-2026|rws|volvo|cee|
+volvo s90.*|2011-2026|tre|volvo|cee|
+volvo s60.*|2011-2026|fws|volvo|cee|
 volkswagen (jetta|passat|arteon).*|2011-2026|fws|vw|slim|
-mazda ?(mazda)?(3|6).*|2014-2026|rws|mazda|drop|
+mazda ?(mazda)?(3|6).*|2014-2026|cvf|mazda|drop|
 subaru (impreza|legacy|wrx).*|2012-2026|fws|subaru|cee|
-acura (tlx|ilx|rlx|tl|tsx).*|2011-2026|fws|acu|boom|
+acura (tlx|rlx).*|2011-2026|rws|acu|boom|
+acura (ilx|tl|tsx).*|2011-2026|fws|acu|boom|
 bmw (1|2)\\d\\d.*|2011-2026|rws|bmw12|hook|w1
 chrysler 200.*|2015-2017|cvf|chry|drop|w1
 buick (regal|lacrosse|verano).*|2011-2020|cvf|chevy|boom|
@@ -984,6 +1000,42 @@ volvo (xc40|xc60|xc90).*|2010-2026|-|volvo|tall|
 porsche (cayenne|macan).*|2014-2026|-|round|sbar|w1
 tesla model (x|y).*|2016-2026|-|tes3|cee|w1
 genesis gv.*|2020-2026|-|aston|duo|
-land rover (range|discovery).*|2013-2026|-|lr|hook|`;
+land rover (range|discovery).*|2013-2026|-|lr|hook|
+ford f-?150.*|2021-2026|mof|tkf21|tcee|w1
+ford f-?150.*|2015-2020|mof|fordt|tstk|
+ford f-?(2|3)50.*|2017-2026|mof|tkf21|tcee|
+ford ranger.*|2019-2026|mot|tkr20|tnot|pb
+ford maverick.*|2022-2026|mof|fordn|tnot|pb
+(chevrolet|chevy) (silverado|c1500|k1500|c15|k15).*|2019-2026|mod|tks19|tcee|
+(chevrolet|chevy) (silverado|c1500|k1500|c15|k15).*|2014-2018|mod|tks14|tnot|
+chevrolet colorado.*|2015-2026|mot|tkc15|tnot|pb
+gmc canyon.*|2015-2026|mot|tkg19|tcee|
+gmc sierra.*|2014-2026|mod|tkg19|tcee|w2
+(ram|dodge).*(1500|2500|3500).*|2019-2026|mor|tkr19|tnot|w1
+(ram|dodge).*(1500|2500|3500).*|2011-2018|mor|dodge|tstk|
+toyota tacoma.*|2016-2026|mot|tkt16|vert|pb.w3
+toyota tundra.*|2014-2021|mor|tku14|vert|w1
+toyota tundra.*|2022-2026|mor|tku22|tcee|pb
+nissan titan.*|2016-2026|mod|tkn16|tnot|
+nissan frontier.*|2022-2026|mot|tkn16|tstk|pb
+honda ridgeline.*|2017-2026|mot|tkh17|tcee|pb.w1
+volkswagen .*golf r.*|2012-2026|hgf|vw|hook|w1
+volkswagen.*(golf|gti).*|2010-2026|hgf|vw|hook|
+ford focus.*|2011-2018|hsp|ford|boom|w1
+ford fiesta.*|2011-2019|hsp|ford|tall|
+honda civic.*|2017-2021|hsp|civ16|cee|w1
+honda civic.*|2022-2026|hsp|civ22|hook|w1
+honda fit.*|2015-2020|hgf|civ16|tall|
+toyota (corolla|im|c-hr).*|2016-2026|hsp|toyn|boom|w1
+mazda ?(mazda)?(3|2|speed).*|2011-2026|hsp|mazda|drop|w1
+hyundai (elantra gt|veloster|accent).*|2012-2022|hsp|hyundai|hook|w1
+kia (forte|rio).*|2012-2026|hgf|kia|hook|
+subaru (impreza|crosstrek).*|2012-2026|hgf|subaru|cee|
+chevrolet (cruze|sonic|spark|bolt).*|2011-2023|hgf|chevy|drop|
+nissan (leaf|versa).*|2011-2026|hgf|nissan|tall|
+audi a3.*|2011-2026|hgf|audi|hook|
+mercedes-benz (amg )?a.*|2012-2026|hgf|mb15|drop|
+bmw (1|i3|2).*|2011-2026|hgf|bmw12|hook|
+lexus ct.*|2011-2017|hsp|lexus|boom|`;
 window.CFGENS={D,TRUCK,RAW,MODERN};
 })();
