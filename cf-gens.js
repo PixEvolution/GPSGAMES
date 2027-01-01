@@ -967,7 +967,7 @@ ford explorer.*|2011-2019|bxs|fordn|cee|
 ford explorer.*|2020-2026|bxs|fordn|hook|w1
 ford edge.*|2015-2024|-|fordn|sbar|w1
 ford escape.*|2013-2026|-|ford|drop|
-ford flex.*|2009-2019|bxs|bar3|sbar|
+ford flex.*|2011-2019|bxs|bar3|sbar|
 chevrolet equinox.*|2018-2024|-|chevn|duo|w1
 chevrolet traverse.*|2018-2026|bxs|chevn|duo|w1
 chevrolet blazer.*|2019-2026|-|civ16|duo|w3
@@ -1037,5 +1037,111 @@ audi a3.*|2011-2026|hgf|audi|hook|
 mercedes-benz (amg )?a.*|2012-2026|hgf|mb15|drop|
 bmw (1|i3|2).*|2011-2026|hgf|bmw12|hook|
 lexus ct.*|2011-2017|hsp|lexus|boom|`;
-window.CFGENS={D,TRUCK,RAW,MODERN};
+/* the years between, about 1997 to 2010. Seen from the side one soft sedan stood for 600 of them.
+   rwb: rear drive, long hood, the wheel far forward. fmb: a family sedan with three clear boxes. fmt: the taller one after 2002, short high tail.
+   arcs: the roof is one arch from hood to trunk. shl: strong shoulders, the glass pulled in toward the back. pn05 and chl: the two that came back from 1970.
+   bof: a big SUV on a truck frame, square at the back. mds: the middle size, more slant. cxs: small, upright, spare wheel on the door. xtr: a step in the roof. wge: a long roof with a slanted tail gate */
+Object.assign(D,{
+ rwb:{as:'sedan',l:[20.8,5,6.6],a:[null,{x:[26,95.8],r:7.9,b:'5.2,38,1.9/3.4,32.2,1.7/3.6,26,1.6/5.2,19.4,1.5,.2/20.5,18.4,2.2,.2/36.6,10.4,5,.4/50,9.1,5,.1/61.6,9.8,4.4,.3/78.4,19.6,2.6,.3/108.5,23,4,.5/115.4,26.2,2.2/116.9,31,1.7/114.8,38,1.8',w:'29.6,19,.9/28.8,16.6,1/38,12,2.8,.1/50,10.9,4/60.2,11.5,2.8,.2/75,20.3,1',p:[52,34],k:[20.5,36.6,61.6,78.4]},null]},
+ rwbc:{as:'coupe',n:2,l:[21,4.8,6.6],a:[null,{x:[26,95.8],r:8,b:'5.2,38,1.9/3.4,32.2,1.7/3.6,26,1.6/5.4,19.8,1.5,.2/18,18.6,2.4,.2/39,11,7,.6/49,9.8,5,.1/58.4,10.4,4.4,.3/77.6,19.9,2.8,.3/108.5,23.2,4,.5/115.4,26.4,2.2/116.9,31,1.7/114.8,38,1.8',w:'31,19.3,.9/41,12.8,3.2,.2/49,11.7,4/57,12.1,2.8,.2/74,20.6,1',p:[46],k:[18,39,58.4,77.6]},null]},
+ fmb:{as:'sedan',l:[21,4.8,6],a:[null,{x:[25.8,93.6],r:7.7,b:'5,38,1.7/3.3,31.8,1.5/3.4,25.8,1.4/4.8,19.6,1.5,.2/21.4,18.7,2,.2/33.8,9.8,4,.3/50,8.8,5,.1/62.6,9.4,4.4,.3/83,19.7,2.8,.3/108.6,23.8,4.4,.6/115.4,27,2.2/116.9,31.8,1.7/114.8,38,1.8',w:'25,19,.9/35.4,11.4,2.8,.1/50,10.5,4/61.2,11,2.8,.2/78.6,20.1,1',p:[53,34.6],k:[21.4,33.8,62.6,83]},null]},
+ fmt:{as:'sedan',l:[20.2,5.6,6.4],a:[null,{x:[25.4,94],r:8,b:'5.2,38.2,1.8/3.2,32.4,1.6/3.4,25.6,1.4/4.8,18.6,1.4,.2/17,17.6,1.8,.2/31.8,8.9,4.6,.4/49,7.5,6,.2/64.6,8.5,5.4,.4/86.4,19.1,3.4,.4/108.6,24,5,.6/115.4,27.8,2.4/117,32.6,1.8/115,38.2,1.7',w:'21.8,17.9,1/33.8,10.5,3,.2/49,9.3,5,.1/62.8,10.2,3.4,.3/82,19.7,1.1',p:[53.6,34],k:[17,31.8,64.6,86.4]},null]},
+ fmtc:{as:'coupe',n:2,l:[20.8,5.2,6.6],a:[null,{x:[25.4,94],r:8,b:'5.4,38.2,1.8/3.2,32.4,1.7/3.5,25.6,1.6/5.4,19.2,1.5,.2/15.6,17.9,2.2,.2/37.6,9.6,7,.7/50,8.5,5,.1/60,9.3,5,.4/83.6,19.7,3.4,.4/108.4,24.2,5,.6/115.2,28,2.5/116.9,32.6,1.8/114.8,38.2,1.7',w:'27.6,18.7,1/40,11.7,4,.3/50,10.4,4,.1/58.6,11,3.2,.3/79.4,20.3,1.1',p:[46.4],k:[15.6,37.6,60,83.6]},null]},
+ arcs:{as:'sedan',l:[21,5,6.6],a:[null,{x:[26.4,94.4],r:8,b:'5.2,38.2,1.9/3.4,32.2,1.8/3.6,25.8,1.8/5.6,19.3,2,.3/18.4,18.1,2.6,.3/35.6,9.9,9,.8/50,8.1,8,.2/63,9.4,8,.6/83.4,19.5,3.4,.4/108.8,23.9,5,.7/115.5,27.6,2.7/116.9,32.2,1.9/114.8,38.2,1.9',w:'22.8,18.6,1.3/37,11.9,5,.5/50,9.9,6,.1/61.4,11,4.8,.4/79.2,20,1.1',p:[52.8,33.8],k:[18.4,35.6,63,83.4]},null]},
+ shl:{as:'sedan',l:[19.6,6.6,5],a:[null,{x:[26.4,95],r:8.1,b:'5.2,38.2,1.8/3.3,32.4,1.6/3.4,25.4,1.5/4.6,17.9,1.3,.1/14.4,17,2,.2/34.6,10.1,7.6,.5/50,8.8,6,.2/62.4,9.6,5.2,.4/82,19.5,2.8,.3/109,22.9,3.6,.4/115.6,26.2,2/117,31.6,1.7/115,38.2,1.8',w:'21.6,17.6,.9/36.4,11.9,4.6,.3/50,10.6,5,.1/60.8,11.2,3.2,.3/78,20.1,1.1',p:[52.8,34],k:[14.4,34.6,62.4,82]},null]},
+ pn05:{as:'muscle',n:2,l:[20.4,5,3],a:[null,{x:[26.6,95],r:8.6,b:'4.8,38,1.5/3,32,1.3/3,25.6,1/4.2,18.7,1,.1/16.4,18.1,1.8,.2/39,10.6,6,.5/56.4,9.9,4.4,.3/72.4,19.4,1.8,.2/110.6,20.9,1.6,.2/116.6,21.9,.7/117.2,26,.7/116.5,33,1.3/114.8,38,1.5',w:'32.6,18.9,1.1/42.4,12.4,3,.2/54.8,11.9,2.6,.2/68.4,20.1,.9',p:[45.8],k:[16.4,39,56.4,72.4]},null]},
+ chl:{as:'muscle',n:2,l:[19.2,4.4,4],a:[null,{x:[27,94.6],r:8.7,b:'4.6,38.2,1.5/2.8,32.4,1.2/2.6,25.4,1/3.6,17.8,1,.1/23,16.9,2,.2/40.6,10.3,4.6,.4/57.4,9.8,4,.3/73,18.8,1.6,.2/112,20.3,1.6,.2/117,21.5,.9/117.4,27,.8/117,33,1.3/115,38.2,1.5',w:'35.4,17.6,1.1/43.4,12.2,2.8,.2/55.8,11.8,2.6,.2/69,19.4,.9',p:[46.8],k:[23,40.6,57.4,73]},null]},
+ bof:{as:'suv',l:[15,8.4,3],a:[null,{x:[26,94.6],r:9,b:'5.2,36.6,1.4/3.6,30.8,1.1/3.6,25,1/4,15.6,1.1,.1/6.8,4.4,1.8,.1/10,2.9,1.5/62.4,2.6,2.8,.2/76,15.6,1.4,.1/110.8,17,1.8,.2/116,18.8,1.1/117,24.6,.9/117,32.6,1.2/115,36.6,1.4',w:'7.4,14.5,.9/10,5.4,1.4/61,5.2,1.8/71.8,15.7,.8',p:[52.6,32],k:[4.6,7.4,62.4,76]},null]},
+ mds:{as:'suv',l:[15.4,7.4,4],a:[null,{x:[25.6,94.6],r:9,b:'5.6,36.8,1.6/3.8,31,1.4/3.8,24.6,1.4/4.8,15.8,1.5,.2/10.4,5,2.4,.2/14,3.5,1.9/60.6,3,3.6,.3/77.6,15.7,1.9,.2/110,17.9,2.6,.3/115.6,20.6,1.6/116.9,26.6,1.3/116.9,32.6,1.5/114.9,36.8,1.6',w:'9,14.8,1/13.8,6,1.7,.1/59.2,5.6,2.2,.1/73.2,16,1',p:[52.8,31.6],k:[4.9,10.4,60.6,77.6]},null]},
+ xtr:{as:'suv',l:[16.4,7.4,3],a:[null,{x:[25.8,94.6],r:9.4,b:'5,36.4,1.3/3.6,30.6,1/3.6,25,.9/4,16.6,1,.1/6,5.2,1.5,.1/8.4,3.4,1.1/36,3.2,1/39,5.2,1/61.6,5.4,2.4,.2/75.6,16.7,1.4,.1/110.6,18.4,1.6,.2/115.8,20.2,1/116.8,26,.9/116.8,32.6,1.2/114.8,36.4,1.3',w:'7.2,15.6,.8/9.2,6.6,1.2/35,6.4,1/38,7.8,1/60.2,7.8,1.6/71.4,16.9,.8',p:[52.6,32],k:[4.6,6.6,61.6,75.6]},null]},
+ cxs:{as:'cross',l:[16,8,3.6],a:[null,{x:[24.6,94],r:9.1,b:'6,37,1.6/4.2,31.4,1.3/4.2,24.6,1.3/5,15.4,1.5,.1/9.4,4.4,2.2,.2/13,3,1.7/59,2.5,5,.4/78,16,2.2,.2/108.4,19.4,3.2,.4/114.8,22.6,1.8/116.4,28,1.4/116.4,32.8,1.5/114.4,37,1.6',w:'9.6,14.4,1/13.2,5.5,1.7/57.4,5.1,3,.3/73.4,16.5,1',p:[51.4,30.6],k:[5.2,9.6,59,78]},null]},
+ wge:{as:'wagon',l:[18.6,7,4],a:[null,{x:[26,95],r:7.9,b:'5.4,38.2,1.9/3.4,32.4,1.7/3.6,25.4,1.5/5,17.4,1.5,.2/15,9.6,3,.3/34,8.6,5,.1/50,8.3,5/62.4,9.3,4.6,.3/80.4,19.5,2.8,.3/108.6,23.2,4,.5/115.4,26.6,2.2/116.9,31.6,1.7/114.9,38.2,1.8',w:'11.6,17.6,1/18.4,11,2,.2/50,10.2,6/60.8,11,3,.2/76.6,20.1,1',p:[52.4,32.6],k:[5.4,15.4,62.4,80.4]},null]}});
+/* name | years | outline | face | tail lamps | what stands out. A minus keeps what the car has without this line */
+const OLDER=`chrysler 300.*|2005-2010|tre|chr300|vert|
+dodge charger.*|2006-2010|chg|dodge|bar|w1
+dodge challenger.*|2008-2010|chl|chal|bar|w3
+ford (shelby )?(gt500|mustang).*|2005-2010|pn05|ponyr|tri|
+(roush|shelby|saleen).*mustang.*|2005-2010|pn05|ponyr|tri|
+dodge magnum.*|2005-2008|wge|dodge|vert|
+honda accord.*|1998-2002|fmb|-|-|
+honda accord.*|2003-2010|fmt|-|-|
+honda civic.*|2001-2005|fmb|-|-|
+honda civic.*|2006-2010|fmt|-|-|
+toyota camry.*|1997-2001|fmb|-|-|
+toyota (camry|corolla|avalon|matrix|yaris).*|2002-2010|fmt|-|-|
+toyota (corolla|avalon|echo).*|1997-2002|fmb|-|-|
+toyota prius.*|2001-2003|fmt|-|-|
+nissan (altima|maxima|sentra).*|1997-2001|fmb|-|-|
+nissan (altima|maxima|sentra|versa).*|2002-2010|shl|-|-|
+mazda .*(626|protege|millenia).*|1997-2002|fmb|-|-|
+mazda .*(3|6).*|2003-2010|shl|-|-|
+mitsubishi (galant|lancer|mirage|diamante).*|1997-2003|fmb|-|-|
+mitsubishi (galant|lancer).*|2004-2010|shl|-|-|
+subaru (legacy|impreza|b9).*|1997-2004|fmb|-|-|
+subaru (legacy|impreza).*|2005-2010|fmt|-|-|
+hyundai (sonata|elantra|accent|xg).*|1997-2005|fmb|-|-|
+hyundai (sonata|elantra|accent|azera).*|2006-2010|fmt|-|-|
+kia .*|1997-2005|fmb|-|-|
+kia (optima|rio|spectra|amanti|forte|magentis).*|2006-2010|fmt|-|-|
+ford (focus|fusion|five hundred|taurus).*|2000-2004|fmt|-|-|
+ford (focus|fusion|five hundred|taurus).*|2005-2010|fmt|-|-|
+mercury (milan|montego|sable).*|2005-2010|fmt|-|-|
+lincoln (ls|zephyr|mkz).*|2000-2010|rwb|-|-|
+chevrolet (malibu|impala|cobalt|aveo).*|1997-2003|fmb|-|-|
+chevrolet (malibu|impala|cobalt|aveo).*|2004-2010|fmt|-|-|
+pontiac (g6|g5).*|2005-2010|shl|-|-|
+pontiac g8.*|2008-2009|rwb|-|-|
+saturn (l|ls|lw|ion|aura).*|2000-2010|fmt|-|-|
+buick (lacrosse|allure|lucerne|century|regal).*|1997-2010|fmb|-|-|
+cadillac (cts|sts).*|2003-2010|chg|cadi|vert|
+cadillac (deville|dts).*|2000-2010|lbox|cadi|vert|e1
+chrysler (sebring|200).*|2007-2010|fmt|-|-|
+dodge (avenger|neon|caliber).*|2000-2010|fmt|-|-|
+volkswagen (passat|jetta).*|1998-2004|arcs|-|-|
+volkswagen (passat|jetta|gli).*|2005-2010|fmt|-|-|
+volkswagen phaeton.*|2004-2006|arcs|-|-|
+audi .*(a4|s4|rs4|a6|s6|rs6|a8|s8).*|1997-2010|arcs|-|-|
+bmw .*|1997-2010|rwb|-|-|
+mercedes-benz (s|cl)\\d\\d\\d.*|2000-2010|arcs|-|-|
+mercedes-benz .*|1997-2010|rwb|-|-|
+maybach .*|2003-2012|rwb|-|-|
+lexus (is|gs).*|1998-2010|rwb|-|-|
+lexus (es|ls).*|1997-2010|fmb|-|-|
+infiniti (g|m|q)\\d\\d.*|1997-2010|rwb|-|-|
+infiniti i\\d\\d.*|1997-2004|fmb|-|-|
+acura (tl|tsx|rl|csx|3\\.\\drl|3\\.\\dtl|2\\.\\dtl).*|1997-2003|fmb|-|-|
+acura (tl|tsx|rl|csx).*|2004-2010|shl|-|-|
+jaguar (s-type|x-type|xf).*|2000-2010|arcs|-|-|
+volvo (s40|s60|s80).*|1999-2010|shl|-|-|
+saab (9-3|9-5).*|1999-2010|shl|-|-|
+suzuki (verona|forenza|aerio|sx4|esteem|reno|kizashi).*|1997-2010|fmt|-|-|
+(daewoo|scion) .*|1997-2010|fmt|-|-|
+(volkswagen|volvo|audi|bmw|mercedes-benz|saab|ford|subaru|mazda|lexus|jaguar|mercury|toyota|saturn|cadillac|hyundai|suzuki|kia|daewoo|chrysler|dodge) .*|2000-2010|wge|-|-|
+ford flex.*|2009-2010|bof|bar3|sbar|
+chevrolet (tahoe|suburban|k1500|c1500|avalanche).*|1997-2010|bof|-|-|
+gmc (yukon|suburban|k1500|c1500).*|1997-2010|bof|-|-|
+(cadillac escalade|lincoln navigator|ford expedition|ford excursion|nissan armada|nissan pathfinder armada|infiniti qx56|toyota (land cruiser|sequoia)|lexus (lx|gx)).*|1997-2010|bof|-|-|
+land rover .*|1997-2010|bof|-|-|
+nissan xterra.*|2000-2010|xtr|-|-|
+(ford explorer|mercury mountaineer|lincoln aviator|chevrolet (trailblazer|blazer|equinox)|gmc (envoy|jimmy)|buick rainier|oldsmobile bravada|isuzu .*|saab 9-7x|toyota 4runner|nissan pathfinder|infiniti qx4|mitsubishi montero|dodge durango|chrysler aspen|honda (passport|pilot)|acura mdx|kia (sorento|borrego)|jeep grand cherokee|mercedes-benz (ml|gl).*).*|1997-2010|mds|-|-|
+(toyota rav4|honda (cr-v|element)|ford escape|mazda tribute|mercury mariner|saturn vue|suzuki .*|kia sportage|hyundai (tucson|santa fe)|mitsubishi (outlander|endeavor)|subaru forester|chevrolet tracker).*|1997-2010|cxs|-|-|`;
+/* open cars. rdl: a roadster, all hood, the seats right ahead of the back wheels. cvm: engine behind the seats. cvn: the 911, its tail falling away.
+   cv4: room for four and a real trunk. cvk: the square ones of the eighties. cvq: short and upright, the folded roof sits on the back */
+const OC=(l,q)=>({as:'convert',n:2,soft:1,l,a:[q,null,null]});
+Object.assign(D,{
+ rdl:OC([22.4,4.6,5],{x:[24,95.4],r:8.7,b:'6,38.2,1.9/3.8,32.2,1.8/4.2,26,1.7/6.4,20.8,1.8,.3/24,19,2,.2/29,19.9,1/64,20.6,1/68.6,20.1,1.3,.2/108,23.4,4.6,.6/115,26.8,2.4/116.7,32,1.8/114.6,38.2,1.8',t:'22.6,20,1/33,10.9,6,.6/51.6,10,4,.3/69.2,20.6,.5',w:'34.4,19.6,1/36.8,12.6,2.4/50.4,12.1,2.4/64.6,20.6,.8',p:[],k:[22.6,33,51.6,69.2]}),
+ cvm:OC([22.4,4.4,6],{x:[26.4,95],r:9.2,b:'5.6,38.2,1.9/3.6,32,1.8/4,25,1.7/6.4,20.2,1.5,.2/36,19.4,2,.2/41,20,1/79,21,1/83,21.4,1.6,.3/107.6,26.6,5.6,.8/115,30.6,2.6/116.6,34.2,1.7/114.4,38.2,1.8',t:'36,19.4,1/46,10.9,6,.6/62.6,10.6,5,.4/84,21.6,.5',w:'46.6,19.6,1/48.8,12.9,2.6/61.2,12.7,2.6/79,21.4,.8',p:[],k:[36,46,62.6,84]}),
+ cvn:OC([23,4.4,5],{x:[24.6,94],r:9,b:'6,38.2,2/3.6,32.6,2/4.2,27.4,2/9,22.4,4,.5/30,18.4,4,.3/35,19.4,1/73,20.4,1/77,20.4,1.5,.2/106.6,24.2,6,.8/114.8,29,3/116.4,33.8,1.8/114.2,38.2,1.8',t:'27,19.8,1/41,10.4,8,.8/59,9.9,5,.3/77.6,20.6,.5',w:'40.6,19.2,1/44,12.5,2.8/57.4,12,2.6/73,20.5,.8',p:[],k:[27,41,59,77.6]}),
+ cv4:OC([21.4,5,6],{x:[26,94.6],r:8.2,b:'5.2,38.2,1.8/3.4,32.2,1.7/3.6,25.8,1.5/5.2,19.6,1.4,.2/28,18.6,1.8,.2/33,19.6,1/74.6,20.2,1/79,19.8,1.6,.2/108.6,23.6,4.2,.5/115.4,27,2.2/116.9,31.8,1.7/114.8,38.2,1.8',t:'27.6,19.6,1/38.6,10.2,5,.6/60.6,9.5,5,.3/79.6,20,.5',w:'36.6,19.2,1/41,12.2,2.4/59,11.6,2.6/75,20.2,.8',p:[],k:[27.6,38.6,60.6,79.6]}),
+ cvk:OC([22,4.6,3.6],{x:[26.6,93.4],r:7.7,b:'4.8,37.6,1.4/3.2,31,1/3.2,26.6,1/4.4,20.8,1.2,.1/30,19.8,1.4,.1/34,20.6,1/72,20.6,1/75,20,1.2,.1/111.4,22.8,1.5,.2/115.8,24.8,1/116.8,29,.8/116.8,34.4,1/114.8,37.6,1.3',t:'29.6,20.6,1/36.6,10.8,2.6,.2/60,10.2,2.4,.2/75.6,20.6,.5',w:'38.6,20,.9/40.4,12.6,1.4/58.6,12.2,1.6/71.6,20.4,.7',p:[],k:[29.6,36.6,60,75.6]}),
+ cvq:OC([19.4,5.6,4.6],{x:[24.6,95],r:8.6,b:'7,38.2,1.8/5,32.2,1.6/5,24.6,1.6/6.6,18.4,1.5,.2/10,16.8,2,.3/24,16.8,2,.3/27.6,18.4,1/79,18.8,1/83,18.4,1.6,.2/107.6,21.8,3.6,.5/114.8,25.6,2.2/116.4,31.6,1.6/114.2,38.2,1.7',t:'14,18,1/20,7.6,3.4,.3/64,7,3.4,.2/83.4,18.6,.5',w:'31,18,1/33,9.9,2/62.2,9.3,2/79,18.8,.8',p:[],k:[14,20,64,83.4]})});
+/* name | years | outline */
+const OPEN=`porsche (718 )?cayman.*|2005-2026|mid
+(porsche .*(boxster|718|914)|ferrari (360|348|f355|458|488|f8|f430|296)|lamborghini|audi r8|mclaren|toyota mr).*|1984-2026|cvm
+porsche .*|1984-2026|cvn
+(mini|fiat|smart|geo|volkswagen .*beetle|volkswagen cabri|nissan murano|jeep|land rover).*|1984-2026|cvq
+(chrysler lebaron|chevrolet cavalier|pontiac sunbird|buick|dodge (shadow|600)|ford mustang|volkswagen|renault|chrysler|plymouth|cadillac|bmw 3).*|1984-1993|cvk
+(bmw z\\d|mercedes-benz (slk?|amg (sl|gt)|slc|\\d+sl|sls)|honda s2000|nissan (350|370)|jaguar f-type|dodge viper|pontiac solstice|saturn sky|chrysler crossfire|cadillac xlr|aston martin|lexus sc|lexus lfa|ferrari).*|1984-2026|rdl
+(bmw|audi (a|s|rs)\\d|audi cabriolet|mercedes-benz|ford mustang|chevrolet camaro|chrysler|volvo|saab|toyota (camry|celica)|infiniti|mitsubishi eclipse|volkswagen eos|lexus is|buick cascada|pontiac (g6|sunfire)|chevrolet cavalier|bentley|rolls-royce|maserati granturismo|jaguar xk|ford thunderbird).*|1988-2026|cv4`;
+window.CFGENS={D,TRUCK,RAW,MODERN,OLDER,OPEN};
 })();
