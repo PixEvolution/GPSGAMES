@@ -34,7 +34,7 @@ function apply(c,t,api){const[,a,b]=t.split('_');if(a==='W')return WH()?WH().app
 const NM=h=>{const l=window.CFA.paints;const q=l&&l.find(p=>p[1]===h);return q?q[0].toLowerCase():'another color'};
 function line(o){const l=[];for(const k in o.bp||{})l.push(P[k][1]+' '+(k==='d'?'are ':'is ')+NM(o.bp[k]));if(WH()&&WH().line(o.spec))l.push(WH().line(o.spec));for(const k of(o.spec.bf||'').split('.'))if(ST[k]&&!(WH()&&/^w\d$/.test(k)))l.push(ST[k][0].toLowerCase());return l.join(', ')}
 /* buyers pay less for a car in three colors, and not everybody wants a big wing */
-const worth=o=>Math.max(.86,1-.035*Object.keys(o.bp||{}).length-(/wing/.test(o.spec.bf||'')?.02:0))*(WH()?WH().worth(o.spec):1);
+const worth=o=>Math.max(.86,1-.035*Object.keys(o.bp||{}).length-(/wing/.test(o.spec.bf||'')?.02:0))*(WH()?WH().worth(o.spec):1)*(window.CFWRENCH&&o.tr?CFWRENCH.worth(o):1);
 /* four numbers for the 3D car: hood, doors, front, back. 0 is its own color */
 const pack=o=>['h','d','f','r'].map(k=>o.bp&&o.bp[k]?1+parseInt(o.bp[k].slice(1),16):0);
 window.CFBODY={P,ST,options,apply,line,worth,pack,donors,same};
