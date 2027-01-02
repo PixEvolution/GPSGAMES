@@ -15,6 +15,7 @@ function land(ts,w){const f=w.G.far;if(!f||!f.userData.at)return;const B=SC(),T=
   if(f!==gm||gk!==E.key){gm=f;gk=E.key;const r=S/O.M;todo=[];for(let Y=Math.floor(O.y+Z0/O.M);Y<=Math.floor(O.y+Z0/O.M+r);Y++)for(let X=Math.floor(O.x+X0/O.M);X<=Math.floor(O.x+X0/O.M+r);X++)todo.push([X,Y,Math.hypot(X+.5-O.x-(X0+S/2)/O.M,Y+.5-O.y-(Z0+S/2)/O.M)]);todo.sort((a,b)=>a[2]-b[2]);
     if(!f.material.map){cv=document.createElement('canvas');cv.width=cv.height=N;const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.anisotropy=V().port.wide()?4:1;f.material.map=t;f.material.color.set('#fff');f.material.needsUpdate=true}
     const x=cv.getContext('2d');x.setTransform(1,0,0,1,0,0);x.fillStyle=B.ground('field');x.fillRect(0,0,N,N);f.material.map.needsUpdate=true;land.at=ts}
+  if(land.snd){const q=land.snd;land.snd=0;if(f.material.map===q[0])V().port.patch(...q);return}
   if(!todo.length||ts-(land.at||0)<(w.G.left?700:120))return;land.at=ts;const q=todo.find(q=>B.peek(q[0],q[1]));if(!q)return;todo.splice(todo.indexOf(q),1);const d=B.peek(q[0],q[1]),x=cv.getContext('2d'),k=N/S,M=O.M;
   x.setTransform(k*M,0,0,k*M,((q[0]-O.x)*M-X0)*k,((q[1]-O.y)*M-Z0)*k);x.save();x.beginPath();x.rect(0,0,1,1);x.clip();x.fillStyle=B.ground(d.dense?'pave':'yard');x.fillRect(0,0,1,1);
   const poly=(g,c)=>{x.fillStyle=c;x.beginPath();for(const r of g){for(let i=0;i<r.length;i+=2)i?x.lineTo(r[i],r[i+1]):x.moveTo(r[i],r[i+1]);x.closePath()}x.fill('evenodd')};
@@ -22,7 +23,7 @@ function land(ts,w){const f=w.G.far;if(!f||!f.userData.at)return;const B=SC(),T=
   for(const f of d.water)if(f.t===3)poly(f.g,E.dark?'#1d2b33':'#3d5a66');
   x.lineJoin=x.lineCap='round';for(const f of d.road){const c=f.p.k;if(f.p.tn||c==='rail'||c==='foot')continue;x.strokeStyle=E.snow?'#8d9196':f.p.k==='dirt'||f.p.c==='track'?'#8d7a5c':'#54565a';x.lineWidth=Math.max(f.p.w||6,3.6)/d.M;x.beginPath();for(const r of f.g){for(let i=0;i<r.length;i+=2)i?x.lineTo(r[i],r[i+1]):x.moveTo(r[i],r[i+1])}x.stroke()}
   for(const f of d.build)poly(f.g,'#77736c');
-  x.restore();gm.material.map.needsUpdate=true}
+  x.restore();const t=gm.material.map,P=V().port.patch;if(!P){t.needsUpdate=true;return}const a=((q[0]-O.x)*M-X0)*k,b=((q[1]-O.y)*M-Z0)*k,x0=Math.max(0,Math.floor(a)),y0=Math.max(0,Math.floor(b)),x1=Math.min(N,Math.ceil(a+k*M)),y1=Math.min(N,Math.ceil(b+k*M));/* painted now, sent in the next picture */if(x1>x0&&y1>y0)land.snd=[t,x0,y0,x1-x0,y1-y0]}
 function draw(ts,x,z,w){try{land(ts,w)}catch(e){window.CFFARERR=e;gm=w.G.far}const d=V(),B=SC(),T=d.dbg().T,low=d.port.low(),pc=d.port.wide(),N=pc?2600:[1100,700,350,0][low],E=B.env();
   if(scene!==w.scene||lk!==N){if(m&&scene)scene.remove(m);scene=w.scene;m=null;lk=N;at=-1e9}
   if(!N){return}if(!m)make(T,N);U.nt.value=E.dark?(E.hour>=23||E.hour<5?.55:1):0;
