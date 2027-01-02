@@ -7,7 +7,7 @@ const V=()=>window.CF3D,X=()=>V().port,P=()=>window.CFPLAY,idn=s=>{let h=7;for(l
 /* ---------- the meet ---------- */
 /* the one you are close to, while it is going on */
 const here=()=>{if(typeof S==='undefined'||!S||!S.garage||!S.loc)return null;const now=NOW();return meetsTonight(now).find(m=>meetOpen(m,now)&&hav(S.loc,m)<420)||null};
-let M=null;const looks=op=>{let k='sedan',c='#777',age=2,w=null;try{k=ART.designOf(op.spec);c=ART.paint(op)[1];age=ART.eraOf(op.spec.y);w=X().wear(op);if(w)w[6]=idn(op.id)%628/100}catch(e){}return{k,c,age,old:op.spec.y<1997?1:0,w,len:null}};
+let M=null;const looks=op=>{let k='sedan',c='#777',age=2,w=null;const bt=op.spec&&op.spec.ty;try{k=ART.designOf(op.spec);c=ART.paint(op)[1];age=ART.eraOf(op.spec.y);w=X().wear(op);if(w)w[6]=idn(op.id)%628/100}catch(e){}return{k,bt,c,age,old:op.spec.y<1997?1:0,w,len:null}};
 /* a row of free spots as close to the place as it gets: on its lot, or on open ground next to it */
 function lay(m){const x=X(),O=x.O(),c=x.W(m.lat,m.lng),r0=P().heading(c[0],c[1]),n=m.racers.length,pl=P(),free=(a,b,lot)=>(!lot||x.lot(a,b))&&!pl.blocked(a,b,.5)&&!pl.road(a,b)&&!x.parked().some(p=>!p.meet&&Math.hypot(p.x-a,p.z-b)<3.4);
   for(const lot of[1,0])for(let R=0;R<=(lot?130:70);R+=5)for(let a=0,N=Math.max(1,Math.round(R*1.1));a<N;a++){const t=a/N*6.283,px=c[0]+Math.cos(t)*R,pz=c[1]+Math.sin(t)*R;if(!free(px,pz,lot))continue;

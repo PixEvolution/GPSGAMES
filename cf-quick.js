@@ -91,7 +91,7 @@ function grid(c){const r=rng(c.sd),n=[],nm=NAMES.slice(),own=vehNow();for(let i=
     else{let gr=.36;try{gr=gripR(car)}catch(e){}/* the average pull to 60 mph, as in the real numbers: harder at first, less later */const a=pull(car);o.a0=a;o.acc=cl(a*1.35,1.2,Math.max(3.5,gr*19.5));o.top=cl(26+a*6.6,30,92);o.lat=cl(gr*20.3,4.8,15);o.br=cl(gr*19.5,4.5,11.5)}
     const sk=[.84,.92,.985][c.lv]+(o.sk-.5)*.07;o.q=sk;n.push(o)}return n}
 /* how the cars look in 3D. Made once the world stands */
-function body(o){const v=o.rv,c=v.o,d={id:o.id,rq:1,mp:1,pts:[],len:o.len,wid:o.wid,o};if(v.t==='ride'){d.k=c.k;d.c=c.c;d.ride=1}else{const A=V().parts().ART;d.k=A.designOf(c.spec);d.c=A.paint(c)[1];d.age=A.eraOf(c.spec.y);d.old=c.spec.y<1997?1:0;try{d.w=X().wear(c)}catch(e){}const s=X().sizeK(d);d.len=o.len=s[0];d.wid=o.wid=s[1]}try{d.look=CFPPL.look(900+o.i*7,.5);if(d.ride&&d.look)d.look.hm=1}catch(e){}o.c=d;return d}
+function body(o){const v=o.rv,c=v.o,d={id:o.id,rq:1,mp:1,pts:[],len:o.len,wid:o.wid,o};if(v.t==='ride'){d.k=c.k;d.c=c.c;d.ride=1}else{const A=V().parts().ART;d.k=A.designOf(c.spec);d.bt=c.spec.ty;d.c=A.paint(c)[1];d.age=A.eraOf(c.spec.y);d.old=c.spec.y<1997?1:0;try{d.w=X().wear(c)}catch(e){}const s=X().sizeK(d);d.len=o.len=s[0];d.wid=o.wid=s[1]}try{d.look=CFPPL.look(900+o.i*7,.5);if(d.ride&&d.look)d.look.hm=1}catch(e){}o.c=d;return d}
 /* what is left of the grip in this weather: the same numbers as for your car, and in the wet nobody goes quite to the limit */
 function slick(){try{const k=(WX[weather()]||{}).g||1,e=window.CFWET&&CFWET.grip?CFWET.grip():1,g=Math.min(1,k*e);return cl(g<.97?g*.95:1,.1,1)}catch(e){return 1}}
 /* the way in the 3D world: one point every 5 meters, where the racing line is, and how hard it bends */
