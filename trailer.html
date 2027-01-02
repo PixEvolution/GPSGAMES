@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CARPG trailer</title><meta name="robots" content="noindex">
+<style>@font-face{font-family:"CF Pixel";src:url(fonts/cf-pixel.woff2) format("woff2")}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0b0a09;color:#e9e4da;font:17px/1.4 "CF Pixel",monospace;overflow:hidden}
+#gm{position:fixed;left:0;top:0;width:1280px;height:720px;border:0;z-index:0;pointer-events:none}
+#cover{position:fixed;inset:0;background:#0b0a09;z-index:1}
+#st{position:fixed;inset:0;margin:auto;max-width:100%;max-height:100%;z-index:2;background:#000;display:block;image-rendering:pixelated}
+#ui{position:fixed;left:0;right:0;bottom:0;z-index:4;padding:14px max(16px,env(safe-area-inset-left));background:rgba(10,9,8,.9);border-top:3px solid #d8281a;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#ui.off{display:none}button,a.b{font:inherit;color:#fff;background:#3a3733;border:2px solid #6b665e;padding:10px 16px;min-height:44px;cursor:pointer;text-decoration:none}button.r{background:#d8281a;border-color:#ff6a4a}button:disabled{opacity:.5}
+#say{flex:1 1 260px;min-width:0}#bar{flex:1 1 100%;height:8px;background:#26231f}#bar i{display:block;height:100%;width:0;background:#f0a21c}video{position:fixed;inset:0;width:100%;height:100%;background:#000;z-index:3}</style></head>
+<body><div id="cover"></div><canvas id="st" width="1920" height="1080"></canvas>
+<div id="ui"><span id="say"></span><button class="r" id="go">Make the trailer</button><button id="play" hidden>Play it full screen</button><a class="b" id="dl" hidden download="CARPG-trailer.webm">Save the video</a><a class="b" href="carpg.html">Back to the game</a><div id="bar"><i></i></div></div>
+<script src="trailer.js"></script></body></html>
