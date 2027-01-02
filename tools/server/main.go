@@ -42,6 +42,8 @@ type Config struct {
 	Host  string `json:"host,omitempty"` // an address that stays, and the key for it from Cloudflare
 	Key   string `json:"key,omitempty"`
 	Owner string `json:"owner,omitempty"` // the pass for the account that says where this server is
+	// other addresses for the map services, for example a directions server on this PC: {"route":"http://127.0.0.1:5000"}
+	Maps map[string]string `json:"maps,omitempty"`
 }
 
 type App struct {
@@ -53,6 +55,7 @@ type App struct {
 	rooms    *Rooms
 	world    *World
 	market   *Market
+	maps     *Maps
 	red      *Redline
 	own      *Owner
 	ownStop  chan struct{}
@@ -165,6 +168,7 @@ func newApp(dir string) (*App, error) {
 	if a.world, err = openWorld(a, dir); err != nil {
 		return nil, err
 	}
+	a.maps = newMaps(filepath.Join(dir, "maps"), a.cfg.Maps)
 	if a.market, err = openMarket(a, dir); err != nil {
 		return nil, err
 	}
@@ -250,7 +254,7 @@ func (a *App) state() map[string]any {
 		up = int(time.Since(since).Seconds())
 	}
 	return map[string]any{"on": on, "up": up, "name": c.Name, "max": c.Max, "tun": st, "msg": msg, "host": host, "game": a.gameURL, "owner": owner, "ownMsg": ownMsg,
-		"players": a.players(), "accounts": a.store.accounts(), "log": log, "dir": a.dir, "fixed": c.Host, "key": c.Key != "", "auto": autoOn(), "canAuto": canAuto, "ver": version}
+		"players": a.players(), "accounts": a.store.accounts(), "log": log, "dir": a.dir, "fixed": c.Host, "key": c.Key != "", "auto": autoOn(), "canAuto": canAuto, "ver": version, "mapHits": a.maps.hits.Load(), "mapAsks": a.maps.asks.Load()}
 }
 
 // the window. Only this computer can open it, and only the page itself can press its buttons

@@ -16,6 +16,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -212,7 +213,7 @@ func TestOneLife(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = b.store.auth(code); err != nil || b.config() != a.config() || b.world.L[code[:8]] == nil || b.world.L[code[:8]].Cash != 200 {
+	if _, err = b.store.auth(code); err != nil || !reflect.DeepEqual(b.config(), a.config()) || b.world.L[code[:8]] == nil || b.world.L[code[:8]].Cash != 200 {
 		t.Fatal("lost after a restart")
 	}
 	if raw, _ := os.ReadFile(filepath.Join(a.dir, "players.json")); strings.Contains(string(raw), code[9:]) {

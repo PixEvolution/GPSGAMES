@@ -22,6 +22,18 @@ async function put(k,t){try{const b=await box();if(!b)return;await b.put(at(k),n
 /* ---------- the same question written the same way: 1 meter is close enough for a route, 100 for a search of many miles around you ---------- */
 function plain(h,s){if(h==='router.project-osrm.org')return s.replace(/(-?\d+\.\d{5})\d+/g,(m,a)=>(+m).toFixed(5));if(h==='overpass-api.de')return s.replace(/around:(\d{4,}),(-?\d+\.\d+),(-?\d+\.\d+)/g,(m,r,a,b)=>+r>=5000?'around:'+r+','+(+a).toFixed(3)+','+(+b).toFixed(3):m);return s}
 const reply=(t,s)=>new Response(t,{status:s||200,headers:{'content-type':'application/json'}}),busy=()=>Object.assign(new Error('That service is busy'),{busy:1}),stop=()=>{try{return new DOMException('Aborted','AbortError')}catch(e){return Object.assign(new Error('Aborted'),{name:'AbortError'})}};
+/* ---------- the CARPG server, when it is on: it asks the services once for everybody and keeps the answers (tools/server/maps.go). Off, full or too old: the game asks the services itself ---------- */
+const VIA={'router.project-osrm.org':'route','nominatim.openstreetmap.org':'find','overpass-api.de':'op','api.open-meteo.com':'wx','archive-api.open-meteo.com':'wxa','historical-forecast-api.open-meteo.com':'wxh'},
+  BOOK='https://firestore.googleapis.com/v1/projects/redlinestudio-d23eb/databases/(default)/documents/users/u_Vg?mask.fieldPaths=carpg&key=AIzaSyDoVAWH_X3en2YRrzJyziQ1GJmTKnsT5mo',PLACE=/^([a-z0-9-]+\.(trycloudflare\.com|redlinestudio\.dev)|127\.0\.0\.1:\d{2,5})$/,HK='cf_net_h';let srv='',srvP=null,srvOut=0,viaN=0;
+const quick=(u,ms)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);return real(u,{signal:c.signal,cache:'no-store',credentials:'omit'}).then(r=>{if(!r.ok)throw 0;return r.json()}).finally(()=>clearTimeout(t))};
+async function find(){let h='';try{const o=JSON.parse(localStorage.getItem(HK)||'0');if(o&&now()-o[1]<36e5&&PLACE.test(o[0]))h=o[0]}catch(e){}for(let i=0;i<2;i++){const kept=!!h;if(!h){const j=await quick(BOOK,6000);h=j.fields.carpg.mapValue.fields.host.stringValue;if(!PLACE.test(h))throw 0}
+    try{const u=(/^127/.test(h)?'http://':'https://')+h,a=await quick(u+'/hello',4000);if(a.game!=='CARPG'||!a.maps)throw 0;try{localStorage.setItem(HK,JSON.stringify([h,now()]))}catch(e){}return u}catch(e){try{localStorage.removeItem(HK)}catch(x){}if(!kept)throw e;h=''}}throw 0}
+/* looks again every ten minutes at most */
+function server(){if(srv)return Promise.resolve(srv);if(srvOut>now()||navigator.onLine===false)return Promise.resolve('');return srvP||(srvP=find().then(u=>srv=u,()=>{srvOut=now()+6e5;return''}).finally(()=>{srvP=null}))}
+const wait=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(r,ms,''))]);
+/* gives back [answer, 200], or null: then ask the service itself */
+async function via(h,url,o,body){const u=await wait(server(),3000);if(!u)return null;const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),h==='overpass-api.de'?45000:15000);try{let p=url.replace(/^https:\/\/[^\/]+/,''),q={signal:ctl.signal,credentials:'omit'};const i=p.indexOf('?data=');if(h==='overpass-api.de'){if(i>=0){body='data='+p.slice(i+6);p=p.slice(0,i)}q.method='POST';q.body=body;q.headers={'Content-Type':'application/x-www-form-urlencoded'}}
+    const r=await real(u+'/m/'+VIA[h]+p,q);if(!r.ok){if(r.status!==503&&r.status!==429&&r.status!==400){srv='';srvOut=now()+6e5}return null}const t=await r.text();viaN++;return[t,200]}catch(e){if(e&&e.name!=='AbortError'){srv='';srvOut=now()+6e4}return null}finally{clearTimeout(tm)}}
 /* ---------- waiting in line ---------- */
 function bad(h,after){const s=ST[h];if(navigator.onLine===false)return;s.fails++;if(after==null&&s.fails<2)return;const w=Math.max(after||0,WAIT[Math.min(WAIT.length-1,Math.max(0,s.fails-(after==null?2:1)))]*(.8+.5*Math.random()));s.until=now()+Math.min(w,9e5);keepSt();for(const j of s.q.splice(0))j.no(busy());tell(h)}
 let told=0;function tell(h){if(HOSTS[h].n!=='routes'||now()-told<6e5)return;told=now();try{if(typeof S!=='undefined'&&S&&S.garage)toast('The free directions service is busy. Trips you made before still work. Give new ones a minute.')}catch(e){}}
@@ -34,6 +46,7 @@ const ask=(h,url,o,body,pr,job)=>new Promise((ok,no)=>{ST[h].q.push({url,o,body,
 const fly=new Map();
 async function work(h,url,o,body,k,job){const c=HOSTS[h],s=ST[h],old=await got(k);if(old&&now()-old.t<c.keep){s.saved++;return[old.b,200]}
   const pr=+((decodeURIComponent(body||url).match(/\[timeout:(\d+)\]/)||[])[1]||0);
+  if(VIA[h]){const r=await via(h,url,o,body);if(r&&c.good(r[0])){put(k,r[0]);return r}}
   for(let i=0;;i++){if(s.until>now()){if(old){s.saved++;return[old.b,200]}throw busy()}
     try{const r=await ask(h,url,o,body,pr,job);if(r[1]===200&&c.good(r[0]))put(k,r[0]);else if(old&&r[1]!==200)return[old.b,200];return r}catch(e){if(e&&e.name!=='AbortError'&&c.again&&i<c.again&&s.until<=now()&&job.want>0){await new Promise(r=>setTimeout(r,1500+1500*Math.random()));continue}if(old){s.saved++;return[old.b,200]}throw e}}}
 function net(h,url,o){url=plain(h,url);let body=typeof o.body==='string'?o.body:'';if(body){const q=/^data=/.test(body)?decodeURIComponent(body.slice(5)):'';if(q){const p=plain(h,q);if(p!==q)body='data='+encodeURIComponent(p)}}else if(/[?&]data=/.test(url)){const i=url.indexOf('data=')+5;url=url.slice(0,i)+encodeURIComponent(plain(h,decodeURIComponent(url.slice(i))))}
@@ -41,5 +54,5 @@ function net(h,url,o){url=plain(h,url);let body=typeof o.body==='string'?o.body:
   const sg=o.signal;return new Promise((ok,no)=>{let done=0;const end=f=>x=>{if(done)return;done=1;j.want--;if(sg)sg.removeEventListener('abort',ab);f(x)},ab=()=>end(no)(stop());if(sg){if(sg.aborted)return ab();sg.addEventListener('abort',ab)}j.p.then(end(r=>ok(reply(r[0],r[1]))),end(no))})}
 window.fetch=function(u,o){try{if(typeof u==='string'){const m=/^https:\/\/([^\/?#]+)/.exec(u),h=m&&m[1].toLowerCase();if(h&&HOSTS[h]&&(!o||!o.method||/^(GET|POST)$/.test(o.method)))return net(h,u,o||{})}}catch(e){}return real(u,o)};
 const by=n=>Object.keys(HOSTS).filter(h=>HOSTS[h].n===n);
-window.CFNET={down:n=>by(n).some(h=>ST[h].until>now()),state:()=>[...new Set(Object.values(HOSTS).map(x=>x.n))].map(n=>{const l=by(n).map(h=>ST[h]);return n+' '+l.reduce((a,s)=>a+s.asked,0)+'/'+l.reduce((a,s)=>a+s.saved,0)+(l.some(s=>s.until>now())?' paused':'')}).join(', '),ST};
+window.CFNET={down:n=>by(n).some(h=>ST[h].until>now()),state:()=>[...new Set(Object.values(HOSTS).map(x=>x.n))].map(n=>{const l=by(n).map(h=>ST[h]);return n+' '+l.reduce((a,s)=>a+s.asked,0)+'/'+l.reduce((a,s)=>a+s.saved,0)+(l.some(s=>s.until>now())?' paused':'')}).join(', '),ST,server:()=>srv,via:()=>viaN};
 })();

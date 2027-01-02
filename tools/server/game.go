@@ -115,7 +115,7 @@ func (a *App) gameHandler() http.Handler {
 	}
 	m.HandleFunc("GET /hello", func(w http.ResponseWriter, r *http.Request) {
 		c := a.config()
-		send(w, 200, map[string]any{"game": "CARPG", "v": 2, "sid": c.SID, "name": c.Name, "on": a.hub.count(), "max": c.Max, "rooms": 1})
+		send(w, 200, map[string]any{"game": "CARPG", "v": 2, "sid": c.SID, "name": c.Name, "on": a.hub.count(), "max": c.Max, "rooms": 1, "maps": 1})
 	})
 	// the same person on another device, or for the first time: they only need their Redline Studio account
 	m.HandleFunc("POST /account", func(w http.ResponseWriter, r *http.Request) {
@@ -493,6 +493,10 @@ func (a *App) gameHandler() http.Handler {
 		}
 		send(w, 200, map[string]any{"id": o.id})
 	})
+	// the map services, for everybody who plays: maps.go
+	mp := func(w http.ResponseWriter, r *http.Request) { a.maps.ServeHTTP(w, r) }
+	m.HandleFunc("GET /m/{svc}/{path...}", mp)
+	m.HandleFunc("POST /m/{svc}/{path...}", mp)
 	m.HandleFunc("GET /ws", func(w http.ResponseWriter, r *http.Request) {
 		// the page was checked above. Compression would only cost time on messages this small
 		s, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true, CompressionMode: websocket.CompressionDisabled})
