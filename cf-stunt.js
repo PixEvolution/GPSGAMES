@@ -10,7 +10,7 @@ let wo=null,ws=[],wk='';function world(){const O=X()&&X().O();if(!O)return[];con
 const shape=(k,t)=>k.dn?k.H*Math.pow(1-t,1.25):k.H*Math.pow(t,1.55);
 function loc(r,x,z){const a=x-r.x,b=z-r.z;return[a*r.s-b*r.c,a*r.c+b*r.s]}
 /* how high the ramps are at this spot */
-function h(x,z){let m=window.CFCIRC&&CFCIRC.h?CFCIRC.h(x,z):0;if(!list().length)return m;for(const r of world()){const[u,v]=loc(r,x,z);if(u<0||u>r.k.L||Math.abs(v)>r.k.W/2)continue;m=Math.max(m,shape(r.k,u/r.k.L))}return m}
+function h(x,z){let m=window.CFCIRC&&CFCIRC.h?CFCIRC.h(x,z):0;if(window.CFSKATE)m=Math.max(m,CFSKATE.h(x,z));if(!list().length)return m;for(const r of world()){const[u,v]=loc(r,x,z);if(u<0||u>r.k.L||Math.abs(v)>r.k.W/2)continue;m=Math.max(m,shape(r.k,u/r.k.L))}return m}
 /* ---------- the springs ---------- */
 let s=null;const more=(x,z)=>RO()&&RO().more?RO().more(x,z):h(x,z);
 const fresh=(me,f,r)=>({x:me.x,z:me.z,f,r,vf:0,vr:0,gf:f,gr:r,on:0,air:0,calm:0,ex:0,ep:0});
@@ -35,7 +35,7 @@ function pose(y,p){if(!s||!s.on)return null;const Y=(s.f+s.r)/2,A=Math.atan2(s.f
 /* how high you are above the ground, to pass over what stands there */
 const over=()=>s&&s.on?Math.min(s.f-s.gf,s.r-s.gr):0;
 /* the sides and the back of a ramp are a wall, unless you come down on it */
-function wall(x,z,me){if(!list().length)return false;for(const r of world()){const k=r.k,[u,v]=loc(r,x,z);if(u<0||u>k.L||Math.abs(v)>k.W/2)continue;const H=shape(k,u/k.L);if(H<.6)continue;const[a,b]=loc(r,me.x,me.z);if(Math.abs(b)<k.W/2+.25&&(a>=0&&a<=k.L||(k.dn?a>k.L:a<0)))continue;const q=RO()&&RO().on&&RO().on()?RO().peek().M:null,y=q?q.y:s&&s.on?(s.f+s.r)/2:me.y,g=X().H(x,z);if(y!=null&&y>g+H-.7)continue;return true}return false}
+function wall(x,z,me,foot){if(window.CFSKATE){const q=RO()&&RO().on&&RO().on()?RO().peek().M:null;if(CFSKATE.wall(x,z,me,q?q.y:s&&s.on?(s.f+s.r)/2:me.y,foot&&!q))return true}if(!list().length)return false;for(const r of world()){const k=r.k,[u,v]=loc(r,x,z);if(u<0||u>k.L||Math.abs(v)>k.W/2)continue;const H=shape(k,u/k.L);if(H<.6)continue;const[a,b]=loc(r,me.x,me.z);if(Math.abs(b)<k.W/2+.25&&(a>=0&&a<=k.L||(k.dn?a>k.L:a<0)))continue;const q=RO()&&RO().on&&RO().on()?RO().peek().M:null,y=q?q.y:s&&s.on?(s.f+s.r)/2:me.y,g=X().H(x,z);if(y!=null&&y>g+H-.7)continue;return true}return false}
 /* ---------- putting them down ---------- */
 function put(k){const me=window.CFPLAY&&CFPLAY.pos();if(!me||!K[k]||!X()){toast('One moment, the world is still loading.');return}S.rmp=S.rmp||[];if(S.rmp.length>=24){toast('That is all the ramps there are. Clear some first.');return}
   /* a landing goes behind the last ramp, at the distance a car flies off it */const L=S.rmp[S.rmp.length-1];let x,z,a=me.r;if(K[k].dn&&L&&!K[L.k].dn){const p=X().W(L.lat,L.lng),d=K[L.k].L+K[L.k].H*6.5;a=L.a;x=p[0]+Math.sin(a)*d;z=p[1]-Math.cos(a)*d}else{const d=k==='mega'?60:k==='kick'?16:34;x=me.x+Math.sin(a)*d;z=me.z-Math.cos(a)*d}
