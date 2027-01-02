@@ -138,3 +138,55 @@ func TestRoomNames(t *testing.T) {
 		}
 	}
 }
+
+// a race lobby: the race stays with the lobby, whoever the host is
+func TestRaceLobby(t *testing.T) {
+	a, s := testApp(t)
+	t.Cleanup(a.rooms.stop)
+	ca, cb := join(t, a, s, "Ann"), join(t, a, s, "Bob")
+	n, m := call(t, "POST", s.URL+"/room", ca, page, []byte(`{"name":"Ann race","kind":"race"}`))
+	if n != 200 {
+		t.Fatal(n, m)
+	}
+	in := func(code string) *websocket.Conn {
+		return dialV(t, s.URL, code, `,"v":3,"room":"`+m["id"].(string)+`"`)
+	}
+	pa := in(ca)
+	if q := next(t, pa, "room"); q["kind"] != "race" || q["q"] != nil {
+		t.Fatal(q)
+	}
+	pb := in(cb)
+	defer pb.CloseNow()
+	next(t, pb, "room")
+	tell := func(c *websocket.Conn, v string) {
+		if err := c.Write(context.Background(), websocket.MessageText, []byte(v)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tell(pb, `{"t":"race","set":{"c":{"n":"not the host"}}}`)
+	tell(pa, `{"t":"race","set":{"c":{"n":"Laguna Seca"},"t0":0}}`)
+	for {
+		q := next(t, pb, "room")
+		if q["q"] == nil {
+			continue
+		}
+		if q["q"].(map[string]any)["c"].(map[string]any)["n"] != "Laguna Seca" {
+			t.Fatal(q)
+		}
+		break
+	}
+	pa.CloseNow()
+	for {
+		q := next(t, pb, "room")
+		if q["host"].(float64) == 2 {
+			if q["q"] == nil {
+				t.Fatal("the race is gone with the host", q)
+			}
+			break
+		}
+	}
+	_, l := call(t, "GET", s.URL+"/rooms", cb, page, nil)
+	if r := l["rooms"].([]any)[0].(map[string]any); r["kind"] != "race" || r["q"] == nil {
+		t.Fatal(r)
+	}
+}

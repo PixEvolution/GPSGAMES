@@ -40,7 +40,7 @@ for s in NM:
     for i,f in enumerate(sorted(glob.glob(f'{here}/songs/{s}/*.*'),key=lambda f:(LIC.find(s+'/'+os.path.basename(f))%10**9,f))):
         a,_,t=os.path.splitext(os.path.basename(f))[0].partition(' - ');SG.append((f'{s}-x{i+1}',f,{'a':a if t else '','t':t or a}))
 BED={'ron':('torq-2',22),'lube':('low-3',14),'tow':('low-1',0),'dash':('nite-3',14),'law':('low-2',0),'tint':('low-3',30),'ins':('low-2',30),'wash':('nite-2',2),'gym':('torq-1',30),'dine':('low-1',46),'part':('torq-2',8),'psa':('nite-1',0),'body':('torq-3',10),'batt':('nite-2',30),'yard':('torq-1',6),'cof':('low-1',20),'tire':('torq-2',40),'mov':('low-3',2),'stor':('low-2',12),'driv':('low-3',44)}
-W=[(f'{s}-{t}{i}',None) for s,q in DJ.items() for t in('id','dj') for i in range(len(q[t]))]+[(f'{s}-{t}-{n}',None) for s,q in DJ.items() for t in('wx','tm') for n in q[t]]+[(inn(s,t),None) for s,q in INTRO.items() for t in q]+[(f'ad-{n}{t}',BED.get(n) or list(BED.values())[i*5%12]) for i,n in enumerate(ADS) for t in('','-b')]+[(f'news-{i}',None) for i in range(len(NEWS))]+[(f'gary-t{i}',None) for i in range(len(GARY))]+[(f'gary-id{i}',None) for i in range(len(GARYID))]+[(f'talk-t{i}',None) for i in range(len(TALK))]+[(f'talk-id{i}',None) for i in range(len(TALKID))]+[(f'{s}-call{i}',None) for s,q in CALL.items() for i in range(len(q))]
+W=[(f'{s}-{t}{i}',None) for s,q in DJ.items() for t in('id','dj') for i in range(len(q[t]))]+[(f'{s}-{t}-{n}',None) for s,q in DJ.items() for t in('wx','tm') for n in q[t]]+[(inn(s,t),None) for s,q in INTRO.items() for t in q]+[(f'ad-{n}{t}',BED.get(n) or list(BED.values())[i*5%12]) for i,n in enumerate(ADS) for t in('','-b')]+[(f'gary-t{i}',None) for i in range(len(GARY))]+[(f'gary-id{i}',None) for i in range(len(GARYID))]+[(f'talk-t{i}',None) for i in range(len(TALK))]+[(f'talk-id{i}',None) for i in range(len(TALKID))]+[(f'{s}-call{i}',None) for s,q in CALL.items() for i in range(len(q))]
 # KEEP=1 python build.py ... : makes only what is not there yet, for example one new song
 if os.environ.get('KEEP'):
     O={x['f']:x for s in json.load(open(out+'/stations.json'))['st'] for x in s['l'] if 'f' in x};say0,song0,board0=say,song,board
@@ -66,7 +66,7 @@ for s,fm,n,g,c in(('rock','106.5','Redline Rock Radio','90s and 2000s rock','#ff
         for j,a in enumerate(sg):
             i=r*len(sg)+j;t=a[2]['t'];L+=[one(inn(s,t),'dj')] if t in INTRO.get(s,{}) else [];L+=full(a[0],a[2]);m=i%4
             if m==0:L+=[one(f'{s}-dj{dj%len(q["dj"])}','dj'),ad()];dj+=1
-            elif m==1:L+=[one(f'{s}-call{i//4%len(CALL[s])}','dj'),one(f'news-{(i//4+len(ST)*2)%len(NEWS)}','news'),pick(s,'wx',q['wx'])]
+            elif m==1:L+=[one(f'{s}-call{i//4%len(CALL[s])}','dj'),pick(s,'wx',q['wx'])]
             elif m==2:L+=[ad(),one(f'{s}-dj{dj%len(q["dj"])}','dj')];dj+=1
             else:L+=[pick(s,'tm',q['tm']),loc(),one(f'{s}-id{i%len(q["id"])}','id')]
     ST.append({'id':s,'fm':fm,'n':n,'g':g,'c':c,'l':L})

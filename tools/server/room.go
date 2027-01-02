@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
@@ -45,6 +46,7 @@ func (s *RoomSet) tidy() {
 
 type Room struct {
 	id, name, pw, owner string
+	kind                string // "race": a race lobby, one race after the other. Empty: freeroam
 	max                 int
 	hub                 *Hub
 
@@ -52,6 +54,7 @@ type Room struct {
 	host string // who may change the rules right now
 	set  RoomSet
 	out  map[string]bool // taken off by the host
+	q    json.RawMessage // a race lobby: the race that is on or comes next, as the host's game described it
 }
 
 type Rooms struct {
@@ -79,7 +82,7 @@ func roomName(s string) string {
 	return strings.TrimSpace(string(r))
 }
 
-func (l *Rooms) open(c *Account, name, pw string, max int, set RoomSet) (*Room, error) {
+func (l *Rooms) open(c *Account, name, pw string, max int, set RoomSet, kind string) (*Room, error) {
 	name = roomName(name)
 	if len([]rune(name)) < 2 {
 		return nil, errors.New("The name needs at least 2 letters.")
@@ -91,9 +94,12 @@ func (l *Rooms) open(c *Account, name, pw string, max int, set RoomSet) (*Room, 
 		max = roomSize
 	}
 	set.tidy()
+	if kind != "race" {
+		kind = ""
+	}
 	var id [6]byte
 	rand.Read(id[:])
-	r := &Room{id: hex.EncodeToString(id[:]), name: name, pw: pw, owner: c.ID, host: c.ID, max: max, set: set, out: map[string]bool{}}
+	r := &Room{id: hex.EncodeToString(id[:]), name: name, pw: pw, owner: c.ID, host: c.ID, kind: kind, max: max, set: set, out: map[string]bool{}}
 	r.hub = &Hub{a: l.a, c: map[int]*Client{}, plans: map[string]*Plan{}, ghosts: map[string]*Ghost{}, room: r}
 	l.mu.Lock()
 	var old *Room
@@ -118,9 +124,16 @@ func (l *Rooms) open(c *Account, name, pw string, max int, set RoomSet) (*Room, 
 	if old != nil {
 		old.hub.stopWhy("The host started a new server.")
 	}
-	l.a.say("%s started the freeroam server %s", c.Name, name)
+	l.a.say("%s started the %s %s", c.Name, r.what(), name)
 	l.later(r)
 	return r, nil
+}
+
+func (r *Room) what() string {
+	if r.kind == "race" {
+		return "race lobby"
+	}
+	return "freeroam server"
 }
 
 // nobody there for a while: it is over
@@ -134,7 +147,7 @@ func (l *Rooms) later(r *Room) {
 		delete(l.m, r.id)
 		l.mu.Unlock()
 		r.hub.stop()
-		l.a.say("The freeroam server %s closed, nobody was left", r.name)
+		l.a.say("The %s %s closed, nobody was left", r.what(), r.name)
 	})
 }
 
@@ -178,9 +191,9 @@ func (l *Rooms) list(id string) []map[string]any {
 	for _, r := range l.all() {
 		h := r.hub
 		h.mu.Lock()
-		n, set, host := len(h.c), r.set, r.host
+		n, set, host, q := len(h.c), r.set, r.host, r.q
 		h.mu.Unlock()
-		o = append(o, map[string]any{"id": r.id, "name": r.name, "host": l.a.store.nameOf(host), "n": n, "max": r.max, "lock": r.pw != "", "mine": r.owner == id, "set": set})
+		o = append(o, map[string]any{"id": r.id, "name": r.name, "host": l.a.store.nameOf(host), "n": n, "max": r.max, "lock": r.pw != "", "mine": r.owner == id, "set": set, "kind": r.kind, "q": q})
 	}
 	return o
 }
@@ -216,7 +229,7 @@ func (h *Hub) roomCard() map[string]any {
 			n = c.n
 		}
 	}
-	return map[string]any{"t": "room", "id": r.id, "name": r.name, "open": r.pw == "", "max": r.max, "host": n, "set": r.set}
+	return map[string]any{"t": "room", "id": r.id, "name": r.name, "open": r.pw == "", "max": r.max, "host": n, "set": r.set, "kind": r.kind, "q": r.q}
 }
 
 // somebody came or left: is there still a host? Whoever started it gets it back
@@ -253,6 +266,16 @@ func (h *Hub) roomMsg(c *Client, t string, set json.RawMessage, to int) {
 			r.out[o.acc.ID] = true
 			o.end("The host took you off this server.")
 		}
+		return
+	}
+	if t == "race" {
+		var z bytes.Buffer
+		if r.kind != "race" || len(set) == 0 || len(set) > 2400 || set[0] != '{' || json.Compact(&z, set) != nil {
+			return
+		}
+		r.q = z.Bytes()
+		b, _ := json.Marshal(h.roomCard())
+		h.all2(b)
 		return
 	}
 	s := r.set

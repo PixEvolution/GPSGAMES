@@ -476,6 +476,7 @@ func (a *App) gameHandler() http.Handler {
 			Name, Pw string
 			Max      int
 			Set      RoomSet
+			Kind     string
 		}
 		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&q) != nil {
 			no(w, 400, "bad request")
@@ -485,7 +486,7 @@ func (a *App) gameHandler() http.Handler {
 			no(w, 429, "Too fast. Wait a moment.")
 			return
 		}
-		o, err := a.rooms.open(c, q.Name, q.Pw, q.Max, q.Set)
+		o, err := a.rooms.open(c, q.Name, q.Pw, q.Max, q.Set, q.Kind)
 		if err != nil {
 			no(w, 422, err.Error())
 			return

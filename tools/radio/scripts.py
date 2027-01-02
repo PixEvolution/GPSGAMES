@@ -161,18 +161,6 @@ CALL={'nite':[
 [(*AX,"Axel here. Who's this?"),('pf14',1.0,"My check engine light came on, so I turned you up until I couldn't see it."),(*AX,"That's not how that works. But thank you.")],
 [(*AX,"Redline Rock Radio, go."),('pm16',1.0,"I got a speeding ticket because of your station."),(*AX,"How fast?"),('pm16',1.0,"Six over."),(*AX,"Six! Call me back when it's a story.")],
 [(*AX,"You're on the air."),('pf15',1.0,"Me and my dad just got his old truck running. First time since nineteen ninety eight."),(*AX,"Oh, that's proper. This one's for the two of you.")]]}
-# the news, on every station. Two people who take it all very seriously
-AN,AM='bf_emma','am_eric'
-NEWS=[
-[(AN,1.05,"This is Redline News. A sinkhole has opened on the interstate. The city has responded, by putting a cone in it."),(AM,1.05,"The cone is now also missing. More at eleven.")],
-[(AN,1.05,"Redline News. Police chased a stolen street sweeper for four hours last night. The suspect got away. The roads have never looked better.")],
-[(AM,1.05,"In local news, a man has finally finished his project car, after twenty six years."),(AN,1.05,"He drove it to the end of the driveway, and it caught fire. He described it as, worth it.")],
-[(AN,1.05,"A new study finds that ninety percent of drivers think they're better than average."),(AM,1.05,"The other ten percent were in a ditch, and could not be reached.")],
-[(AM,1.05,"Redline News. The new downtown roundabout opened on Monday. Officials say most of the cars that went in, are expected to come out by the weekend.")],
-[(AN,1.05,"Thieves have stolen forty catalytic converters from one parking lot. Police heard about it from everybody, at the same time, when they all started their cars.")],
-[(AM,1.05,"Gas prices went up again today. Experts blame supply, demand, the weather, and a man named Steve."),(AN,1.05,"Steve did not return our calls.")],
-[(AN,1.05,"And finally. A local man bought a car online without looking at it. It arrived this morning. In a box. It was not a kit.")],
-]
 # Gary Unfiltered: he is angry, and he is wrong about nearly everything
 GY='am_santa'
 GARY=[

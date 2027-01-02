@@ -15,7 +15,7 @@ cast=lambda n,l,t:[('p'+x[0][1]+str(int(hashlib.md5(f'{n}{x[0]}{t}'.encode()).he
 J+=[(f'ad-{n}{t}',cast(n,l,t)) for n,l in ADS.items() for t in('','-b')]+[(f'talk-t{i}',l) for i,l in enumerate(TALK)]+[(f'talk-id{i}',[(H,1.03,x)]) for i,x in enumerate(TALKID)]
 J+=[(f'{s}-call{i}',l) for s,q in CALL.items() for i,l in enumerate(q)]
 J+=[(f'loc-{i}',l) for i,l in enumerate(LOC)]
-J+=[(f'news-{i}',l) for i,l in enumerate(NEWS)]+[(f'gary-t{i}',l) for i,l in enumerate(GARY)]+[(f'gary-id{i}',[('af_aoede',1.03,x)]) for i,x in enumerate(GARYID)]
+J+=[(f'gary-t{i}',l) for i,l in enumerate(GARY)]+[(f'gary-id{i}',[('af_aoede',1.03,x)]) for i,x in enumerate(GARYID)]
 PD=sys.argv[5] if len(sys.argv)>5 else '';sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','voice'));PM=None
 def piper(v,sp,x):
     global PM

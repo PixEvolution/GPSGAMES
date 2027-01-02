@@ -406,7 +406,7 @@ func (h *Hub) read(c *Client, b []byte) {
 		q, _ := json.Marshal(map[string]any{"t": "me", "id": c.n, "me": c.me})
 		h.all(q, c)
 		h.mu.Unlock()
-	case "set", "kick":
+	case "set", "kick", "race":
 		if h.room != nil {
 			h.roomMsg(c, m.T, m.Set, m.To)
 		}
