@@ -24,8 +24,8 @@ function step(f,dt,skip){if(f.done)return;f.t+=dt;f.pt+=dt;const n=Math.max(1,Ma
       else if(on&&v<2.6){/* out of speed: the last half turn ends on your back or your belly */const t=Math.round((f.th-Math.PI/2)/Math.PI)*Math.PI+Math.PI/2;f.th+=(t-f.th)*(1-Math.exp(-e/.13));f.w=0}
       else{f.th+=f.w*e;if(on)f.w+=(Math.sign(f.w||-1)*Math.min(8.5,v/.62)-f.w)*(1-Math.exp(-e/.4))}
       if(on&&v<.35&&f.pt>.7||f.pt>6){f.ph='lie';f.pt=0;f.th0=f.th;f.fi0=f.fi}}}
-  if(f.ph==='lie'&&(f.pt>.45+Math.min(.6,f.v0*.02)||skip&&f.pt>.15)){f.ph='up';f.pt=0}
-  if(f.ph==='up'&&f.pt>.85){f.ph='run';f.pt=0;f.sx=f.x;f.sz=f.z;const b=f.b,s=-f.sd,D=Math.hypot(b.x-f.x,b.z-f.z)||1;/* next to the bike, on the side you are on */f.tx=b.x+(f.x-b.x)/D*.75;f.tz=b.z+(f.z-b.z)/D*.75;f.D=Math.max(0,D-.75);f.rv=Math.max(4.6,f.D/2.6);void s}
+  if(f.ph==='lie'&&!f.hold&&(f.pt>(f.rest||.45)+Math.min(.6,f.v0*.02)||skip&&f.pt>.15)){f.ph='up';f.pt=0}
+  if(f.ph==='up'&&f.pt>.85&&f.ped)f.done=1;else if(f.ph==='up'&&f.pt>.85){f.ph='run';f.pt=0;f.sx=f.x;f.sz=f.z;const b=f.b,s=-f.sd,D=Math.hypot(b.x-f.x,b.z-f.z)||1;/* next to the bike, on the side you are on */f.tx=b.x+(f.x-b.x)/D*.75;f.tz=b.z+(f.z-b.z)/D*.75;f.D=Math.max(0,D-.75);f.rv=Math.max(4.6,f.D/2.6);void s}
   if(f.ph==='run'){const u=f.D?f.pt*f.rv/f.D:1;f.step=(f.step||0)+dt*Math.min(3.1,Y().cad(f.rv))*TAU;f.x=mix(f.sx,f.tx,cl(u,0,1));f.z=mix(f.sz,f.tz,cl(u,0,1));const t=Math.atan2(f.b.x-f.sx,-(f.b.z-f.sz));if(f.D>.3){const k=((t-f.h+Math.PI)%TAU+TAU)%TAU-Math.PI;f.h+=k*(1-Math.exp(-dt/.09))}if(u>=1){if(f.noride)f.done=1;else{f.ph='up2';f.pt=0;f.b0=f.b.ln}}}
   if(f.ph==='up2'){/* the bike comes up, and you with it */const u=sm(f.pt/.5);f.b.ln=f.b0*(1-u)-.1*u;if(f.pt>.55)f.done=1}
   f.b.v=Math.hypot(f.bx,f.bz);Object.assign(f.q,{ln:f.b.ln,ps:f.b.ps,af:1,v:0,a:f.q.a+f.b.v*dt*.4})}

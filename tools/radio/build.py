@@ -1,6 +1,6 @@
 # python build.py <voices folder> <songs folder> : makes ../../radio/*.mp3 and stations.json
 # Songs of your own: put them in tools/radio/songs/<station>/Artist - Title.mp3 (rock, nite, low, torq). They join the rotation. Write where each one comes from in songs/LICENSES.txt.
-import sys,os,json,subprocess as sp,glob,re
+import sys,os,json,subprocess as sp,glob,re,random
 from concurrent.futures import ThreadPoolExecutor
 here=os.path.dirname(os.path.abspath(__file__));out=os.path.join(here,'..','..','radio');os.makedirs(out,exist_ok=True)
 from scripts import *
@@ -40,7 +40,7 @@ for s in NM:
     for i,f in enumerate(sorted(glob.glob(f'{here}/songs/{s}/*.*'),key=lambda f:(LIC.find(s+'/'+os.path.basename(f))%10**9,f))):
         a,_,t=os.path.splitext(os.path.basename(f))[0].partition(' - ');SG.append((f'{s}-x{i+1}',f,{'a':a if t else '','t':t or a}))
 BED={'ron':('torq-2',22),'lube':('low-3',14),'tow':('low-1',0),'dash':('nite-3',14),'law':('low-2',0),'tint':('low-3',30),'ins':('low-2',30),'wash':('nite-2',2),'gym':('torq-1',30),'dine':('low-1',46),'part':('torq-2',8),'psa':('nite-1',0),'body':('torq-3',10),'batt':('nite-2',30),'yard':('torq-1',6),'cof':('low-1',20),'tire':('torq-2',40),'mov':('low-3',2),'stor':('low-2',12),'driv':('low-3',44)}
-W=[(f'{s}-{t}{i}',None) for s,q in DJ.items() for t in('id','dj') for i in range(len(q[t]))]+[(f'{s}-{t}-{n}',None) for s,q in DJ.items() for t in('wx','tm') for n in q[t]]+[(inn(s,t),None) for s,q in INTRO.items() for t in q]+[(f'ad-{n}{t}',BED.get(n) or list(BED.values())[i*5%12]) for i,n in enumerate(ADS) for t in('','-b')]+[(f'gary-t{i}',None) for i in range(len(GARY))]+[(f'gary-id{i}',None) for i in range(len(GARYID))]+[(f'talk-t{i}',None) for i in range(len(TALK))]+[(f'talk-id{i}',None) for i in range(len(TALKID))]+[(f'{s}-call{i}',None) for s,q in CALL.items() for i in range(len(q))]
+W=[(f'{s}-{t}{i}',None) for s,q in DJ.items() for t in('id','dj') for i in range(len(q[t]))]+[(f'{s}-{t}-{n}',None) for s,q in DJ.items() for t in('wx','tm') for n in q[t]]+[(f'{s}-{t}-{n}-{i+2}',None) for t,Q in(('wx',WX2),('tm',TM2)) for s,l in Q.items() for i,q in enumerate(l) for n in q]+[(f'{a}-{t}{i}',None) for a,l,d in(('swap',SWAP,SWAPID),('haul',HAUL,HAULID)) for t,q in(('t',l),('id',d)) for i in range(len(q))]+[(inn(s,t),None) for s,q in INTRO.items() for t in q]+[(f'ad-{n}{t}',BED.get(n) or list(BED.values())[i*5%12]) for i,n in enumerate(ADS) for t in('','-b')]+[(f'gary-t{i}',None) for i in range(len(GARY))]+[(f'gary-id{i}',None) for i in range(len(GARYID))]+[(f'talk-t{i}',None) for i in range(len(TALK))]+[(f'talk-id{i}',None) for i in range(len(TALKID))]+[(f'{s}-call{i}',None) for s,q in CALL.items() for i in range(len(q))]
 # KEEP=1 python build.py ... : makes only what is not there yet, for example one new song
 if os.environ.get('KEEP'):
     O={x['f']:x for s in json.load(open(out+'/stations.json'))['st'] for x in s['l'] if 'f' in x};say0,song0,board0=say,song,board
@@ -56,36 +56,45 @@ def loc():
     i=len(BD);BD.append(1);n=f'loc-{i%3}';return{'k':'loc','f':n,'d':max(D[n][0],D[ALT[i%len(ALT)]]),'s':D[n][1],'x':ALT[i%len(ALT)]}
 one=lambda f,k,**x:{'k':k,'f':f,'d':D[f],**x}
 def full(n,t):return [{'k':'song','f':f,'d':d,**t,**({'c':1} if i else {})} for i,(f,d) in enumerate(D[n])] if isinstance(D[n],list) else [one(n,'song',**t)]
-def pick(s,k,g):v={n:f'{s}-{k}-{n}' for n in g};return{'k':k,'v':v,'d':max(D[f] for f in v.values())}
+def pick(s,k,g,r=0):v={n:f'{s}-{k}-{n}'+('' if r%3==0 else f'-{r%3+1}') for n in g};return{'k':k,'v':v,'d':max(D[f] for f in v.values())}
 AD=[n+t for t in('','-b') for n in ADS];ALT=sorted((n for n in(f'ad-{a}' for a in AD) if D[n]<20),key=lambda n:-D[n])[:8];ai=0;ST=[]
 def ad():
     global ai;ai+=1;return one('ad-'+AD[(ai-1)*7%len(AD)],'ad')
 for s,fm,n,g,c in(('rock','106.5','Redline Rock Radio','90s and 2000s rock','#ff2e2e'),('nite','94.1','Nite Run','Jungle, drum and bass','#39c0d8'),('low','101.7','The Lowdown','Slow and low','#c6359c'),('torq','97.9','The Torque','Garage rock','#e8842e')):
-    q=DJ[s];sg=[a for a in SG if a[0].startswith(s+'-')];L=[];dj=0
-    for r in range(max(1,round(16/len(sg)))):
-        for j,a in enumerate(sg):
-            i=r*len(sg)+j;t=a[2]['t'];L+=[one(inn(s,t),'dj')] if t in INTRO.get(s,{}) else [];L+=full(a[0],a[2]);m=i%4
+    q=DJ[s];sg=[a for a in SG if a[0].startswith(s+'-')];L=[];dj=cn=an=0;rnd=random.Random(s);last=None
+    # long enough that every line is heard once before the first one comes again. The songs come in a new order every round
+    for r in range(-(-2*len(q['dj'])//len(sg))):
+        o=sg[:]
+        if r:
+            rnd.shuffle(o)
+            if o[0] is last:o.append(o.pop(0))
+        last=o[-1]
+        for j,a in enumerate(o):
+            i=r*len(sg)+j;t=a[2]['t'];L+=[one(inn(s,t),'dj')] if t in INTRO.get(s,{}) and r%2==0 else [];L+=full(a[0],a[2]);m=i%4;u=i//4
             if m==0:L+=[one(f'{s}-dj{dj%len(q["dj"])}','dj'),ad()];dj+=1
-            elif m==1:L+=[one(f'{s}-call{i//4%len(CALL[s])}','dj'),pick(s,'wx',q['wx'])]
+            elif m==1:L+=[one(f'{s}-call{u%len(CALL[s])}','dj'),pick(s,'wx',q['wx'],u)]
             elif m==2:L+=[ad(),one(f'{s}-dj{dj%len(q["dj"])}','dj')];dj+=1
-            else:L+=[pick(s,'tm',q['tm']),loc(),one(f'{s}-id{i%len(q["id"])}','id')]
+            else:L+=[pick(s,'tm',q['tm'],u),ad(),one(f'{s}-id{u%len(q["id"])}','id')]
     ST.append({'id':s,'fm':fm,'n':n,'g':g,'c':c,'l':L})
 L=[]
 for i in range(len(TALK)):
     if i%2==0:L.append(one(f'talk-id{i//2%len(TALKID)}','id'))
-    L+=[one(f'talk-t{i}','talk'),loc() if i%3==1 else ad()]
+    L+=[one(f'talk-t{i}','talk'),ad()]
 ST.append({'id':'talk','fm':'1610','am':1,'n':'Under the Hood','g':'Car talk and advice','c':'#e0b83f','l':L})
 L=[]
 for i in range(len(GARY)):
     if i%3==0:L.append(one(f'gary-id{i//3%len(GARYID)}','id'))
     L+=[one(f'gary-t{i}','talk'),ad()]
-    if i%2:L+=[one(f'news-{i//2}','news')]
 ST.append({'id':'gary','fm':'880','am':1,'n':'Gary Unfiltered','g':'Angry talk','c':'#b23fe0','l':L})
+for s,fm,n,g,c,l,d in(('swap','1240','Swap Shop','People sell strange things','#4fae6a',SWAP,SWAPID),('haul','710','The Long Haul','Stories for the night road','#7d8fb8',HAUL,HAULID)):
+    L=[]
+    for i in range(len(l)):L+=([one(f'{s}-id{i//3%len(d)}','id')] if i%3==0 else [])+[one(f'{s}-t{i}','talk')]+([ad()] if s=='swap' or i%2 else [])
+    ST.append({'id':s,'fm':fm,'am':1,'n':n,'g':g,'c':c,'l':L})
 # the host says the name of the town you are near: cities.py, one file for each town. A fixed length, so the stations stay in step everywhere
 def town(l):
     o=[]
     for x in l:
-        if x['k'] in('id','wx','tm'):o.append({'k':'city','d':3.1})
+        if x['k'] in('id','wx','tm') and s['id'] not in('swap','haul'):o.append({'k':'city','d':3.1})
         if x['k']!='city':o.append(x)
     return o
 for s in ST:s['l']=town(s['l'])

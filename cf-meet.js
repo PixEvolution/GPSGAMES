@@ -22,7 +22,7 @@ const ask=(c,gap)=>VO()&&VO().me?VO().me(c,gap||0,{now:1,still:1}):Promise.resol
 function talk(id){const l=listingById(id);if(!l)return;if(!l.ask3){meetStart(l);l.ask3=1}if(!said)speak(l,'hey','','hi');const p=l.deal||0,n=checksDone(l);
   let h='<div class="row"><h2>'+esc(l.seller.name)+'</h2><span class="dim">wants '+fmt(l.ask)+'</span></div><div style="text-align:center">'+carArt(l,190,l.did.look?null:lotLook(l))+'</div><p class="t">'+esc(carName(l.spec))+'</p><p class="say" id="mtS" aria-live="polite">'+esc(said)+'</p>';
   if(!l.done){h+='<div>'+[['how','How does it run?'],['why','Why are you selling it?'],['paper','Any service records?']].map(q=>'<button class="b g" onclick="G.mt(\'ask\','+id+',\''+q[0]+'\')">'+q[1]+'</button>').join('')+'</div>';
-    h+='<h3>The car</h3><div>'+(l.did.look?'<div class="dim">You walked around it.'+(n<3&&!l.spec.trl?' Turning the key and driving it tells you a lot more.':'')+'</div>':'<button class="b g" onclick="G.mt(\'look\','+id+')">Walk around it</button>')+'<button class="b g" onclick="G.mt(\'page\','+id+')">'+(l.spec.trl?'Everything about it':'Get in it, start it, test drive it')+'</button></div><h3>Make a deal</h3>';
+    h+='<h3>The car</h3><div>'+(l.did.look?'<div class="dim">You walked around it.'+(n<3&&!l.spec.trl?' Turning the key and driving it tells you a lot more.':'')+'</div>':'<button class="b g" onclick="G.mt(\'look\','+id+')">Walk around it</button>')+(!l.spec.trl&&l.did.start&&!l.did.drive&&!l.dead?'<button class="b" onclick="G.mt(\'drive\','+id+')">🚗 Test drive it</button>':'')+(l.spec.trl||!window.CFDASH?'':'<button class="b'+(l.did.start?' g':'')+'" onclick="G.mt(\'key\','+id+')">🔑 '+(l.spec.bike?'Get on it':'Get in it')+(l.did.start?' again':' and start it')+'</button>')+'<button class="b g" onclick="G.mt(\'page\','+id+')">The whole ad</button></div><h3>Make a deal</h3>';
     if(p)h+=costLine(p,'Agreed price')+'<button class="b" onclick="G.mt(\'pay\','+id+','+p+')">Pay '+fmt(buyTotal(p))+' and take it</button>';
     if(!l.final){if(l.counter&&!p)h+=costLine(l.counter,'Their price')+'<button class="b" onclick="G.mt(\'pay\','+id+','+l.counter+')">Take it for '+fmt(l.counter)+'</button>';h+='<div style="margin-top:8px"><input id="offer" type="number" inputmode="numeric" aria-label="Your offer" placeholder="Your offer" style="width:130px"> <button class="b g" onclick="G.mt(\'offer\','+id+')">Offer</button></div>';if(!p&&!l.counter)h+='<button class="b g" onclick="G.mt(\'pay\','+id+','+l.ask+')">Pay the asking price, '+fmt(buyTotal(l.ask))+' with tax and title</button>'}
     h+='<div class="dim" style="margin-top:6px">You have '+fmt(S.cash)+'.</div>'}
@@ -30,6 +30,8 @@ function talk(id){const l=listingById(id);if(!l)return;if(!l.ask3){meetStart(l);
 function cmd(a,id,b){const l=listingById(id);if(a==='bye'){if(said)ask('bye');said='';G.close();return}if(!l)return;if(a==='talk'){said='';talk(id);return}
   if(a==='ask'){if(b==='how')speak(l,story(l),'','how');else if(b==='why')speak(l,'why',l.seller.reason,'why');else{ask('paper');said='"'+svAnswer(l)+'"'}}
   else if(a==='look'){if(!l.did.look){ask('look');markCheck(l,'look');const s=window.CFEYE&&CFEYE.verdict&&!l.spec.trl?'':'';said='You walk around it slowly. '+adLook2(l)+s}}
+  else if(a==='key'){said='';CFDASH.cmd('key',id);return}
+  else if(a==='drive'){said='';G.close();G.inspect(id,'drive');return}
   else if(a==='page'){said='';G.close();if(S.ctl)G.sp('sale',id);return}
   else if(a==='offer'){offer1(l);return}
   else if(a==='pay'){pay(l,b);return}talk(id)}

@@ -180,3 +180,14 @@ LOC=[
 [('am_echo',1.03,"It's time for the Community Board. Our computer has been outside, and it wants to talk about it.")],
 [('am_echo',1.03,"This is the Community Board. Real places, near you. Here's our computer. It's doing its best.")],
 ]
+
+# ---------- the second big batch: more.py ----------
+from more import DJ2,WX2,TM2,ADS2,TALK2,TALKID2,CALL2,GARY2,GARYID2,ROCKIN,BE,SWAP,SWAPID,DU,HAUL,HAULID
+for s_,q_ in DJ2.items():
+    for t_ in('id','dj'):DJ[s_][t_]+=q_[t_]
+ADS.update(ADS2)
+TALK+=[[({'H':H,'M':M}.get(v_,v_),p_,x_) for v_,p_,x_ in l_] for l_ in TALK2];TALKID+=TALKID2
+for s_,q_ in CALL2.items():CALL[s_]+=[[(*DJ[s_]['v'],l_[1]) if l_[0]=='DJ' else l_ for l_ in c_] for c_ in q_]
+GARY+=[[(GY if l_[0]=='G' else l_[0],*l_[1:]) for l_ in c_] for c_ in GARY2];GARYID+=GARYID2
+INTRO['rock']=ROCKIN
+SWAP=[[(*BE,l_[1]) if l_[0]=='B' else l_ for l_ in c_] for c_ in SWAP];HAUL=[[(*DU,l_[1]) for l_ in c_] for c_ in HAUL]

@@ -9,6 +9,8 @@ for s,q in DJ.items():
     for t in('id','dj'):J+=[(f'{s}-{t}{i}',[(*v,x)]) for i,x in enumerate(q[t])]
     for t in('wx','tm'):J+=[(f'{s}-{t}-{n}',[(*v,x)]) for n,x in q[t].items()]
     J+=[(inn(s,t),[(*v,x)]) for t,x in INTRO.get(s,{}).items()]
+J+=[(f'{s}-{t}-{n}-{i+2}',[(*DJ[s]['v'],x)]) for t,Q in(('wx',WX2),('tm',TM2)) for s,l in Q.items() for i,q in enumerate(l) for n,x in q.items()]
+J+=[(f'swap-t{i}',l) for i,l in enumerate(SWAP)]+[(f'swap-id{i}',[(*BE,x)]) for i,x in enumerate(SWAPID)]+[(f'haul-t{i}',l) for i,l in enumerate(HAUL)]+[(f'haul-id{i}',[(*DU,x)]) for i,x in enumerate(HAULID)]
 import hashlib
 # commercials: every part is read by somebody picked at random out of all the voices, and each one exists in two takes with different people
 cast=lambda n,l,t:[('p'+x[0][1]+str(int(hashlib.md5(f'{n}{x[0]}{t}'.encode()).hexdigest()[:6],16)),*x[1:]) for x in l]
