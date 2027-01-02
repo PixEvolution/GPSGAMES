@@ -14,13 +14,13 @@ function boot(w){const mem=new Map(),P=w.Storage.prototype,G0=P.getItem;P.getIte
   w.requestAnimationFrame=f=>{const id=++qid;q.push([id,f]);return id};w.cancelAnimationFrame=id=>{q=q.filter(x=>x[0]!==id)};
   const tick=()=>{if(w!==(F&&F.contentWindow))return;if(real)pump(pn()+off);raf(tick)};raf(tick);
   w.TRLpn=pn;w.navigator.getGamepads=()=>pad?[pad]:[];w.AudioContext=w.webkitAudioContext=undefined;
-  w.CFTRL={cam:(c,two)=>{if(CAM)CAM(c,two)},done:e=>{got=e}}}
+  w.CFTRL={cam:(c,two)=>{if(CAM)CAM(c,two)},done:e=>{got=e},/* nothing parks or drives between the camera and the star */cars:(l,c)=>{const m=CAM&&me();if(!m||NOHIDE)return l;const ax=c.position.x,az=c.position.z,dx=m.x-ax,dz=m.z-az,L=dx*dx+dz*dz||1;return l.filter(o=>{if(Math.hypot(o.x-m.x,o.z-m.z)<1.2)return true;const t=cl(((o.x-ax)*dx+(o.z-az)*dz)/L,0,1);return Math.hypot(o.x-ax-dx*t,o.z-az-dz*t)>(t<.95?3.6:2.2)})}}}
 function pump(t){const l=q;q=[];for(const[,f]of l)try{f(t)}catch(e){console.warn(e)}}
-const freeze=()=>{const w=F.contentWindow,R=w.CF3D.world().R;if(R._r){R.render=R._r;R._r=null}vt=w.performance.now();real=0},melt=()=>{const w=F.contentWindow;off=vt-w.TRLpn();real=1};
+let NOHIDE=0;const freeze=()=>{const w=F.contentWindow,R=w.CF3D.world().R;if(R._r){R.render=R._r;R._r=null}vt=w.performance.now();real=0},melt=()=>{const w=F.contentWindow;off=vt-w.TRLpn();real=1};
 const E=x=>F.contentWindow.eval(x),myC=()=>E('S.ctl&&S.ctl.c?carById(S.ctl.c):null'),X=()=>F.contentWindow.CF3D.port,me=()=>F.contentWindow.CFPLAY.pos(),w=()=>F.contentWindow;
 async function load(p){let qr=null,at=p.at;if(p.race){if(!F)await load({at:[42.3,-83.9]});const W=w(),c=W.CFQR.norm(Object.assign({wx:p.wx||'clear',h:String(p.h||13),laps:3,dmg:0,sd:p.sd||77},p.race)),i=idx(p.v[0],p.v[1]),g=W.CFFREE.index()[i];let v;if(g.ride){v={t:'ride',o:{id:1,k:g.ride,c:'#c22a1c',hp:100,mi:0,e:1,by:0,np:0,loc:null,hdg:0,at:0}};c.b={k:'ride',a:W.CFROLL.K[g.ride].a||3,f:g.ride,i:0}}else{W.CFFREE.cmd('one',i,p.v[1]);W.CFFREE.cmd('pc',p.v[2]||0);v=await new Promise(r=>{W.CFFREE.pick(r);W.CFFREE.cmd('one',i,p.v[1]);W.CFFREE.cmd('pc',p.v[2]||0);W.CFFREE.cmd('take')});v={t:v.t,o:v.o};c.b={k:'car',a:p.ac||6,f:v.o.spec.cls,i,y:v.o.spec.y}}
     const r=await W.CFQR.course(c),s=r.track?W.CFCIRC.start(W.CFCIRC.K.indexOf(r.track)):null;at=s?[s.lat,s.lng]:r.P[0];c.loop=r.loop?1:0;qr={c,host:1};p={...p,fo:{go:1,v,qr},v:0}}
-  if(F){F.remove();F=null}CAM=null;pad=null;RL=null;TRL.keys={'s:cf_go':'1','s:cf_free':JSON.stringify(Object.assign({t:Date.now(),lat:at[0],lng:at[1],who:p.who||WHO,ow:null},p.fo||{})),'l:cf_radio':JSON.stringify({on:0}),'l:cf_free_o':JSON.stringify({dmg:0,wx:p.wx||'clear',tf:p.tf==null?2:p.tf}),'l:cf_h_av':'0'};
+  if(F){F.remove();F=null}CAM=null;pad=null;RL=null;NOHIDE=p.race||p.n==='meet';TRL.keys={'s:cf_go':'1','s:cf_free':JSON.stringify(Object.assign({t:Date.now(),lat:at[0],lng:at[1],who:p.who||WHO,ow:null},p.fo||{})),'l:cf_radio':JSON.stringify({on:0}),'l:cf_free_o':JSON.stringify({dmg:0,wx:p.wx||'clear',tf:p.tf==null?2:p.tf}),'l:cf_h_av':'0'};
   F=document.createElement('iframe');F.id='gm';F.name='cf-trailer';F.src='carpg.html';F.allow='autoplay';document.body.prepend(F);
   const t0=Date.now();let ok=0;while(Date.now()-t0<(+Q.get('max')||90)*1000){await wait(120);try{const W=w(),R=W.CF3D&&W.CF3D.world&&W.CF3D.world().R;/* nobody looks yet: not drawing it makes the loading many times faster */if(R&&!R._r){R._r=R.render;R.render=()=>{}}if(W.CFFREE&&W.CFFREE.peek&&W.CFFREE.peek().placed&&W.CF3D.world().G.left===0&&me()){if(++ok>3)break}else ok=0}catch(e){}}
   const W1=w();if(!qr)W1.CFFREE.set({dmg:0,wx:p.wx||'clear',off:W1.CFFREE.offAt(p.h||13),tf:p.tf==null?2:p.tf});W1.G.close();
@@ -76,7 +76,7 @@ const B2=BAR*2,SCN=[
 {n:'tokyo',t:'Tokyo',at:[35.6717,139.7650],h:22,wx:'rain',tf:0,v:['Nissan Skyline GT-R R34',1999,4],cuts:[
  {s:BAR,pre:30,go:()=>rail(5),do:()=>ride(14),cam:(c,t)=>orb(c,.56+t*.03,6.3,.9,54),tx:[{t:'TOKYO',x:150,s:70}]}]},
 {n:'london',t:'London',at:[51.5069,-0.1276],h:15.5,tf:0,v:['Jaguar XJ',2004,6],cuts:[
- {s:BAR,pre:30,go:()=>rail(5),do:()=>ride(14),cam:(c,t)=>orb(c,.9-t*.05,7.2,1.1,50),tx:[{t:'LONDON',x:150,s:70}]}]},
+ {s:BAR,pre:30,go:()=>rail(5),do:()=>ride(14),cam:(c,t)=>orb(c,.12-t*.01,7.4,1.1,48),tx:[{t:'LONDON',x:150,s:70}]}]},
 {n:'drift',t:'a drift in the rain',at:[42.3335,-83.0460],h:23,wx:'rain',tf:0,v:['Nissan 240SX',1995,5],cuts:[
  {s:B2,pre:40,go:()=>rail(20,420,{soft:60}),do:t=>ride(13,{sl:.62*sm(t/.5)*(1+.12*Math.sin(t*3)),g:1}),cam:(c,t,S)=>post(c,S,34,5,.8,38),tx:[{t:'REAL PHYSICS.',a:.3}]},
  {s:BAR,do:t=>ride(15,{sl:-.6,g:1}),cam:(c,t)=>orb(c,.14,5.6,.6,58,.05)}]},
