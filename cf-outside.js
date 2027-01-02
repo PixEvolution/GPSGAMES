@@ -63,10 +63,12 @@ function cars(){const V=window.CF3D,t=c.currentTime,L=[];if(V&&V.on())try{const 
     u.m.g.gain.setTargetAtTime((.35+cl(v/14,0,1)*.6)*k*big,t,.09);u.m.f.frequency.setTargetAtTime((105+v*5)*dp/Math.sqrt(big),t,.1)}}
 /* ---------- your steps: one each time you have gone the length of a step, and the ground decides how it sounds ---------- */
 function under(){const o=E.p&&sqr(here());if(!o)return 1;try{return CFSCENE.onPave(o[0],o[1],o[2])}catch(e){return 1}}
-function step(run){side=-side;const g=under(),v=run?1.35:.8,p=pan(side*.13);if(p)p.connect(N.me);const to=p||N.me,j=rn(.88,1.12);
+let nS=0;function step(run){nS++;side=-side;const g=under(),v=run?1.35:.8,p=pan(side*.13);if(p)p.connect(N.me);const to=p||N.me,j=rn(.88,1.12);
   if(E.snow){puff(1900*j,.8,0,.16,.16*v,to);puff(3400*j,1.2,.03,.11,.09*v,to)}else if(!g){puff(620*j,.6,0,.13,.17*v,to);puff(3800*j,.6,.02,.1,.035*v,to)}else{puff(170*j,1,0,.075,.5*v,to);puff(1300*j,1.4,.002,.045,.17*v,to);puff(2300*j,2,.05,.03,.05*v,to)}
   if(E.wet&&!E.snow)puff(2900*j,.7,.01,.12,.08*v,to)}
-function feet(ts){/* on a board, a bike or a sled nobody walks */if(window.CFROLL&&(CFROLL.on()||CFROLL.tripOn())){last=null;gone=0;return}const V=window.CF3D;let d=0,v=0;if(V&&V.on()){const p=V.port.pose();if(!p)return;if(last&&last.k===3){const q=Math.hypot(p.x-last.x,p.z-last.z);if(q<3){d=q;const s=(ts-last.t)/1000;v=s>0?q/s:0}}last={k:3,x:p.x,z:p.z,t:ts};const m=window.CFPLAY&&CFPLAY.pos&&S.ctl&&CFPLAY.pos();if(m&&(m.jy>0||m.sit))return}
+/* only somebody who walks makes steps: not on a motorcycle, a board, a mower or a boat, and not in a seat behind somebody */
+const walks=()=>{if(window.CFROLL&&(CFROLL.on()||CFROLL.tripOn()))return false;if(S.ctl)return S.ctl.k==='walk';if(S.race)return false;return!S.trip||S.trip.mode==='walk'};
+function feet(ts){if(!walks()){last=null;gone=0;return}const V=window.CF3D;let d=0,v=0;if(V&&V.on()){const p=V.port.pose();if(!p)return;if(last&&last.k===3){const q=Math.hypot(p.x-last.x,p.z-last.z);if(q<3){d=q;const s=(ts-last.t)/1000;v=s>0?q/s:0}}last={k:3,x:p.x,z:p.z,t:ts};const m=window.CFPLAY&&CFPLAY.pos&&S.ctl&&CFPLAY.pos();if(m&&(m.jy>0||m.sit))return}
   else{if(!(S.trip&&S.trip.mode==='walk'&&ui.tab==='map')){last=null;return}if(last&&last.k===2){const s=(ts-last.t)/1000;v=1.34;d=Math.min(.6,s*v)}last={k:2,t:ts}}
   E.v=(E.v||0)+(v-(E.v||0))*.35;gone+=d;const run=E.v>2.7,L=run?cl(.62+E.v*.17,1,2):.74;if(gone>=L){gone=E.v<.25?0:gone%L;step(run)}else if(v<.05)gone=Math.min(gone,L*.6)}
 /* ---------- where are you: '' menus, 'out', 'cab' in a vehicle, 'in' at home behind a wall ---------- */
@@ -80,5 +82,5 @@ function tick(){const a=live();if(!a){last=null;return}const ts=performance.now(
   if(ts>nextB){const dawn=E.h>E.up-.8&&E.h<E.up+2.5;nextB=ts+rn(1200,dawn?4500:9000)*(E.m<2||E.m>9?2.6:1)*(E.T<20?2:1)*(E.wind>22?2:1);if(w==='out')bird()}
   if(ts>nextX){nextX=ts+rn(14000,42000)*(E.storm?.6:1);if(w==='out'||E.storm)now_()}}
 setInterval(()=>{try{tick()}catch(e){window.CFOUTERR=e}},80);
-window.CFOUT={state:()=>({wh,E,g:N&&N.g.gain.value,cars:N&&N.car.map(u=>u.a?+u.t.g.gain.value.toFixed(3):0),beds:N&&{wind:N.wind.g.gain.value,leaf:N.leaf.g.gain.value,town:N.town.g.gain.value,cri:N.cri.g.gain.value}}),try:k=>{if(!N)return;if(BIRD[k])BIRD[k](spotAt(.2),.05);else({dog:()=>dog(.4),honk:()=>honk(.4),plane,thunder,step:()=>step(0)})[k]()},_:()=>N};
+window.CFOUT={steps:()=>nS,state:()=>({wh,E,g:N&&N.g.gain.value,cars:N&&N.car.map(u=>u.a?+u.t.g.gain.value.toFixed(3):0),beds:N&&{wind:N.wind.g.gain.value,leaf:N.leaf.g.gain.value,town:N.town.g.gain.value,cri:N.cri.g.gain.value}}),try:k=>{if(!N)return;if(BIRD[k])BIRD[k](spotAt(.2),.05);else({dog:()=>dog(.4),honk:()=>honk(.4),plane,thunder,step:()=>step(0)})[k]()},_:()=>N};
 })();

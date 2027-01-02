@@ -1,0 +1,21 @@
+/* CARPG — Redline Digital. Checkpoints in a race.
+   Between two checkpoints you may drive where you like. At the checkpoint itself you have to be on the road, between the two posts. Who misses one has to turn around and go through it:
+   until then your place, your lap and the finish wait there. The rules are in cf-quick.js (gate), this file only draws them. The game runs without it */
+(()=>{'use strict';
+const V=()=>window.CF3D,Q=()=>window.CFQR;let M=null,key='',at0=0,TX=null,GL=null;
+function art(T){if(TX)return;const c=document.createElement('canvas');c.width=32;c.height=48;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,32,48);x.fillStyle='#16181c';for(let i=0;i<3;i++){const y=2+i*15;x.beginPath();x.moveTo(5,y+11);x.lineTo(16,y);x.lineTo(27,y+11);x.lineTo(27,y+5+11);x.lineTo(16,y+5);x.lineTo(5,y+16);x.fill()}x.strokeStyle='#16181c';x.lineWidth=2;x.strokeRect(1,1,30,46);TX=new T.CanvasTexture(c);TX.magFilter=TX.minFilter=T.NearestFilter;TX.generateMipmaps=false;TX.colorSpace=T.SRGBColorSpace;
+  const g=document.createElement('canvas');g.width=8;g.height=32;const y=g.getContext('2d'),l=y.createLinearGradient(0,0,0,32);l.addColorStop(0,'rgba(255,255,255,0)');l.addColorStop(1,'rgba(255,255,255,.55)');y.fillStyle=l;y.fillRect(0,0,8,32);GL=new T.CanvasTexture(g);GL.magFilter=T.NearestFilter;GL.generateMipmaps=false;GL.minFilter=T.LinearFilter}
+function drop(){if(!M)return;if(M.g.parent)M.g.parent.remove(M.g);M.g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});M=null;key=''}
+function one(T,x,q,co){/* q: {p:[[x,z] left, [x,z] right], u:[ux,uz] the way you come} */
+  const g=new T.Group(),pos=[],uv=[],ps2=[],uv2=[],rd=[],bx=[],[ux,uz]=q.u,quad=(P,A,B,C,D,U)=>{P.push(...A,...B,...C,...A,...C,...D);if(U)U.push(0,0,1,0,1,1,0,0,1,1,0,1)},Y=(a,b)=>x.roadY&&q.br?x.roadY(a,b,ux,uz,null,null,1):x.H(a,b);
+  for(const[a,b]of q.p){const y=Y(a,b),s=.62,p=(e,h,o)=>[a-uz*e+ux*o,y+h,b+ux*e+uz*o];for(const o of[-.04,.04])quad(pos,p(-s*(o<0?1:-1),1,o),p(s*(o<0?1:-1),1,o),p(s*(o<0?1:-1),2.9,o),p(-s*(o<0?1:-1),2.9,o),uv);
+    for(const[w,h0,h1]of[[.07,-.3,3.1],[.36,0,.16]]){const c=[[-w,-w],[w,-w],[w,w],[-w,w]];for(let i=0;i<4;i++){const e=c[i],f=c[(i+1)%4];quad(bx,p(e[0],h0,e[1]),p(f[0],h0,f[1]),p(f[0],h1,f[1]),p(e[0],h1,e[1]))}quad(bx,...c.map(e=>p(e[0],h1,e[1])))}
+    for(const[e,f]of[[1,0],[0,1]])quad(ps2,p(-.45*e,0,-.45*f),p(.45*e,0,.45*f),p(.45*e,7.5,.45*f),p(-.45*e,7.5,-.45*f),uv2)}
+  const[A,B]=q.p,n=8,L=t=>[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t];for(let i=0;i<n;i++){const a=L((i+.08)/n),b=L((i+.92)/n),P=(c,o)=>[c[0]+ux*o,Y(c[0]+ux*o,c[1]+uz*o)+.09,c[1]+uz*o];quad(rd,P(a,-.45),P(b,-.45),P(b,.45),P(a,.45))}
+  const mesh=(p,m,u)=>{const e=new T.BufferGeometry();e.setAttribute('position',new T.Float32BufferAttribute(p,3));if(u)e.setAttribute('uv',new T.Float32BufferAttribute(u,2));const o=new T.Mesh(e,m);o.frustumCulled=false;g.add(o);return o};
+  mesh(pos,new T.MeshBasicMaterial({map:TX,color:co,side:T.DoubleSide}),uv);mesh(bx,new T.MeshBasicMaterial({color:0x24272c,side:T.DoubleSide}));mesh(ps2,new T.MeshBasicMaterial({map:GL,color:co,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending}),uv2).renderOrder=4;mesh(rd,new T.MeshBasicMaterial({color:co,transparent:true,opacity:.6,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-10,polygonOffsetUnits:-40})).renderOrder=3;return g}
+/* called for every picture of a race */
+function draw(R,T1){const v=V(),w3=v&&v.on()&&v.world(),x=v&&v.port,on=R&&R.w&&R.gs&&R.st==='go'&&R.t>-8&&!R.me.fin&&w3&&w3.scene;if(!on){drop();return}if(T1-at0<120)return;at0=T1;const m=R.me,ok=m.gT&&T1-m.gT<1400,k=[R.id,m.g,m.ms?1:0,ok?1:0,x.O()&&x.O().x].join();
+  /* built again now and then: the ground below a far one is only known when its piece of the map is there */if(M&&M.g.parent===w3.scene&&key===k&&T1-M.t<2500)return;const T=v.dbg().T;if(!T)return;art(T);drop();const g=new T.Group(),S=[];if(ok)S.push([m.g-1,0x37e05a]);S.push([m.g,m.ms?0xff3b22:0xffc21e]);if(!m.ms&&m.g<R.gn)S.push([m.g+1,0x9a8a5a]);for(const[i,c]of S){if(i<1||i>R.gn)continue;const q=Q().gateAt(i);if(q)try{g.add(one(T,x,q,c))}catch(e){window.CFGTERR=e}}w3.scene.add(g);M={g,t:T1};key=k}
+window.CFGATE={draw,drop};
+})();

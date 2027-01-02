@@ -20,7 +20,7 @@ import (
 	"time"
 )
 
-const version = "1.7.1"
+const version = "1.8.0"
 
 //go:embed ui.html
 var uiPage string
@@ -267,6 +267,7 @@ func (a *App) uiHandler() http.Handler {
 		w.Header().Set("Content-Type", "font/woff2")
 		w.Write(uiFont)
 	})
+	m.HandleFunc("GET /wheel", a.wheel)
 	m.HandleFunc("GET /who", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("carpg-server")) })
 	m.HandleFunc("POST /api/{do}", func(w http.ResponseWriter, r *http.Request) {
 		if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Token")), []byte(a.token)) != 1 {
