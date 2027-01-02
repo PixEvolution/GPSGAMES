@@ -201,12 +201,12 @@ function draw3(o,d,v){const t=prep(d);o.d=d;o.M=d.M;items(d,v,0,q=>{if(!o.inn(q.
 /* things you cannot walk through */
 const FAT={bench:.42,table:.8,bin:.3,post:.34,vend:.5,trafo:.75,cab:.4,tap:.2,bol:.1,info:.3,corner:.05,lim:.05,nopark:.05,news:.35,bags:.35,ped:.2,fount:2.6,art:.8,mast:.6,tower:3.2,ev:.25,bus:0,rack:.3,meter:.06,view:.12};
 /* light enough to be knocked over by a car: what it weighs, in kilos */
-const LIGHT={bags:14,bin:28,news:45,lim:16,nopark:12,corner:20,ped:14,info:60,bench:70,rack:30,meter:30};
+const LIGHT={post:70,tap:25,cab:110,vend:260,table:60,view:40,ev:150,bags:14,bin:28,news:45,lim:16,nopark:12,corner:20,ped:14,info:60,bench:70,rack:30,meter:30};
 /* what one piece looks like by itself, standing at 0,0 */
 function solo(o,q){item(o,q)}
 /* car: something light does not count, it will fly */
 function solid(d,a,b,pad,car){const o=prep(d);for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const q of o.it[Math.floor((a+i*4)/48)+','+Math.floor((b+j*4)/48)]||[]){const r=q.dn||car&&LIGHT[q.k]?0:FAT[q.k];if(r&&Math.hypot(q.x-a,q.y-b)<r+pad*.6)return true;if(j||i)continue}return false}
 /* a pier is there to be walked on */
 const onPier=(d,a,b)=>prep(d).pier.some(q=>a>q.B[0]-3&&a<q.B[2]+3&&b>q.B[1]-3&&b<q.B[3]+3&&(q.t===3?CFTL.inPoly(q.g,a/d.M,b/d.M):q.g.some(g=>{for(let i=2;i<g.length;i+=2){const ax=g[i-2]*d.M,ay=g[i-1]*d.M,dx=g[i]*d.M-ax,dy=g[i+1]*d.M-ay,t=cl(((a-ax)*dx+(b-ay)*dy)/(dx*dx+dy*dy||1),0,1);if(Math.hypot(a-ax-dx*t,b-ay-dy*t)<q.w)return true}return false})));
-window.CFTOWN={LIGHT,FAT,solo,step,mesh,fence,prep,ground,street,top,yard2,back,draw3,yard3,solid,onPier,rims,items,way,frame,mailC};
+window.CFTOWN={fenceKind,LIGHT,FAT,solo,step,mesh,fence,prep,ground,street,top,yard2,back,draw3,yard3,solid,onPier,rims,items,way,frame,mailC};
 })();

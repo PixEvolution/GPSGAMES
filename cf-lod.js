@@ -12,9 +12,11 @@ function thin(T,g,cell,keep,nq){const at=g.attributes,P=at.position,N=at.normal,
   const o=new T.BufferGeometry();for(const k in at){const a=at[k];if(a.isInstancedBufferAttribute)continue;const S=a.itemSize,d=new a.array.constructor(rep.length*S);rep.forEach((r,i)=>{for(let e=0;e<S;e++)d[i*S+e]=k==='position'?V(i)[e]:a.array[r*S+e]});o.setAttribute(k,new T.BufferAttribute(d,S,a.normalized))}
   o.setIndex(out);return o}
 /* b: a list of triangles like Buf in cf-3d.js, d: how thick counts as thin, in meters. Takes the thin ones out of b and gives them back in a new one like it */
-function part(b,z,d){const p=b.p,K=[['p',3],['n',3],['c',3],['u',2]].map(k=>[b[k[0]],z[k[0]],k[1]]),n=p.length/9;let w=0;
-  for(let t=0;t<n;t++){const i=t*9,ax=p[i+3]-p[i],ay=p[i+4]-p[i+1],az=p[i+5]-p[i+2],bx=p[i+6]-p[i],by=p[i+7]-p[i+1],bz=p[i+8]-p[i+2],x=ay*bz-az*by,y=az*bx-ax*bz,q=ax*by-ay*bx,l=Math.max(ax*ax+ay*ay+az*az,bx*bx+by*by+bz*bz,(ax-bx)**2+(ay-by)**2+(az-bz)**2);
-    /* twice the area by the longest side is how thick it is */if(x*x+y*y+q*q<d*d*l){for(const[a,o,s]of K)for(let e=t*3*s;e<(t+1)*3*s;e++)o.push(a[e])}else{if(w!==t)for(const[a,,s]of K)for(let e=0;e<3*s;e++)a[w*3*s+e]=a[t*3*s+e];w++}}
+/* keep: [[from, to, ...]] pieces that stay together, in order (cf-loose.js needs to find them again). Their new places are written back */
+function part(b,z,d,keep){let ki=0,K0=keep&&keep[0];const p=b.p,K=[['p',3],['n',3],['c',3],['u',2]].map(k=>[b[k[0]],z[k[0]],k[1]]),n=p.length/9;let w=0;
+  for(let t=0;t<n;t++){while(K0&&t*3>=K0[2]){K0[2]=w*3;K0=keep[++ki]}const held=K0&&t*3>=K0[1];if(held&&t*3===K0[1])K0[3]=w*3;const i=t*9,ax=p[i+3]-p[i],ay=p[i+4]-p[i+1],az=p[i+5]-p[i+2],bx=p[i+6]-p[i],by=p[i+7]-p[i+1],bz=p[i+8]-p[i+2],x=ay*bz-az*by,y=az*bx-ax*bz,q=ax*by-ay*bx,l=Math.max(ax*ax+ay*ay+az*az,bx*bx+by*by+bz*bz,(ax-bx)**2+(ay-by)**2+(az-bz)**2);
+    /* twice the area by the longest side is how thick it is */if(!held&&x*x+y*y+q*q<d*d*l){for(const[a,o,s]of K)for(let e=t*3*s;e<(t+1)*3*s;e++)o.push(a[e])}else{if(w!==t)for(const[a,,s]of K)for(let e=0;e<3*s;e++)a[w*3*s+e]=a[t*3*s+e];w++}}
+  if(K0)K0[2]=w*3;for(const k of keep||[])if(k[3]!=null)k[1]=k[3];
   for(const[a,,s]of K)a.length=w*3*s;return z}
 function send(a,n){if(!a)return;const e=n*a.itemSize,d=a.array;let o=a._o;if(o&&a._n>=n){let i=0;while(i<e&&o[i]===d[i])i++;if(i>=e)return;if(e)o.set(e<d.length?d.subarray(0,e):d);a._n=n}else{if(!o)o=a._o=new Float32Array(d.length);o.set(e<d.length?d.subarray(0,e):d);a._n=n}
   if(a.clearUpdateRanges){a.clearUpdateRanges();a.addUpdateRange(0,e)}a.needsUpdate=true}

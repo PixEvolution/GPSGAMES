@@ -54,16 +54,16 @@ function drift(me,o,dt){const b=me.beta||0,e=Math.abs(b),sp=Math.hypot(me.v,me.v
   if(!(me.df>0)){me.dt=0;if(sp<6||me.v<2||o.hb)return me.df=0;if(!(e>.13&&me.dg>0&&(me.dh>0||!F&&!(o.hp&&(o.hp.esc||o.hp.tcs))&&o.gas>.6&&e>.2&&raw*-b>0)))return me.df=0;me.dd=b<0?1:-1;me.df=.01}
   if(e>.06)me.dd=b<0?1:-1;me.dt+=dt;const hold=me.dg>0&&sp>4.5&&me.v>1&&(e>.07||Math.abs(raw)>.3)&&!(o.brk>.3)&&!(F&&me.dt>1.5);me.df=cl(me.df+(o.hb?0:hold?6:-5)*dt,0,1);return me.df}
 /* how far the wheels turn for your hands. Small moves are fine at speed, and full lock asks for a bit more than the tires hold.
-   With steering help the car also catches a slide for you. Without it the wheel does what a real one does: it wants to point where the car goes when you let go, and the rest is yours */
+   With steering help the car also catches a slide for you. Without it the front wheels point where your hands put them and nowhere else: straight when you do not steer, also when the car goes sideways */
 function aim(raw,me,o){const sp=Math.hypot(me.v,me.vy||0),kin=Math.atan(o.wb*o.A/(sp*sp+.01)),fr=me.free||0,same=raw*fr>0;let m=Math.min(.6,kin*.97+.03+.075*cl(sp/12,0,1));const c=Math.min(.6,kin*.9+.014),sl=cl((Math.abs(me.ar||0)-.09)/.14,0,1)*(me.v>3?1:0),help=o.help!==0;
   if(me.df>0&&!o.wheel){const D=me.df,s0=fr+raw*.24;return{st:cl(s0*D+(raw*c+fr*.3)*(1-D),-.66,.66),mx:Math.max(.02,m)}}
   /* a real steering wheel, or no help: the same hand always gives the same turn, and in a slide you get all the lock you need to catch it yourself */
   /* no help and no wheel on the desk: your thumb is the steering wheel, all of it, at any speed. Too much at speed and the front washes out or the back comes around. Keys cannot turn it halfway, so they get less at speed */
-  if(!help&&!o.wheel){const M=o.keys?Math.min(.6,kin*1.7+.1):.6,k=sl*.5*Math.pow(1-Math.abs(raw),2);return{st:cl(M*(.3*raw+.7*raw*Math.pow(Math.abs(raw),1.1))*(1-k*.5)+fr*k,-.66,.66),mx:M}}
+  if(!help&&!o.wheel){const M=o.keys?Math.min(.6,kin*1.7+.1):.6,q=M*(.3*raw+.7*raw*Math.pow(Math.abs(raw),1.1));return{st:cl(q,-.66,.66),mx:M}}
   /* a real steering wheel turns the front tires as far as it does in a real car: about 13 to 1, at any speed. Close to standing still it is quicker, so parking does not take three turns.
      Turned far past what the tires hold, the help takes a part of it back */
   if(o.wheel&&o.wx!=null){const q=cl((sp-4)/16,0,1),d=(o.wd||900)/900,lo=Math.max(o.wk||2,1/d),hi=Math.min(lo,d*(o.wk>3?1.6:o.wk>1?1.3:1)),s0=.6*cl(o.wx*(lo+(hi-lo)*q),-1,1),a=Math.abs(s0),lm=m+(same?Math.max(0,Math.min(.62,Math.abs(fr)*1.35+.12)-m)*sl:0);return{st:help&&a>lm?Math.sign(s0)*(lm+(a-lm)*.3):s0,mx:Math.max(.02,lm)}}
-  if(o.wheel||!help){if(same)m+=Math.max(0,Math.min(.62,Math.abs(fr)*1.35+.12)-m)*sl;const k=sl*(help?.18+.2*o.skill:.7*Math.pow(1-Math.abs(raw),2)),q=o.wheel?raw*m:raw*c+raw*Math.abs(raw)*Math.max(0,m-c);return{st:cl(q*(1-k*.5)+fr*k,-.66,.66),mx:Math.max(.02,m)}}
+  if(o.wheel||!help){if(same)m+=Math.max(0,Math.min(.62,Math.abs(fr)*1.35+.12)-m)*sl;const k=help?sl*(.18+.2*o.skill):0,q=o.wheel?raw*m:raw*c+raw*Math.abs(raw)*Math.max(0,m-c);return{st:cl(q*(1-k*.5)+fr*k,-.66,.66),mx:Math.max(.02,m)}}
   const q=raw*c+raw*Math.abs(raw)*Math.max(0,m-c),k=sl*(.62+.26*o.skill)*(1-.45*Math.max(0,-Math.sign(fr)*raw));
   return{st:cl(q*(1+k*1.1)+fr*k,-.66,.66),mx:Math.max(.02,m)}}
 /* ---------- an automatic gearbox and the engine in front of it ----------
