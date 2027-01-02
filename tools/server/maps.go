@@ -48,6 +48,12 @@ var mapSvcs = map[string]mapSvc{
 	"wxh":   {"https://historical-forecast-api.open-meteo.com", regexp.MustCompile(`^/v1/[a-z-]+$`), 300 * time.Millisecond, 2, 30 * day, has(`"hourly"`), false},
 }
 
+// another free place with the same answers, only asked when the first one is out. Players can not ask for these by name
+var mapSecond = map[string]mapSvc{
+	"route+": {"https://routing.openstreetmap.de/routed-car", nil, 1500 * time.Millisecond, 1, 0, mapSvcs["route"].good, false},
+	"op+":    {"https://overpass.private.coffee", nil, time.Second, 1, 0, mapSvcs["op"].good, true},
+}
+
 var errMapBusy = errors.New("busy")
 
 type mapLine struct {
@@ -80,6 +86,9 @@ type Maps struct {
 func newMaps(dir string, up map[string]string) *Maps {
 	m := &Maps{dir: dir, up: up, line: map[string]*mapLine{}, jobs: map[string]*mapJob{}, who: map[string][2]int64{}, cl: &http.Client{Timeout: 70 * time.Second}, max: 4 << 30}
 	for k, s := range mapSvcs {
+		m.line[k] = &mapLine{slot: make(chan struct{}, s.at)}
+	}
+	for k, s := range mapSecond {
 		m.line[k] = &mapLine{slot: make(chan struct{}, s.at)}
 	}
 	go m.prune()
@@ -178,6 +187,9 @@ func (m *Maps) allow(ip string) bool {
 
 func (m *Maps) fetch(svc, path, q string) ([]byte, error) {
 	s, l := mapSvcs[svc], m.line[svc]
+	if x, ok := mapSecond[svc]; ok {
+		s = x
+	}
 	if l.wait.Add(1) > 80 {
 		l.wait.Add(-1)
 		return nil, errMapBusy
@@ -272,6 +284,9 @@ func (m *Maps) get(ctx context.Context, svc, path, q string) ([]byte, error) {
 		m.jobs[f] = j
 		go func() {
 			b, err := m.fetch(svc, path, q)
+			if _, ok := mapSecond[svc+"+"]; ok && err == errMapBusy {
+				b, err = m.fetch(svc+"+", path, q)
+			}
 			if err == nil {
 				b = pack(b)
 				m.write(f, b)

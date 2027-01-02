@@ -67,4 +67,14 @@ func TestMaps(t *testing.T) {
 	if c, _ := get("/m/find/search?q=x"); c != 503 {
 		t.Fatal("busy", c)
 	}
+	// the first place is out: the second one answers, but nobody can ask it by name
+	two := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, `{"code":"Ok","two":1}`) }))
+	defer two.Close()
+	a.maps.up["route+"] = two.URL
+	if c, b := get("/m/route/route/v1/driving/-80.5,40.7;-80.6,40.8?overview=full"); c != 200 || !strings.Contains(b, "two") {
+		t.Fatal(c, b)
+	}
+	if c, _ := get("/m/route+/route/v1/driving/-80.5,40.7;-80.6,40.8"); c != 404 {
+		t.Fatal("by name", c)
+	}
 }

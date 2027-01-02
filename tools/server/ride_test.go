@@ -63,9 +63,11 @@ func TestRideAlong(t *testing.T) {
 		no(ann, "taken")
 	}
 	tellit(t, bob, `{"t":"let","to":%d,"ok":true}`, na) // she did not ask
+	time.Sleep(60 * time.Millisecond)                   // two players, two lines: the order is not sure
 	tellit(t, ann, `{"t":"ask","to":%d,"s":1}`, nb)
 	is(t, next(t, bob, "ask")["s"], 1)
 	tellit(t, cat, `{"t":"let","to":%d,"ok":true}`, na) // not Cat's car
+	time.Sleep(60 * time.Millisecond)
 	tellit(t, bob, `{"t":"let","to":%d,"ok":false}`, na)
 	no(ann, "said")
 	time.Sleep(1600 * time.Millisecond)

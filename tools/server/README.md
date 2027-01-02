@@ -36,7 +36,7 @@ For a server that runs all day. It needs a free Cloudflare account that looks af
 
 ## Since 1.8.0
 
-- **Map services**: the game asks this server for directions, addresses, road data and weather. It asks the public service once, keeps the answer on disk (up to 4 GB in `maps`) and gives it to everybody. When the server is off, the game asks the public services itself. Map and hill pictures do not go through here. A directions server of your own goes in `config.json`: `"maps":{"route":"http://127.0.0.1:5000"}`.
+- **Map services**: the game asks this server for directions, addresses, road data and weather. It asks the public service once, keeps the answer on disk (up to 4 GB in `maps`) and gives it to everybody. When the server is off, the game asks the public services itself. When a public service is out, this server (1.8.1) and the game each ask a second one, and for trips of up to about 25 miles the game can find the way by itself (`cf-way.js`). Map and hill pictures do not go through here. A directions server of your own goes in `config.json`: `"maps":{"route":"http://127.0.0.1:5000"}`.
 - **Race lobbies**: a server of the kind "race" goes from race to race by itself.
 - **Steering wheel**: force feedback for wheels the browser cannot drive.
 
